@@ -39,9 +39,10 @@ async function drawSession(session,lastMap,drafting){
 }
 function phFor(ex,si){
   const prev=((SES.lastMap&&SES.lastMap[ex.name])||[])[si]||{};
-  if(ex.mode==='rounds')return{secs:prev.secs||''};
-  if(ex.mode==='time')return{secs:prev.secs||+((String(ex.target).match(/(\d+)\s*s/)||[])[1])||'',rest:prev.rest||ex.rest||''};
-  return{reps:prev.reps||''};
+  const n=v=>+v>0?+v:''; // placeholders are written into attributes: numbers only
+  if(ex.mode==='rounds')return{secs:n(prev.secs)};
+  if(ex.mode==='time')return{secs:n(prev.secs)||+((String(ex.target).match(/(\d+)\s*s/)||[])[1])||'',rest:n(prev.rest)||n(ex.rest)};
+  return{reps:n(prev.reps)};
 }
 function bestText(b,mode){
   if(!b)return '';
@@ -308,7 +309,8 @@ function planExFromSession(e){ // a plan exercise from what was just logged (tar
   out.rest=e.rest||(c?c.defaultRest:defaultRest(out));
   return out;
 }
-function restLabel(sec){return sec>=90?`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')} min`:`${sec}s`;}
+function restLabel(sec){sec=Math.max(0,Math.round(+sec||0)); // always a number: this text goes into the page unescaped
+  return sec>=90?`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')} min`:`${sec}s`;}
 let restInt=null;
 function startRest(sec){
   clearInterval(restInt);const el=$('#restTimer');if(!el)return;

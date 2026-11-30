@@ -54,22 +54,60 @@ async function checkPlanShares(force){
   sharesChecked=true;
   let rows=[];try{const res=await sb('/rest/v1/plan_shares?select=id,from_email,plan,created_at&claimed_at=is.null&order=created_at.asc');if(res.ok)rows=await res.json();}catch{return;}
   const me=((authUser()||{}).email||'').toLowerCase();
-  for(const r of rows.filter(r=>true))await offerSharedPlan(r);
+  // the sender can read their own rows too: only offer what is addressed to me; a broken row is skipped, never fatal
+  for(const r of (Array.isArray(rows)?rows:[]).filter(r=>r&&(r.from_email||'').toLowerCase()!==me)){try{await offerSharedPlan(r);}catch(e){console.warn('skipped a shared plan that could not be read',e);}}
+}
+/* A shared plan comes from another person's device, so nothing in it is trusted: it is rebuilt
+   from known fields only, with text cut to length and every number forced into range. Anything
+   malformed is dropped. (Text is still escaped wherever it is shown; this guards the fields
+   that are used as numbers or looked up as keys.) */
+function cleanStr(v,n){return (typeof v==='string'||typeof v==='number'?String(v):'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,n||80);}
+function cleanNum(v,lo,hi,def){v=Math.round(+v);return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):def;}
+function cleanPlanEx(e){
+  if(!e||typeof e!=='object')return null;
+  const name=cleanStr(e.name,80);if(!name)return null;
+  const mode=['reps','time','rounds'].includes(e.mode)?e.mode:'reps';
+  const out={name,mode,perSide:e.perSide===true,type:EX_TYPES.includes(e.type)?e.type:'other'};
+  const t=e.tgt&&typeof e.tgt==='object'?e.tgt:null;
+  if(t){
+    if(mode==='rounds')out.tgt={rounds:cleanNum(t.rounds,1,30,3)};
+    else if(mode==='time')out.tgt={sets:cleanNum(t.sets,1,20,3),secs:cleanNum(t.secs,1,3600,30)};
+    else if(t.reps==='amrap')out.tgt={sets:cleanNum(t.sets,1,20,3),reps:'amrap'};
+    else{const r=t.reps&&typeof t.reps==='object'?t.reps:{};const mn=cleanNum(r.min,1,200,8);out.tgt={sets:cleanNum(t.sets,1,20,3),reps:{min:mn,max:Math.max(mn,cleanNum(r.max,1,200,mn))}};}
+  }else out.target=cleanStr(e.target,40); // old free-text target; normalizeTarget() parses it
+  const rest=cleanNum(e.rest,0,900,0);if(rest)out.rest=rest;
+  if(Array.isArray(e.items)){
+    out.items=e.items.slice(0,12).map(i=>{if(!i||typeof i!=='object')return null;const nm=cleanStr(i.name,60);if(!nm)return null;
+      const it={name:nm,perSide:i.perSide===true};if(i.secs!=null)it.secs=cleanNum(i.secs,1,3600,30);else if(i.reps!=null)it.reps=cleanNum(i.reps,1,200,10);return it;}).filter(Boolean);
+    if(!out.items.length)delete out.items;
+  }
+  return out;
+}
+function cleanSharedPlan(p){
+  p=p&&typeof p==='object'?p:{};const days={};let n=0;
+  for(const[k,d]of Object.entries(p.days&&typeof p.days==='object'&&!Array.isArray(p.days)?p.days:{})){
+    if(n>=14)break;const key=cleanStr(k,24).replace(/[^A-Za-z0-9_-]/g,'');if(!key||!d||typeof d!=='object'||days[key])continue;
+    const ex=(Array.isArray(d.ex)?d.ex:[]).slice(0,40).map(cleanPlanEx).filter(Boolean);
+    days[key]={title:cleanStr(d.title,80)||('Day '+key),ex};n++;
+  }
+  const schedule={};
+  for(const[wd,k]of Object.entries(p.schedule&&typeof p.schedule==='object'?p.schedule:{}))if(DAY_ORDER.includes(wd)&&typeof k==='string'&&days[k])schedule[wd]=k;
+  return{name:cleanStr(p.name,60)||'Shared plan',description:cleanStr(p.description,160),days,schedule,sourcePlanId:cleanStr(p.sourcePlanId,60)};
 }
 function planKitIssues(plan){
   const out=[];for(const[k,d]of Object.entries(plan.days||{}))for(const e of d.ex||[]){const c=exFind(e.name);if(c&&!exAvailable(c))out.push(`${e.name} (Day ${k}: ${exMissing(c).join(', ')})`);}return out;
 }
 function offerSharedPlan(r){
   return new Promise(resolve=>{
-    const p=r.plan||{};const days=Object.entries(p.days||{});const issues=planKitIssues(p);
+    const p=cleanSharedPlan(r.plan);const days=Object.entries(p.days);const issues=planKitIssues(p); // never use r.plan directly
     openModal(`<div class="mh"><h3>Plan shared with you</h3><button class="x" id="shLater">✕</button></div>
       <p class="sm" style="margin:0 0 6px"><b>${esc(r.from_email||'Someone')}</b> shared <b>${esc(p.name||'a plan')}</b>${p.description?` — ${esc(p.description)}`:''}.</p>
-      ${days.map(([k,d])=>`<div class="sm"><b>${esc(d.title||('Day '+k))}</b>: ${(d.ex||[]).map(e=>esc(e.name)).join(' · ')}</div>`).join('')}
+      ${days.map(([k,d])=>`<div class="sm"><b>${esc(d.title)}</b>: ${d.ex.map(e=>esc(e.name)).join(' · ')}</div>`).join('')}
       ${issues.length?`<div class="sm" style="margin-top:8px;color:var(--danger)">Needs kit you don’t have: ${esc(issues.join('; '))} — you can adapt it after importing.</div>`:''}
       <div class="btnrow" style="margin-top:12px"><button class="btn" id="shAdd">Add to my plans</button><button class="btn ghost" id="shNo">No thanks</button></div>
       <p class="xs muted" style="margin:8px 0 0">You get your own copy; your logs, targets and meals stay yours.</p>`);
     const done=async(status)=>{try{await sb('/rest/v1/plan_shares?id=eq.'+encodeURIComponent(r.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({claimed_at:new Date().toISOString(),status})});}catch{}closeModal();resolve();};
-    $('#shAdd').onclick=async()=>{const plan={id:'plan-'+uid(),name:p.name||'Shared plan',description:p.description||'',days:p.days||{},schedule:p.schedule||{},source:'shared',sharedFrom:{email:r.from_email,shareId:r.id,planId:p.sourcePlanId,at:Date.now()},createdAt:Date.now()};
+    $('#shAdd').onclick=async()=>{const plan={id:'plan-'+uid(),name:p.name||'Shared plan',description:p.description||'',days:p.days||{},schedule:p.schedule||{},source:'shared',sharedFrom:{email:cleanStr(r.from_email,120),shareId:cleanStr(r.id,60),planId:p.sourcePlanId,at:Date.now()},createdAt:Date.now()};
       for(const d of Object.values(plan.days))for(const e of d.ex||[])normalizeTarget(e);
       await idbPut('plans',plan);await loadProgram();
       const makeActive=await uiConfirm(`Added “${plan.name}” to your plans. Make it your active plan now?`,{ok:'Make it active',cancel:'Not now'});
