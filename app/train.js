@@ -47,7 +47,7 @@ async function setActivePlan(id){await idbPut('kv',{k:'activePlan',v:id});await 
 function planLibraryModal(){
   const draw=()=>{$('#plList').innerHTML=PLANS.map(p=>{const on=p.id===PROG.id;const nd=Object.keys(p.days||{}).length;
     return `<div class="entry${on?' on':''}" role="button" tabindex="0" data-plan="${esc(p.id)}"><div><div class="n">${esc(p.name)}${on?' <span class="badge">Active</span>':''}</div><div class="s">${nd} day${nd===1?'':'s'} · ${esc(p.source||'custom')}${p.description?' · '+esc(p.description):''}</div></div>
-      <div class="row" style="gap:6px"><button class="pillbtn" data-planshare="${esc(p.id)}" aria-label="Share">⇪</button><button class="pillbtn" data-planren="${esc(p.id)}" aria-label="Rename">✎</button><button class="pillbtn" data-plandup="${esc(p.id)}" aria-label="Duplicate">⧉</button>${!on&&PLANS.length>1?`<button class="pillbtn" data-plandel="${esc(p.id)}" aria-label="Delete">✕</button>`:''}</div></div>`;}).join('');};
+      <div class="planacts"><button class="pillbtn" data-planshare="${esc(p.id)}">Share</button><button class="pillbtn" data-planren="${esc(p.id)}">Rename</button><button class="pillbtn" data-plandup="${esc(p.id)}">Copy</button>${!on&&PLANS.length>1?`<button class="pillbtn" data-plandel="${esc(p.id)}">Delete</button>`:''}</div></div>`;}).join('');};
   openModal(`<div class="mh"><h3>Workout plans</h3><button class="x" onclick="closeModal()">✕</button></div>
    <p class="sm muted" style="margin:0 0 10px">Tap a plan to make it active. Your logged sessions always stay yours, whichever plan they came from.</p>
    <div id="plList"></div>

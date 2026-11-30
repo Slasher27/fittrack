@@ -15,7 +15,7 @@ async function renderFood(){
     if(stale())return;
     if(!filt.length){root.innerHTML=`<div class="empty"><span class="ic">🍱</span>No meals found. Tap “Build a meal” to add your own.</div>`;return;}
     const mealRow=async m=>{const t=await mealMacros(m,fmap);
-      return `<div class="foodrow" role="button" tabindex="0" data-logmeal="${m.id}"><div><div class="fn">${m.slot?`<span class="badge" style="font-size:10px;margin-right:6px">${esc(m.slot)}</span>`:''}${esc(m.name)}</div><div class="fs">${m.items.length} items · ${rnd(t.protein)}P ${rnd(t.carbs)}C ${rnd(t.fat)}F</div></div><div class="row" style="gap:7px"><div class="fk">${rnd(t.kcal)}<br>kcal</div><button class="pillbtn" data-editmeal="${m.id}" title="Edit meal">✎</button>${m.custom?`<button class="pillbtn" data-delmeal="${m.id}" title="Delete meal">✕</button>`:''}<span class="chev">›</span></div></div>`;};
+      return `<div class="foodrow" role="button" tabindex="0" data-logmeal="${m.id}"><div><div class="fn">${m.slot?`<span class="badge" style="margin-right:6px">${esc(m.slot)}</span>`:''}${esc(m.name)}</div><div class="fs">${m.items.length} items · ${rnd(t.protein)}P ${rnd(t.carbs)}C ${rnd(t.fat)}F</div></div><div class="row" style="gap:7px"><div class="fk">${rnd(t.kcal)}<br>kcal</div><button class="pillbtn" data-editmeal="${m.id}" title="Edit meal">✎</button>${m.custom?`<button class="pillbtn" data-delmeal="${m.id}" title="Delete meal">✕</button>`:''}<span class="chev">›</span></div></div>`;};
     const plan=filt.filter(m=>m.day).sort((a,b)=>(DAY_ORDER.indexOf(a.day)-DAY_ORDER.indexOf(b.day))||((SLOT_ORDER[a.slot]??9)-(SLOT_ORDER[b.slot]??9)));
     const custom=filt.filter(m=>!m.day);
     let h='';let curDay='';

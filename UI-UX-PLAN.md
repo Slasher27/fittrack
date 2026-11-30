@@ -1,29 +1,39 @@
 # FitTrack — UI/UX Enhancement Plan
 
-> ## 📌 Current status (2026-08-21)
+> ## 📌 Current status (2026-11-30)
 >
-> **The v3 rebuild is COMPLETE** — all 7 stages of [`V3-BRIEF.md`](V3-BRIEF.md)
-> plus meal-plan generation and voice input are shipped, tested and committed.
-> The app is: accounts + per-user sync (invite-only sign-up), AI coach with 11
-> preview/accept tools, onboarding → generated plans, 318-exercise library,
-> full-screen logger with PBs/history/volume, describe-to-log food + recipes,
-> weekly review, photo cloud sync, usage metering. Nav: Coach · Home · Train.
-> SW cache `fittrack-v26`. Supabase is fully configured (schema through stage 7,
-> `coach` Edge Function live with `ANTHROPIC_API_KEY` secret, photos bucket).
+> **Usability overhaul in progress.** The owner and their family use this app
+> daily; the 2026-11-30 feedback was: workout recorder poor, exercise library
+> poor, hard to change or design a program, hard to invite a partner to train
+> together, food library terrible to use, buttons crammed and hard to see.
+> UI work follows [`UI-DESIGN.md`](UI-DESIGN.md).
 >
-> **The user is now living with the app for a week (until ~2026-08-27) and will
-> return with a feedback list — that list is the next session's agenda.** Their
-> girlfriend may run the invite + onboarding flow for real; treat her
-> experience as first-class feedback.
+> Stages:
+> 1. [x] Sizing pass (SW cache `fittrack-v27`): tap targets 44–52 px, small
+>    text raised to 12–14 px, roomier set rows in the logger (52 px tick and
+>    inputs, quiet delete), plan-library rows with labelled actions instead of
+>    an icon cluster.
+> 2. [ ] Logger: swap / remove / reorder an exercise mid-session, undo on
+>    delete, finish summary, "save today's changes to my plan?".
+> 3. [ ] Food: open on search + recents, multi-add, bigger seed, ranked search.
+> 4. [ ] Program editing: edit an exercise in place, pick from the library,
+>    new plan from a template instead of a `prompt()`.
+> 5. [ ] Exercise library: pictures, missing cues and aliases, create-your-own
+>    exercise.
+> 6. [ ] Partner / family: one-link invite that links accounts and shares a plan.
+> 7. [ ] Meals: rotation + swaps, and remove oats / separated egg whites from
+>    the seed (owner's constraints).
 >
-> Backlog, in rough order, when feedback is quiet: bundled offline food DB;
-> barcode scanning; "shared plan was updated" prompt; **MuscleWiki exercise
-> videos at commercialisation** (decision + open questions in the 2026-08-20
-> log entry; prototype on their $10/mo dev tier via the edge-function pattern).
+> What the app is: accounts + per-user sync (invite-only sign-up), AI coach
+> with preview/accept tools, onboarding → generated plans, 318-exercise
+> library, full-screen logger with PBs/history/volume, describe-to-log food +
+> recipes, weekly review, photo cloud sync, usage metering.
+> Nav: Coach · Home · Train.
 >
 > Regression battery: **`tests/`** (13 Playwright suites, ~300 checks — see
-> `tests/README.md` for setup + mocking conventions). Serve with
-> `python -m http.server 8099`; bump the SW `CACHE` on every shipped change.
+> `tests/README.md`). Serve with `python -m http.server 8099`; bump the SW
+> `CACHE` on every shipped change. Known red before this work:
+> train3-test "draft offered for resume".
 
 Working plan for the UI/UX improvement effort. **Update this file at the end of
 every session:** tick off completed items, add notes/decisions to the Session

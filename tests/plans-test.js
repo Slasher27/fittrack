@@ -38,7 +38,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('  â
   ok(await p.evaluate(() => idbGet('kv', 'activePlan').then(a => a.v === PROG.id && a.up > 0)), 'explicit active choice is stamped (syncs)');
   ok((await p.textContent('#dayBtns')).includes('no training days yet'), 'empty-plan hint shown');
   await p.click('[data-planlib]', { force: true }); await p.waitForSelector('#plList');
-  await p.click('[data-plan="plan-legacy"]', { force: true }); await p.waitForTimeout(300);
+  await p.click('[data-plan="plan-legacy"] .n', { force: true }); await p.waitForTimeout(300);
   ok(await p.evaluate(() => PROG.id === 'plan-legacy'), 'switched back to plan-legacy');
   await p.click('[data-planlib]', { force: true }); await p.waitForSelector('#plList');
   await p.click('[data-plandup="plan-legacy"]', { force: true }); await p.waitForTimeout(300);
