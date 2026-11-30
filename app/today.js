@@ -116,7 +116,7 @@ async function renderToday(){
     const wPrev=allMeas.filter(m=>m.weight!=null&&prevDates.includes(m.date));
     const mean=a=>a.length?a.reduce((s,m)=>s+m.weight,0)/a.length:null;
     const delta=(mean(wWeek)!=null&&mean(wPrev)!=null)?mean(wWeek)-mean(wPrev):null;
-    const stat=(v,lab)=>`<div style="flex:1;text-align:center"><div style="font-family:var(--font-display);font-size:24px;font-weight:700">${v}</div><div class="xs muted" style="text-transform:uppercase;letter-spacing:.08em">${lab}</div></div>`;
+    const stat=(v,lab)=>`<div style="flex:1;text-align:center"><div style="font-family:var(--font-display);font-size:var(--fs-xl);font-weight:700">${v}</div><div class="xs muted" style="text-transform:uppercase;letter-spacing:.08em">${lab}</div></div>`;
     $('#todayWeek').innerHTML=(anyData||sessions)?`<div class="card">
       <div class="meal-h" style="margin-top:0"><span>This week</span><span class="badge">${weekDates.length} day${weekDates.length>1?'s':''} in</span></div>
       <div class="row" style="gap:6px">
@@ -146,11 +146,11 @@ async function renderToday(){
   const waterMl=(await idbByDate('water',curDate)).reduce((s,w)=>s+w.ml,0);
   const wPct=Math.min(100,waterMl/WATER_TARGET_ML*100);
   const litres=(waterMl/1000).toFixed(2).replace(/\.?0+$/,'')||'0';
-  $('#todayWater').innerHTML=`<div class="card" style="padding:12px 16px;margin-bottom:14px"><div class="row between">
-    <div><div class="row" style="gap:7px"><svg class="ic-s" style="color:var(--f)" aria-hidden="true"><use href="#i-drop"/></svg><b style="font-family:var(--font-display);font-size:17px;letter-spacing:.03em">${litres} L</b><span class="sm muted">/ ${WATER_TARGET_ML/1000} L</span>${waterMl>=WATER_TARGET_ML?'<span class="badge">✓ done</span>':''}</div>
-      <div style="width:min(150px,30vw);height:7px;background:var(--track);border-radius:6px;overflow:hidden;margin-top:6px"><div style="height:100%;width:${wPct}%;background:var(--f);border-radius:6px;transition:width .3s"></div></div></div>
-    <div class="row" style="gap:6px"><button class="pillbtn" data-water="250">+250</button><button class="pillbtn" data-water="500">+500</button><button class="pillbtn" data-water="undo" aria-label="Undo last water entry">↺</button></div>
-  </div></div>`;
+  $('#todayWater').innerHTML=`<div class="card watercard">
+    <div class="row between"><div class="row waterhead"><svg class="ic-s" style="color:var(--f)" aria-hidden="true"><use href="#i-drop"/></svg><b class="waterval">${litres} L</b><span class="sm muted">/ ${WATER_TARGET_ML/1000} L</span>${waterMl>=WATER_TARGET_ML?'<span class="badge">✓ done</span>':''}</div>
+      <div class="waterbar"><i style="width:${wPct}%"></i></div></div>
+    <div class="waterbtns"><button class="pillbtn" data-water="250">+250 ml</button><button class="pillbtn" data-water="500">+500 ml</button><button class="pillbtn" data-water="undo" aria-label="Undo last water entry">Undo</button></div>
+  </div>`;
   renderCoach();
 }
 

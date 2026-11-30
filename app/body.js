@@ -11,9 +11,9 @@ async function renderBody(){
   if(latest){
     const start=SET.startWeight;const change=latest.weight-start;
     stat=`<div class="row between" style="text-align:center">
-      <div style="flex:1"><div class="xs muted b">LATEST</div><div style="font-size:24px;font-weight:800">${latest.weight}<span class="sm muted"> kg</span></div></div>
-      <div style="flex:1"><div class="xs muted b">7-DAY AVG</div><div style="font-size:24px;font-weight:800;color:var(--brand)">${avg?avg.toFixed(1):'–'}<span class="sm muted"> kg</span></div></div>
-      <div style="flex:1"><div class="xs muted b">TO GOAL</div><div style="font-size:24px;font-weight:800">${(latest.weight-goal).toFixed(1)}<span class="sm muted"> kg</span></div></div>
+      <div style="flex:1"><div class="xs muted b">LATEST</div><div style="font-size:var(--fs-xl);font-weight:800">${latest.weight}<span class="sm muted"> kg</span></div></div>
+      <div style="flex:1"><div class="xs muted b">7-DAY AVG</div><div style="font-size:var(--fs-xl);font-weight:800;color:var(--brand)">${avg?avg.toFixed(1):'–'}<span class="sm muted"> kg</span></div></div>
+      <div style="flex:1"><div class="xs muted b">TO GOAL</div><div style="font-size:var(--fs-xl);font-weight:800">${(latest.weight-goal).toFixed(1)}<span class="sm muted"> kg</span></div></div>
     </div><div class="center sm muted" style="margin-top:8px">Since start (${start} kg): <b style="color:${change<=0?'var(--good)':'var(--ink)'}">${change>0?'+':''}${change.toFixed(1)} kg</b> · Goal ${goal} kg</div>`;
   } else stat=`<div class="empty" style="padding:14px"><span class="ic">⚖️</span>No measurements yet.</div>`;
   $('#bodyStats').innerHTML=stat;

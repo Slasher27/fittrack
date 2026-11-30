@@ -148,7 +148,7 @@ async function logMealModal(mealId){
   const slotSel=meal.slot?SLOT_KEY[meal.slot]:'lunch';
   openModal(`<div class="mh"><h3>${esc(meal.name)}</h3><div class="row" style="gap:6px"><button class="pillbtn" id="mEdit" aria-label="Edit meal">✎ Edit</button><button class="x" onclick="closeModal()">✕</button></div></div>
     ${meal.day?`<div class="sm muted" style="margin:-2px 0 10px">${DAY_FULL[meal.day]} · ${esc(meal.slot)}</div>`:''}
-    <div class="card" style="box-shadow:none;background:var(--brand-soft);border:none;margin-bottom:6px"><b style="font-size:16px">${rnd(t.kcal)} kcal</b> · ${rnd(t.protein)}P ${rnd(t.carbs)}C ${rnd(t.fat)}F</div>
+    <div class="card" style="box-shadow:none;background:var(--brand-soft);border:none;margin-bottom:6px"><b style="font-size:var(--fs-body)">${rnd(t.kcal)} kcal</b> · ${rnd(t.protein)}P ${rnd(t.carbs)}C ${rnd(t.fat)}F</div>
     <div class="grp">Ingredients</div>
     <div class="card" style="padding:2px 14px;margin-bottom:14px">${rows||'<p class="sm muted">No items.</p>'}</div>
     <label class="fl">Log to meal slot</label>

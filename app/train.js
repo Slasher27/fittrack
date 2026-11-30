@@ -150,7 +150,7 @@ function renderGym(){
   const plateTot=(eq.plates||[]).reduce((s,p)=>s+p.kg*p.n,0);
   const mainBar=(eq.bars||[]).length?Math.max(...eq.bars.map(b=>b.kg)):0;
   const micro=(eq.plates||[]).length?Math.min(...eq.plates.map(p=>p.kg)):0;
-  const kpi=(v,lab)=>`<div style="flex:1;text-align:center"><div style="font-family:var(--font-display);font-size:24px;font-weight:700">${v}</div><div class="xs muted" style="text-transform:uppercase;letter-spacing:.08em">${lab}</div></div>`;
+  const kpi=(v,lab)=>`<div style="flex:1;text-align:center"><div style="font-family:var(--font-display);font-size:var(--fs-xl);font-weight:700">${v}</div><div class="xs muted" style="text-transform:uppercase;letter-spacing:.08em">${lab}</div></div>`;
   $('#gymBody').innerHTML=`
    <div class="card">
      <div class="row" style="gap:6px">${kpi((plateTot+mainBar)+' kg','max bar load')}${kpi(plateTot+' kg','plate total')}${kpi(micro+' kg','micro plate')}</div>

@@ -206,7 +206,7 @@ async function renderExHist(name){
     ${c?`<p class="sm muted" style="margin:0 0 10px">${(c.primary||[]).join(', ')}${c.equipment.filter(t=>t!=='none').length?' · '+c.equipment.join(', '):''}${c.unilateral?` · reps per ${sideWord(c)}`:''}${c.cues?`<br>${esc(c.cues)}`:''}</p>`:''}
     <div class="kpis" style="grid-template-columns:repeat(${stats.length},1fr)">${stats.join('')}</div>
     ${hist.length>1?`<div class="card" style="margin-top:12px"><div class="row between"><b>${mode==='reps'?'Estimated 1RM':'Longest interval'} over time</b><span class="xs muted">${hist.length} sessions</span></div><canvas id="exhChart" height="150" style="width:100%;margin-top:6px"></canvas></div>`:''}
-    <h3 style="font-size:15px;margin:16px 0 6px">Sessions</h3>
+    <h3 style="font-size:var(--fs-body);margin:16px 0 6px">Sessions</h3>
     ${rows||'<div class="empty">Not logged yet — it will show up here after your first session.</div>'}`;
   if(hist.length>1)drawSimpleLine($('#exhChart'),hist.map(h=>({x:h.date,y:h.top?(h.top.e1rm!=null?h.top.e1rm:h.top.secs||0):0})),mode==='reps'?' kg':' s');
 }

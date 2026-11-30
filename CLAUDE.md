@@ -475,6 +475,19 @@ on next launch.
 
 ## 7. Styling / design system
 
+**Rulebook: [`UI-DESIGN.md`](UI-DESIGN.md).** Read it before writing or
+changing any interface code and finish with its pre-ship checklist. It defines
+how the UI behaves; the tokens in `styles.css` define how it looks.
+
+**Scales (2026-11-30):** font sizes come only from `--fs-caption` (14 px, the
+floor) · `--fs-body` (16) · `--fs-lg` (19) · `--fs-xl` (23) · `--fs-2xl` (28) ·
+`--fs-3xl` (33), in rem. Spacing (padding, margin, gap) comes only from
+`--sp-1` 4 · `--sp-2` 8 · `--sp-3` 12 · `--sp-4` 16 · `--sp-5` 20 · `--sp-6` 24 ·
+`--sp-8` 32 · `--sp-10` 40 · `--sp-12` 48. Touch targets are 44 px minimum
+(48–52 px for primary and in-session controls). Don't add literal px sizes or
+new inline `style=""` in templates; add a class. The look is flat: no shadows,
+blur or glow (the "glass header/nav" and glow mentioned below are gone).
+
 All styling lives in **`styles.css`** (hand-written, zero dependencies, no
 build step). The design system is **"Athletic Dark"** (chosen by the user,
 2026-07-28): dark-first graphite surfaces with a volt accent, condensed
@@ -543,6 +556,7 @@ After any deploy that changed cached files, remember §6 (bump `CACHE`).
 > **Read [`UI-UX-PLAN.md`](UI-UX-PLAN.md) at the start of every session** — its
 > "Current status" block says exactly where things stand and what's next — and
 > update it (status block + session log) at the end of each session.
+> Older batches and session logs are in [`UI-UX-HISTORY.md`](UI-UX-HISTORY.md).
 > [`V3-BRIEF.md`](V3-BRIEF.md) is the product spec (all 7 build stages shipped
 > as of 2026-08-20); the list below is the original v1 roadmap, kept for
 > history — most of it is done or superseded.
