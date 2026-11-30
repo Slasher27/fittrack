@@ -189,6 +189,8 @@ function wireSession(){
   const finish=async()=>{
     clearTimeout(draftT);dirty=false; // a pending draft save must not resurrect the draft after Finish
     collect();
+    if(session.planId==='free'&&!doneSets(session.exercises.flatMap(e=>e.sets||[])).length){ // an empty workout with nothing logged leaves no trace
+      if(drafting)await idbDel('kv','woDraft');toastClear();toast('Nothing logged, so nothing was saved');SES=null;go('train');return;}
     const prs=sessionPRs(session,SES.workouts);session.prs=prs;
     // length (for the calorie estimate) = start → the last set you logged, so a session left open overnight doesn't count as hours of training
     if(drafting&&session.ts&&session.lastAct&&doneSets(session.exercises.flatMap(e=>e.sets||[])).length){const m=Math.round((session.lastAct-session.ts)/60000);if(m>0)session.mins=Math.min(m,180);}
@@ -223,7 +225,7 @@ function exOptionsModal(ei){
 }
 /* Search the catalog (name, aliases, muscles); what your gym can do comes first. With `forEx`
    and an empty search it lists close alternatives (same pattern + muscle). */
-function exPickModal({title,forEx,onPick,exclude}){
+function exPickModal({title,forEx,onPick,exclude,multi}){ // multi: stays open so several exercises can be added in a row
   const c0=forEx?exFind(forEx.name):null;
   const inSes=new Set(exclude||(SES?SES.session.exercises.map(e=>exIdOf(e.name)):[])); // what is already in the list being edited
   const pool=Object.values(EXBYID).slice(); // catalog + exercises that exist only in the plan (e.g. a circuit)
@@ -245,15 +247,19 @@ function exPickModal({title,forEx,onPick,exclude}){
   };
   openModal(`<div class="mh"><h3>${esc(title)}</h3><button class="x" onclick="closeModal()">✕</button></div>
     <label class="fl" for="pickQ">Search exercises</label><input id="pickQ" type="search" autocomplete="off" placeholder="e.g. row, squat, biceps">
-    <div id="pickList" class="picklist"></div>`);
+    <div id="pickList" class="picklist"></div>
+    ${multi?`<button type="button" class="btn pickdone" id="pickDone">Done</button>`:''}`);
   const m=$('#modalRoot .modal'),inp=$('#pickQ'),box=$('#pickList');
   const paint=()=>{box.innerHTML=list(inp.value);const r=$('#pickRawName');if(r)r.textContent=inp.value.trim();};
   inp.addEventListener('input',paint);paint();
   m.addEventListener('click',e=>{
     const p=e.target.closest('[data-pick]'),raw=e.target.closest('[data-pickraw]');
     if(!p&&!raw)return;const name=p?p.dataset.pick:inp.value.trim();if(!name)return;
-    closeModal();onPick(name);
+    if(!multi){closeModal();onPick(name);return;}
+    inSes.add(exIdOf(name));added++;onPick(name);
+    $('#pickDone').textContent=`Done · ${added} added`;inp.value='';paint();inp.focus({preventScroll:true});
   });
+  let added=0;if(multi)$('#pickDone').onclick=()=>closeModal();
 }
 /* ---------- Finish summary (card on Train) + "save today's changes to my plan?" ---------- */
 function sessionDoneInfo(session,prs,drafting){
@@ -282,6 +288,7 @@ function sessionDoneCard(){
     <p class="sm muted sesdone-s">${esc(d.title)}</p>
     <div class="kpis k${kp.length}">${kp.join('')}</div>
     ${d.prs.length?`<ul class="sesdone-pb">${d.prs.map(p=>`<li>🏆 <b>${esc(p.name)}</b> · ${esc(p.text)}</li>`).join('')}</ul>`:''}
+    ${d.planId==='free'&&d.exercises.length?`<div class="sesdone-plan"><p class="sm"><b>Want to repeat this workout?</b> Save it as a plan.</p><div class="btnrow"><button type="button" class="btn sm" data-sesdone="saveplan">Save as a new plan</button><button type="button" class="btn ghost sm" data-sesdone="close">No thanks</button></div></div>`:''}
     ${df?`<div class="sesdone-plan"><p class="sm"><b>Save today's changes to your plan?</b> You ${parts}.</p><div class="btnrow"><button type="button" class="btn sm" data-sesdone="update">Update my plan</button><button type="button" class="btn ghost sm" data-sesdone="keep">Keep plan as is</button></div></div>`:''}
   </div>`;
 }
@@ -291,6 +298,11 @@ async function sessionDoneAction(act){
     const day=sesDonePlanDay(d);const have={};day.ex.forEach(e=>have[exIdOf(e.name)]=e);
     day.ex=d.exercises.map(e=>have[exIdOf(e.name)]||planExFromSession(e)); // kept exercises keep their plan target
     await saveProgram();d.diff=null;toast('Plan updated');
+  }else if(act==='saveplan'&&d.planId==='free'){
+    const n=await uiPrompt('Save as a new plan','',{label:'Plan name',ok:'Save plan'});if(!n||!n.trim())return;
+    const p={id:'plan-'+uid(),name:n.trim(),days:{},schedule:{},source:'custom',createdAt:Date.now()};
+    p.days[nextDayKeyFor(p)]={title:n.trim(),ex:d.exercises.map(planExFromSession)};
+    await idbPut('plans',p);await loadProgram();d.planId=null;toast('Saved as a plan');
   }else if(act==='keep')d.diff=null;
   else if(act==='close')SESDONE=null;
   renderTrainStart();

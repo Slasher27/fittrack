@@ -32,8 +32,8 @@ async function fresh(b,email){const ctx=await b.newContext({viewport:{width:390,
  ok(await p.$eval('#invQr',c=>c.width>0),'QR drawn on the canvas');
  await p.evaluate(()=>closeModal());
  console.log('B. owner shares the active plan by email');
- await p.evaluate(()=>go('train'));await p.waitForTimeout(300);await p.locator('[data-planlib]').first().dispatchEvent('click');await p.waitForSelector('#plList');
- await p.click('[data-plan="plan-default"]');await p.waitForSelector('#view-planview:not(.hidden)');await p.click('[data-planshare="plan-default"]');await p.waitForSelector('#shSend');
+ await p.evaluate(()=>go('train'));await p.waitForTimeout(300);await p.waitForSelector('#plList [data-plan="plan-default"]');
+ await p.click('#plList [data-plan="plan-default"]');await p.waitForSelector('#view-planview:not(.hidden)');await p.click('#planMore');await p.click('[data-planshare="plan-default"]');await p.waitForSelector('#shSend');
  await p.fill('#shEmail','Her@X.com');await p.click('#shSend');await p.waitForTimeout(300);
  ok(shares.length===1&&shares[0].to_email==='her@x.com'&&shares[0].from_email==='owner@x.com'&&shares[0].plan.days.A&&shares[0].plan.sourcePlanId==='plan-default','share row posted with snapshot (email lower-cased)');
  console.log('C. invitee: link prefills sign-up, code passed as metadata, onboarding starts');
@@ -67,9 +67,9 @@ async function fresh(b,email){const ctx=await b.newContext({viewport:{width:390,
  ok(patches.length===1&&patches[0].status==='accepted','share marked claimed');
  ok(await q.evaluate(()=>PROG.days.A.ex.every(e=>e.tgt)),'imported exercises normalised to structured targets');
  console.log('E. deterministic adaptation to her kit');
- await q.evaluate(()=>go('train'));await q.waitForTimeout(400);
+ await q.evaluate(()=>openPlan(PROG.id));await q.waitForSelector('#view-planview:not(.hidden)');await q.waitForTimeout(400);
  const adapt=await q.textContent('#trainAdapt');
- ok(/needs kit you don’t have/i.test(adapt)&&/Back Squat/.test(adapt)&&/→/.test(adapt),'Train shows affected exercises with proposed swaps: '+adapt.slice(0,80));
+ ok(/needs kit you don’t have/i.test(adapt)&&/Back Squat/.test(adapt)&&/→/.test(adapt),'the plan screen shows affected exercises with proposed swaps: '+adapt.slice(0,80));
  q.once('dialog',d=>d.accept());await q.click('[data-adaptapply]');await q.waitForTimeout(400);
  ok(await q.evaluate(()=>!PROG.days.A.ex.some(e=>e.name==='Back Squat')&&PROG.days.A.ex[0].tgt.sets===4),'swaps applied, targets kept');
  ok(await q.evaluate(()=>planAffected().every(a=>!a.alt)),'everything that had a fitting alternative was swapped (rest listed as unresolved)');

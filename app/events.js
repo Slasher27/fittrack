@@ -15,7 +15,8 @@ function go(view){
   if(view==='food')renderFood();
   if(view==='body')renderBody();
   if(view==='photos')renderPhotos();
-  if(view==='train'){renderTrainStart();renderWorkoutHistory();}
+  if(view==='train')renderTrainStart();
+  if(view==='history')renderHistory();
   if(view==='plan')renderPlan();
   if(view==='planview')renderPlanView();
   if(view==='dayedit')renderDayEdit();
@@ -72,25 +73,26 @@ document.addEventListener('click',async e=>{
   const dp=t.closest('[data-delphoto]');if(dp){await idbDel('photos',dp.dataset.delphoto);deletePhotoRemote(dp.dataset.delphoto);closeModal();renderPhotos();return;}
   const edd=t.closest('[data-editday]');if(edd){openDayEdit(edd.dataset.editplan,edd.dataset.editday);return;}
   const add=t.closest('[data-addday]');if(add){openDayEdit(add.dataset.editplan,null);return;}
-  if(t.closest('[data-planlib]')){planLibraryModal();return;}
   // plans: open one, act on it, edit its workouts (app/plans.js)
-  const pm=t.closest('[data-planmain]');if(pm){planMakeMain(pm.dataset.planmain);return;}
-  const prn=t.closest('[data-planren]');if(prn){planRename(prn.dataset.planren);return;}
-  const pdu=t.closest('[data-plandup]');if(pdu){planCopy(pdu.dataset.plandup);return;}
-  const pde=t.closest('[data-plandel]');if(pde){planDelete(pde.dataset.plandel);return;}
+  const pm=t.closest('[data-planmain]');if(pm){closeModal();planMakeMain(pm.dataset.planmain);return;}
+  const prn=t.closest('[data-planren]');if(prn){closeModal();planRename(prn.dataset.planren);return;}
+  const pdu=t.closest('[data-plandup]');if(pdu){closeModal();planCopy(pdu.dataset.plandup);return;}
+  const pde=t.closest('[data-plandel]');if(pde){closeModal();planDelete(pde.dataset.plandel);return;}
   const psh=t.closest('[data-planshare]');if(psh){sharePlanModal(psh.dataset.planshare);return;}
-  const pop=t.closest('[data-plan]');if(pop){openPlanView(pop.dataset.plan);return;}
+  const pop=t.closest('[data-plan]');if(pop){openPlan(pop.dataset.plan);return;}
+  if(t.closest('#planMore')||t.closest('#dayMore')){planMenu();return;}
+  if(t.closest('[data-dayren]')){closeModal();dayRename();return;}
+  if(t.closest('[data-daydel]')){closeModal();deDelete();return;}
+  if(t.closest('#deStart')){deStart();return;}
+  if(t.closest('#emptyStart')){startEmptySession();return;}
+  if(t.closest('#actLog')){activityModal(null,'walk');return;}
+  const hf=t.closest('[data-histf]');if(hf){histFilter=hf.dataset.histf;await renderHistory();const b=$(`[data-histf="${histFilter}"]`);if(b)b.focus({preventScroll:true});return;}
   if(t.closest('#plNew')){planNew();return;}
   if(t.closest('#pvBack')){go('train');return;}
   if(t.closest('#deBack')){deBack();return;}
-  if(t.closest('#deAdd')){exPickModal({title:'Add exercise',exclude:DE.day.ex.map(e=>exIdOf(e.name)),onPick:deAdd});return;}
-  if(t.closest('#deDelete')){deDelete();return;}
+  if(t.closest('#deAdd')){dePick();return;}
   const dee=t.closest('[data-deedit]');if(dee){deEditModal(+dee.dataset.deedit);return;}
-  const deu=t.closest('[data-deup]');if(deu){deMove(+deu.dataset.deup,-1);return;}
-  const ded=t.closest('[data-dedown]');if(ded){deMove(+ded.dataset.dedown,1);return;}
-  const der=t.closest('[data-derm]');if(der){deRemove(+der.dataset.derm);return;}
   if(t.closest('[data-resumedraft]')){resumeDraft();return;}
-  if(t.closest('[data-otherday]')){otherDayModal();return;}
   const acn=t.closest('[data-actnew]');if(acn){activityModal(null,acn.dataset.actnew);return;}
   const aco=t.closest('[data-openact]');if(aco){activityModal(aco.dataset.openact);return;}
   if(t.closest('#gymBtn')){go('gym');return;}

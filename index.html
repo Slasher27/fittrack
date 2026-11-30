@@ -29,6 +29,8 @@
     <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
     <symbol id="i-user-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></symbol>
     <symbol id="i-dumbbell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a2 2 0 0 0-2-2H6.5A2.5 2.5 0 0 0 4 4.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
@@ -44,6 +46,8 @@
     <button class="iconbtn" id="acctBtn" aria-label="Account menu" title="Account menu" aria-expanded="false" aria-controls="acctMenu"><svg class="ic-s" aria-hidden="true"><use href="#i-user"/></svg></button>
     <div class="acctmenu hidden" id="acctMenu">
       <button type="button" id="gearBtn"><svg class="ic-s" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
+      <button type="button" id="gymBtn"><svg class="ic-s" aria-hidden="true"><use href="#i-dumbbell"/></svg>My gym</button>
+      <button type="button" id="libBtn"><svg class="ic-s" aria-hidden="true"><use href="#i-list"/></svg>Exercise library</button>
       <button type="button" id="helpBtn"><svg class="ic-s" aria-hidden="true"><use href="#i-book"/></svg>About my plan</button>
       <button type="button" id="acctInvite"><svg class="ic-s" aria-hidden="true"><use href="#i-user-plus"/></svg>Invite someone</button>
     </div>
@@ -81,7 +85,7 @@
         <form id="dtlForm" autocomplete="off">
           <label class="fl" for="dtlInput" style="margin-top:0">What did you eat or drink?</label>
           <textarea id="dtlInput" rows="2" placeholder="e.g. 2 eggs, toast with butter, flat white" enterkeyhint="send"></textarea>
-          <div class="dtlbtns"><button class="iconbtn micbtn hidden" type="button" id="dtlMic" aria-label="Dictate" title="Dictate"><svg class="ic-s" aria-hidden="true"><use href="#i-mic"/></svg></button><button class="btn" type="submit" id="dtlGo">Log it</button></div>
+          <div class="dtlbtns"><button class="iconbtn micbtn hidden" type="button" id="dtlMic" aria-label="Dictate" title="Dictate"><svg class="ic-s" aria-hidden="true"><use href="#i-mic"/></svg></button><button class="btn" type="submit" id="dtlGo">Check macros</button></div>
         </form>
         <div id="dtlOut"></div>
         <div class="dtllinks"><button class="pillbtn" data-nav="food"><svg class="ic-s" aria-hidden="true"><use href="#i-food"/></svg>Food library</button><button class="pillbtn" data-nav="body"><svg class="ic-s" aria-hidden="true"><use href="#i-scale"/></svg>Weight</button></div>
@@ -166,27 +170,29 @@
 </div>
 
 <!-- TRAIN -->
-<div class="view hidden" id="view-train">
-  <h2 class="vt">Workouts</h2>
-  <div id="trainStart">
-    <div class="btnrow" id="dayBtns" style="grid-template-columns:1fr"></div>
-  </div>
-  <div id="trainAdapt" style="margin-top:8px"></div>
-  <div id="trainWeek" style="margin-top:14px"></div>
-  <h3 style="font-size:var(--fs-body);margin:22px 0 8px">History</h3>
-  <div id="workoutHistory"></div>
+<div class="view hidden scr" id="view-train"><div id="trainBody"></div></div>
+
+<!-- HISTORY: this week, then every session and activity by month -->
+<div class="view hidden scr" id="view-history">
+  <div class="subhead"><button class="iconbtn" data-nav="train" aria-label="Back to Train" title="Back to Train"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt">History</h2></div>
+  <div id="trainWeek"></div>
+  <div id="histBody"></div>
 </div>
 
-<!-- PLAN (one plan: its workouts, make main, rename / copy / share / delete) -->
-<div class="view hidden" id="view-planview">
-  <div class="subhead"><button class="iconbtn" id="pvBack" aria-label="Back to Train" title="Back to Train"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt" id="pvTitle" tabindex="-1">Plan</h2></div>
+<!-- A PLAN WITH SEVERAL DAYS -->
+<div class="view hidden scr" id="view-planview">
+  <div class="subhead"><button class="iconbtn" id="pvBack" aria-label="Back to Train" title="Back to Train"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt" id="pvTitle" tabindex="-1">Plan</h2><button class="iconbtn" id="planMore" aria-label="More: rename, copy, share, delete" title="More"><svg class="ic-s" aria-hidden="true"><use href="#i-more"/></svg></button></div>
+  <div id="trainAdapt"></div>
   <div id="pvBody"></div>
+  <div class="scrbar" id="pvBar"></div>
 </div>
 
-<!-- WORKOUT EDITOR (one workout of a plan) -->
-<div class="view hidden" id="view-dayedit">
-  <div class="subhead"><button class="iconbtn" id="deBack" aria-label="Back" title="Back"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt" id="deTitle" tabindex="-1">Edit workout</h2></div>
+<!-- ONE LIST OF EXERCISES: a simple plan, or one day of a bigger plan -->
+<div class="view hidden scr" id="view-dayedit">
+  <div class="subhead"><button class="iconbtn" id="deBack" aria-label="Back" title="Back"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt" id="deTitle" tabindex="-1">Plan</h2><button class="iconbtn" id="dayMore" aria-label="More: rename, copy, share, delete" title="More"><svg class="ic-s" aria-hidden="true"><use href="#i-more"/></svg></button></div>
+  <div id="deAdapt"></div>
   <div id="deBody"></div>
+  <div class="scrbar" id="deBar"></div>
 </div>
 
 <!-- SESSION LOGGER (full screen; nav hidden while open) -->

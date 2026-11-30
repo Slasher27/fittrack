@@ -661,3 +661,65 @@ body.session-mode .view{padding-bottom:var(--sp-10)}
 /* rows with a chevron: the text block shrinks, the chevron never wraps */
 .pickrow>div{flex:1;min-width:0}
 .vt:focus{outline:none}
+
+/* ============================================================================
+   REBUILT SCREENS (Train, plans, history): one main action per screen, plain
+   rows instead of boxed cards, quiet secondary buttons. Built from the approved
+   design; new screens should use these classes.
+   ========================================================================== */
+.scr{display:flex;flex-direction:column;min-height:calc(100dvh - 66px - var(--nav-h) - env(safe-area-inset-bottom))}
+.scr.hidden{display:none}
+.scr .vt{text-transform:none;letter-spacing:.02em}
+.scr>*{min-width:0}
+#trainBody{display:flex;flex-direction:column;gap:var(--sp-6)}
+.scr-title{margin:var(--sp-2) 0 0;font-family:var(--font-display);font-size:var(--fs-3xl);font-weight:700;letter-spacing:.02em;line-height:1.1}
+.scr-h{margin:0;font-size:var(--fs-lg);font-weight:700}
+.scr-row{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);margin-bottom:var(--sp-1)}
+.scr-note{margin:0 0 var(--sp-4);font-size:var(--fs-caption);line-height:1.5;color:var(--muted)}
+.scr-empty{margin:var(--sp-2) 0 var(--sp-4);font-size:var(--fs-body);color:var(--muted)}
+#pvBody .scr-h,#deBody .scr-h{margin-bottom:var(--sp-1)}
+#pvBody .btn-quiet,#deBody .btn-quiet,#deBody .btn{margin:var(--sp-4) 0}
+/* the one thing to do next */
+.hero2{display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-5);background:var(--card);border-radius:var(--r-lg)}
+.hero2-l{font-size:var(--fs-caption);font-weight:600;color:var(--muted)}
+.hero2-t{font-family:var(--font-display);font-size:var(--fs-2xl);font-weight:700;line-height:1.1;overflow-wrap:anywhere}
+.hero2-s{font-size:var(--fs-body);color:var(--muted);margin-bottom:var(--sp-2)}
+.hero2 .btn{min-height:56px}
+/* plain rows */
+.rowlist{display:flex;flex-direction:column}
+.rowitem{display:flex;align-items:center;gap:var(--sp-3);width:100%;min-height:68px;padding:var(--sp-2) 0;
+  background:none;border:none;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.rowitem:last-child{border-bottom:none}
+.rowmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rowt{font-size:var(--fs-body);font-weight:600;overflow-wrap:anywhere}
+.rows{font-size:var(--fs-caption);color:var(--muted);overflow-wrap:anywhere}
+.rows.on{color:var(--brand);font-weight:600}
+@media(hover:hover){.rowitem:hover .rowt{color:var(--brand)}}
+/* quiet (secondary) buttons */
+.btn-quiet{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;padding:0 var(--sp-4);
+  background:none;border:1px solid var(--line2);border-radius:var(--r-md);color:var(--ink);font:inherit;font-size:var(--fs-body);font-weight:600;cursor:pointer}
+.btn-quiet.sm{width:auto;min-height:44px;font-size:var(--fs-caption)}
+.btn-quiet.danger{color:var(--danger)}
+.btn-quiet:disabled{opacity:.4;cursor:default}
+@media(hover:hover){.btn-quiet:hover:not(:disabled){border-color:var(--ink)}}
+.quietgrid{display:grid;grid-template-columns:1fr auto;gap:var(--sp-2)}
+.quietgrid .wide{grid-column:1/-1}
+/* the screen's main action, always in reach above the bottom bar */
+.scrbar{position:sticky;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom));z-index:4;margin:auto calc(var(--sp-4) * -1) calc(var(--sp-8) * -1);
+  padding:var(--sp-4);background:var(--bg);border-top:1px solid var(--line)}
+.scrbar:empty{display:none}
+.scrbar .btn{min-height:56px}
+@media(min-width:940px){.scrbar{bottom:0}}
+.exmoves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-2);margin-top:var(--sp-3)}
+.pickdone{position:sticky;bottom:0;margin-top:var(--sp-3)}
+/* history */
+.histday{flex:none;width:40px;display:flex;flex-direction:column;align-items:center;line-height:1.1;color:var(--muted);font-size:var(--fs-caption)}
+.histday b{font-family:var(--font-display);font-size:var(--fs-xl);color:var(--ink)}
+.histmonth{display:flex;justify-content:space-between;align-items:baseline;gap:var(--sp-3);margin:var(--sp-6) 0 0}
+.histfold{border-top:1px solid var(--line)}
+.histfold summary{display:flex;align-items:center;gap:var(--sp-3);min-height:56px;cursor:pointer;list-style:none}
+.histfold summary::-webkit-details-marker{display:none}
+.histfold-t{flex:1;font-size:var(--fs-lg);font-weight:700}
+.histfold[open] summary .chev{transform:rotate(90deg)}
+#view-history .seg{margin-top:var(--sp-4)}
+#trainWeek{margin-bottom:var(--sp-2)}

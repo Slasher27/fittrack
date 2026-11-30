@@ -18,7 +18,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  ok(await p.evaluate(()=>{const e=PROG.days.A.ex;return e[0].tgt.sets===5&&e[0].tgt.reps.min===5&&e[1].tgt.secs===40&&e[1].mode==='time'&&e[2].mode==='rounds'&&e[2].items.length===3;}),'legacy strings → tgt / time / circuit items');
  ok(await p.evaluate(()=>idbGet('plans','plan-default').then(pl=>!pl.days.A.ex[0].tgt)),'migration did NOT write back to the store (LWW safety)');
  console.log('D. logger renders circuit rounds and saves them');
- await p.evaluate(()=>go('train'));await p.locator('#view-train [data-startday="A"]').first().dispatchEvent('click');await p.waitForSelector('#view-session:not(.hidden) #woSave');
+ await p.evaluate(()=>go('train'));await p.evaluate(()=>startSession('A'));await p.waitForSelector('#view-session:not(.hidden) #woSave');
  ok(await p.$$eval('#view-session [data-ex="2"] .sets .setrow.rounds',r=>r.length===3),'3 round rows for the circuit');
  ok((await p.textContent('#view-session [data-ex="2"]')).includes('Each round: Plank 40 s · Dead Bug 10/side · Hanging Knee Raise 10'),'circuit items shown in the header');
  await p.click('#view-session [data-ex="2"] .sets .setrow:nth-child(1) [data-tickset]',{force:true});
@@ -27,11 +27,11 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  const w=await p.evaluate(()=>idbGetAll('workouts').then(a=>a[0]));
  ok(w&&w.exercises[2].mode==='rounds'&&w.exercises[2].sets[0].done===true&&w.exercises[2].items.length===3,'saved session keeps rounds mode, done tick and items');
  ok(w.exercises[0].tgt&&w.exercises[0].tgt.sets===5,'saved session carries structured tgt');
- await p.waitForTimeout(200);ok((await p.textContent('#workoutHistory')).includes('4 sets'),'history counts the ticked round (3 items) + the squat set ('+(await p.textContent('#workoutHistory')).match(/\d+ sets/)+')');
+ await p.evaluate(()=>go('history'));await p.waitForTimeout(400);ok((await p.textContent('#histBody')).includes('4 sets'),'history counts the ticked round (3 items) + the squat set ('+(await p.textContent('#histBody')).match(/\d+ sets/)+')');
  console.log('E. editor builds structured targets');
- await p.locator('#view-train [data-editday="A"]').first().dispatchEvent('click');await p.waitForSelector('#view-dayedit:not(.hidden) #deAdd');
+ await p.evaluate(()=>openDayEdit(PROG.id,'A'));await p.waitForSelector('#view-dayedit:not(.hidden) #deAdd');
  const idx=n=>p.evaluate(n=>DE.day.ex.findIndex(e=>e.name===n),n);
- const pick=async q=>{await p.click('#deAdd');await p.fill('#pickQ',q);await p.waitForSelector('#pickList [data-pick]');const n=await p.$eval('#pickList [data-pick]',b=>b.dataset.pick);await p.click('#pickList [data-pick]');await p.waitForTimeout(250);return n;};
+ const pick=async q=>{await p.click('#deAdd');await p.fill('#pickQ',q);await p.waitForSelector('#pickList [data-pick]');const n=await p.$eval('#pickList [data-pick]',b=>b.dataset.pick);await p.click('#pickList [data-pick]');await p.click('#pickDone');await p.waitForTimeout(250);return n;};
  await p.evaluate(()=>{DE.day.ex=DE.day.ex.filter(e=>e.name!=='Bench Press');});
  ok(await pick('bench press')==='Bench Press','picker finds Bench Press');
  await p.click(`[data-deedit="${await idx('Bench Press')}"]`);await p.waitForSelector('#exSave');await p.fill('#exSets','3');await p.fill('#exMin','6');await p.fill('#exMax','8');await p.click('#exSave');await p.waitForTimeout(250);

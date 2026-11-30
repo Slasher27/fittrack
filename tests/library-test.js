@@ -30,7 +30,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  ok(await p.evaluate(()=>PROG.days.C.ex.find(e=>e.name==='KB Single-leg RDL').target==='3 × 10–12 per leg'),'single-leg RDL says per leg');
  ok(await p.evaluate(()=>PROG.days.A.ex.find(e=>e.name==='Back Squat').target==='4 × 5'),'bilateral unchanged');
  ok(await p.evaluate(()=>sideWord('Concentration Curl')==='arm'&&sideWord('DB Row')==='arm'&&sideWord('Step-up')==='leg'&&sideWord('Side Plank')==='side'),'sideWord picks arm / leg / side');
- await p.evaluate(()=>go('train'));await p.locator('#view-train [data-startday="A"]').first().dispatchEvent('click');await p.waitForSelector('#view-session:not(.hidden) #woSave');
+ await p.evaluate(()=>go('train'));await p.evaluate(()=>startSession('A'));await p.waitForSelector('#view-session:not(.hidden) #woSave');
  const hdr=await p.textContent('#view-session [data-ex="4"]');
  ok(/3 × 10 per leg/.test(hdr)&&/REPS \/ LEG/.test(hdr),'logger header + column say per leg');
  await p.evaluate(()=>go('train'));
@@ -52,10 +52,10 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  const mine=await p.$$eval('#libBody [data-libex]',r=>r.length);ok(mine<total&&mine>150,'"only my gym" filter: '+mine+' of '+total);
  await p.click('#libBack');ok(await p.evaluate(()=>curView==='train'),'back to Train');await p.waitForTimeout(400);
  console.log('D. editor autocompletes + pre-ticks per side from catalog');
- await p.locator('#view-train [data-editday="B"]').first().dispatchEvent('click');await p.waitForSelector('#view-dayedit:not(.hidden) #deAdd');
+ await p.evaluate(()=>openDayEdit(PROG.id,'B'));await p.waitForSelector('#view-dayedit:not(.hidden) #deAdd');
  await p.click('#deAdd');await p.fill('#pickQ','bulgarian');await p.waitForSelector('#pickList [data-pick]');
  ok(await p.$eval('#pickList [data-pick]',b=>b.dataset.pick==='Bulgarian Split Squat'),'picker searches the catalog');
- await p.click('#pickList [data-pick]');await p.waitForTimeout(250);
+ await p.click('#pickList [data-pick]');await p.click('#pickDone');await p.waitForTimeout(250);
  ok(await p.evaluate(()=>DE.day.ex[DE.day.ex.length-1].perSide===true),'per side set from the catalog for a unilateral exercise');
  ok((await p.textContent('#deList')).includes('3 × 8–10 per leg'),'added exercise labelled per leg');
  await p.evaluate(()=>go('train'));

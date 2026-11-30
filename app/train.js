@@ -1,33 +1,33 @@
 /* ============================ TRAIN ============================ */
+/* Train: one thing to do next, your plans, and three quiet extras. Nothing else lives here
+   (gym and exercise library are in the account menu; week stats and past sessions in History). */
 async function renderTrainStart(){
+  const el=$('#trainBody');if(!el)return;
   const draft=(await idbGet('kv','woDraft'))?.v;
   const workouts=await idbGetAll('workouts');
-  const today=todayStr();
-  const doneToday=workouts.some(w=>w.date===today&&!isActivity(w)&&doneSets((w.exercises||[]).flatMap(e=>e.sets||[])).length);
-  const keys=Object.keys(PROG.days),nd=keys.length;
-  const resume=draft?`<div class="row resumerow"><button class="btn" data-resumedraft>Resume ${esc(dayName(draft.title))} · unfinished session</button><button class="pillbtn" data-discarddraft>Discard</button></div>`:'';
-  // the hero is the NEXT workout in the plan's sequence (not a weekday): a moved or missed day simply waits
-  const nx=nextWorkout(workouts);
-  let hero='';
-  if(!resume&&nx){const d=PROG.days[nx.key];
-    hero=`<div class="card hero"><div class="xs muted herolab">${doneToday?'Trained today · next up':'Next up'}</div>
-      <div class="row between herorow"><div><div class="hero-t">${esc(dayName(d.title))}</div><div class="sm muted">${daySub(d.title)?esc(daySub(d.title))+' · ':''}${d.ex.length} exercises</div></div><button class="btn${doneToday?' ghost':''}" data-startday="${nx.key}">Start</button></div>
-      <div class="xs muted herolist">${d.ex.map(e=>esc(e.name)).join(' · ')}</div>
-      ${nx.last?`<div class="xs muted herolast">Last done: ${esc(dayName(nx.last.title))}, ${niceDate(nx.last.date).toLowerCase()}</div>`:''}</div>`;}
-  const days=keys.map(k=>{const v=PROG.days[k];return `<div class="row dayrow"><button class="btn sec" data-startday="${k}">${esc(dayTitle(v.title))}</button><button class="pillbtn" data-editday="${k}" aria-label="Edit ${esc(dayTitle(v.title))}">Edit</button></div>`;}).join('');
-  $('#dayBtns').innerHTML=sessionDoneCard()+resume+hero
-    +`<button class="btn ghost otherbtn" data-otherday>Do something else today</button>`
-    +`<button class="entry planpick" data-planlib><div><div class="xs muted planlab">Main plan</div><div class="n">${esc(PROG.name||'My program')}</div></div><span class="pillbtn">${PLANS.length>1?PLANS.length+' plans':'Plans'}</span></button>`
-    +(nd?`<div class="grp">All workouts in this plan</div>`:`<p class="sm muted">This plan has no workouts yet. Add one below.</p>`)
-    +days
-    +`<div class="btnrow trainlinks"><button class="btn ghost sm" data-addday>Add workout</button><button class="btn ghost sm" id="gymBtn">My gym</button><button class="btn ghost sm" id="libBtn">Exercises</button></div>`;
-  renderWeekCard(workouts);renderAdaptCard('#trainAdapt');
+  const nx=nextWorkout(workouts),multi=planDayCount(PROG)>1;
+  let hero;
+  if(draft)hero=`<section class="hero2"><div class="hero2-l">Unfinished workout</div><div class="hero2-t">${esc(dayName(draft.title))}</div><div class="hero2-s">Pick up where you left off.</div>
+      <button type="button" class="btn" data-resumedraft>Resume workout</button><button type="button" class="btn-quiet" data-discarddraft>Discard it</button></section>`;
+  else if(nx){const d=PROG.days[nx.key];
+    hero=`<section class="hero2"><div class="hero2-l">Next up${multi?' · '+esc(PROG.name):''}</div><div class="hero2-t">${esc(multi?dayTitle(d.title):PROG.name)}</div>
+      <div class="hero2-s">${d.ex.length} exercise${d.ex.length===1?'':'s'}${nx.last?` · last trained ${niceDate(nx.last.date).toLowerCase()}`:''}</div>
+      <button type="button" class="btn" data-startday="${esc(nx.key)}">Start workout</button></section>`;}
+  else hero=`<section class="hero2"><div class="hero2-l">Your main plan is empty</div><div class="hero2-t">${esc(PROG.name)}</div><div class="hero2-s">Add its exercises, then start training.</div>
+      <button type="button" class="btn" data-plan="${esc(PROG.id)}">Add exercises</button></section>`;
+  const rows=[PROG,...PLANS.filter(p=>p.id!==PROG.id)].map(p=>{const n=planDayCount(p),exn=Object.values(p.days||{}).reduce((t,d)=>t+d.ex.length,0),main=p.id===PROG.id;
+    return `<button type="button" class="rowitem" data-plan="${esc(p.id)}"><span class="rowmain"><span class="rowt">${esc(p.name)}</span><span class="rows${main?' on':''}">${n>1?`${n} days`:exn?`${exn} exercise${exn===1?'':'s'}`:'no exercises yet'}${main?' · main plan':''}</span></span><span class="chev" aria-hidden="true">›</span></button>`;}).join('');
+  el.innerHTML=`<h2 class="scr-title">Train</h2>
+    ${sessionDoneCard()}${hero}
+    <section><div class="scr-row"><h3 class="scr-h">My plans</h3><button type="button" class="btn-quiet sm" id="plNew">New plan</button></div>
+      <div class="rowlist" id="plList">${rows}</div></section>
+    <div class="quietgrid"><button type="button" class="btn-quiet wide" id="emptyStart">Start an empty workout</button><button type="button" class="btn-quiet" id="actLog">Log a walk, run or game</button><button type="button" class="btn-quiet" data-nav="history">History</button></div>`;
 }
 /* This week: sessions vs plan, hard sets by region, tonnage; last-4-weeks by muscle behind a disclosure. */
 function renderWeekCard(workouts){
   const el=$('#trainWeek');if(!el)return;
   const weeks=weeklyVolume(workouts,4);const wk=weeks[weeks.length-1];
-  const planned=plannedPerWeek();
+  const planned=plannedPerWeek();if(!workouts.length){el.innerHTML='';return;}
   const REG=[['lower','Lower'],['upper-push','Upper push'],['upper-pull','Upper pull'],['core','Core'],['conditioning','Conditioning'],['mobility','Mobility']];
   const maxR=Math.max(1,...REG.map(([k])=>wk.byRegion[k]||0));
   const bars=REG.filter(([k])=>wk.byRegion[k]||weeks.some(w=>w.byRegion[k])).map(([k,l])=>`<div class="vrow"><span class="vl">${l}</span><span class="vbar"><i style="width:${Math.round(100*(wk.byRegion[k]||0)/maxR)}%"></i></span><span class="vn">${wk.byRegion[k]||0}</span></div>`).join('');
@@ -76,11 +76,46 @@ async function saveEquip(){
   await idbPut('kv',{k:'equipment',v:EQUIP});
   renderGym();renderCoach();renderAdaptCard('#gymAdapt');
 }
-async function renderWorkoutHistory(){
-  const list=(await idbGetAll('workouts')).sort((a,b)=>a.date<b.date?1:(a.date>b.date?-1:b.ts-a.ts));
-  $('#workoutHistory').innerHTML=list.length?list.slice(0,60).map(w=>{const s=sessionSummary(w);const prs=(w.prs||[]).length;
-    if(isActivity(w))return `<div class="card sessioncard actcard" role="button" tabindex="0" data-openact="${w.id}"><div class="row between"><div><b>${esc(w.title)}</b><div class="sm muted">${niceDate(w.date)} · ${+w.mins||0} min · ≈${+w.kcal||0} kcal</div></div><span class="pillbtn">Edit</span></div></div>`;
-    return `<div class="card sessioncard" role="button" tabindex="0" data-openwo="${w.id}"><div class="row between"><div><b>${esc(dayName(w.title))}</b>${prs?` <span class="badge">🏆 ${prs} PB${prs>1?'s':''}</span>`:''}<div class="sm muted">${niceDate(w.date)} · ${s.sets} sets${s.tonnage?` · ${fmtKg(s.tonnage)}`:''}${w.mins?` · ${w.mins} min`:''}</div></div><span class="pillbtn">View</span></div></div>`;}).join(''):`<div class="empty"><span class="ic">🏋️</span>No sessions logged yet.</div>`;
+/* History (#view-history): this week's summary, then every session and activity grouped by
+   month with a one-line summary; older months are folded away. */
+const HIST_OPEN_MONTHS=2;
+let histFilter='all'; // all | workouts | activities
+function histSort(list){return list.slice().sort((a,b)=>a.date<b.date?1:(a.date>b.date?-1:(b.ts||0)-(a.ts||0)));}
+function histRowHtml(w){
+  const act=isActivity(w),s=act?null:sessionSummary(w),prs=(w.prs||[]).length,d=parseD(w.date);
+  const meta=act?`${+w.mins||0} min · ≈${+w.kcal||0} kcal`:`${s.sets} sets${s.tonnage?` · ${fmtKg(s.tonnage)}`:''}${w.mins?` · ${w.mins} min`:''}`;
+  return `<button type="button" class="rowitem histrow" ${act?'data-openact':'data-openwo'}="${esc(w.id)}">
+    <span class="histday"><b>${d.getDate()}</b><span>${d.toLocaleDateString(undefined,{weekday:'short'})}</span></span>
+    <span class="rowmain"><span class="rowt">${esc(act?w.title:dayName(w.title))}${prs?` <span class="badge">${prs} PB${prs>1?'s':''}</span>`:''}</span><span class="rows">${meta}</span></span>
+    <span class="chev" aria-hidden="true">›</span></button>`;
+}
+async function renderHistory(){
+  const all=histSort(await idbGetAll('workouts'));
+  renderWeekCard(all);
+  const list=all.filter(w=>histFilter==='all'||(histFilter==='activities')===isActivity(w));
+  const months=[];for(const w of list){const ym=w.date.slice(0,7);let m=months[months.length-1];if(!m||m.ym!==ym){m={ym,items:[]};months.push(m);}m.items.push(w);}
+  const seg=[['all','All'],['workouts','Workouts'],['activities','Activities']].map(([k,l])=>`<button type="button" class="${histFilter===k?'on':''}" data-histf="${k}" aria-pressed="${histFilter===k}">${l}</button>`).join('');
+  const monthHtml=(m,i)=>{
+    const label=parseD(m.ym+'-01').toLocaleDateString(undefined,{month:'long',year:'numeric'});
+    const wo=m.items.filter(w=>!isActivity(w)),ac=m.items.length-wo.length,pbs=wo.reduce((n,w)=>n+(w.prs||[]).length,0);
+    const sum=[wo.length?`${wo.length} workout${wo.length===1?'':'s'}`:'',ac?`${ac} activit${ac===1?'y':'ies'}`:'',pbs?`${pbs} PB${pbs===1?'':'s'}`:''].filter(Boolean).join(' · ');
+    const body=`<div class="rowlist">${m.items.map(histRowHtml).join('')}</div>`;
+    return i<HIST_OPEN_MONTHS
+      ?`<div class="histmonth"><h3 class="scr-h">${label}</h3><span class="rows">${sum}</span></div>${body}`
+      :`<details class="histfold"><summary><span class="histfold-t">${label}</span><span class="rows">${sum}</span><span class="chev" aria-hidden="true">›</span></summary>${body}</details>`;};
+  $('#histBody').innerHTML=`<div class="seg" role="group" aria-label="Show">${seg}</div>`
+    +(months.length?months.map(monthHtml).join('')
+      :`<p class="scr-empty">${all.length?'Nothing of this kind logged yet.':'Nothing logged yet. Your sessions and activities will appear here.'}</p>`);
+}
+// A workout with no plan: you add exercises as you go; at the end it can be saved as a plan.
+async function startEmptySession(){
+  const draft=(await idbGet('kv','woDraft'))?.v;
+  if(draft){
+    if(!await uiConfirm(`You have an unfinished "${dayName(draft.title)}" session. Discard it and start an empty workout?`,{ok:'Discard and start',cancel:'Resume it',danger:true}))return resumeDraft();
+    await idbDel('kv','woDraft');
+  }
+  await drawSession({id:uid(),date:todayStr(),dayKey:'free',title:'Workout',notes:'',ts:Date.now(),planId:'free',exercises:[]},{},true);
+  const add=$('#woAddEx');if(add)add.click(); // straight to choosing the first exercise
 }
 function lastSetsMap(workouts,dayKey,planId,exceptId){ // exercise → sets from the last session of this workout (for prefill)
   const last=workouts.filter(w=>!isActivity(w)&&w.dayKey===dayKey&&(!w.planId||!planId||w.planId===planId)&&w.id!==exceptId).sort((a,b)=>a.date<b.date?1:-1)[0];
