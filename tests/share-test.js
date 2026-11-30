@@ -69,8 +69,8 @@ async function fresh(b,email){const ctx=await b.newContext({viewport:{width:390,
  console.log('E. deterministic adaptation to her kit');
  await q.evaluate(()=>openPlan(PROG.id));await q.waitForSelector('#view-planview:not(.hidden)');await q.waitForTimeout(400);
  const adapt=await q.textContent('#trainAdapt');
- ok(/needs kit you don’t have/i.test(adapt)&&/Back Squat/.test(adapt)&&/→/.test(adapt),'the plan screen shows affected exercises with proposed swaps: '+adapt.slice(0,80));
- q.once('dialog',d=>d.accept());await q.click('[data-adaptapply]');await q.waitForTimeout(400);
+ ok(/kit you don’t have/i.test(adapt)&&/Back Squat/.test(adapt)&&/→/.test(adapt),'the plan screen shows affected exercises with proposed swaps: '+adapt.slice(0,80));
+ q.once('dialog',d=>d.accept());await q.click('#trainAdapt summary');await q.click('[data-adaptapply]');await q.waitForTimeout(400);
  ok(await q.evaluate(()=>!PROG.days.A.ex.some(e=>e.name==='Back Squat')&&PROG.days.A.ex[0].tgt.sets===4),'swaps applied, targets kept');
  ok(await q.evaluate(()=>planAffected().every(a=>!a.alt)),'everything that had a fitting alternative was swapped (rest listed as unresolved)');
  console.log('F. a shared plan from someone else is rebuilt from known fields (nothing in it is trusted)');
@@ -82,7 +82,7 @@ async function fresh(b,email){const ctx=await b.newContext({viewport:{width:390,
  ok(ce.length===2&&ce[0].tgt.sets===20&&ce[0].tgt.secs===30&&ce[0].rest===undefined&&ce[0].type==='other'&&!ce[0].items,'numbers are forced into range; a non-numeric rest is dropped');
  ok(ce[1].mode==='reps'&&ce[1].tgt.sets===1&&ce[1].tgt.reps.min===8&&ce[1].tgt.reps.max===200&&ce[1].rest===undefined&&ce[1].perSide===false,'unknown modes and out-of-range targets are normalised');
  ok(JSON.stringify(evil.c.schedule)==='{"Mon":"A"}','schedule keeps only real weekdays pointing at real days');
- ok(await q.evaluate(()=>restLabel('<img src=x onerror="window.__pwn=1">')==='0s'&&restLabel(150)==='2:30 min'&&restLabel('45')==='45s'),'restLabel only ever returns a number-based label');
+ ok(await q.evaluate(()=>restLabel('<img src=x onerror="window.__pwn=1">')==='0 s'&&restLabel(150)==='2:30'&&restLabel('45')==='45 s'),'restLabel only ever returns a number-based label');
  shares.push({id:'evil1',from_email:'owner@x.com',to_email:'her@x.com',created_at:new Date().toISOString(),claimed_at:null,plan:{name:'Evil <img src=x onerror="window.__pwn=1">',days:{A:{title:'T',ex:[{name:'Skipping intervals',mode:'time',tgt:{sets:2,secs:20},rest:'"><img src=x onerror="window.__pwn=1">'}]},B:{ex:[null]},C:'nope'}}});
  q.once('dialog',d=>d.accept());
  await q.evaluate(()=>{checkPlanShares(true);});await q.waitForSelector('#shAdd');await q.click('#shAdd');await q.waitForTimeout(600);

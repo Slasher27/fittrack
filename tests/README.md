@@ -28,6 +28,7 @@ Then run any suite with `node tests/<name>.js` (exit code 0 = green).
 | food-test.js | describe-to-log, recipes, offline fallback | 18 |
 | stage7-test.js | nav collapse, weekly review, metering, photo cloud sync | 22 |
 | mealplan-test.js | update_meal_plan tool, food reuse/creation, mic buttons | 14 |
+| planui-test.js | Train and plan screens through the real buttons; no-write-on-open, stored-plan rendering, kit swaps, activities, History, account menu | 40 |
 | wake.js | screen wake lock acquire/release | pass/fail |
 | views-test.js | every view at 320/390/1280 px, no console errors, no h-scroll | pass/fail |
 
@@ -42,3 +43,4 @@ Then run any suite with `node tests/<name>.js` (exit code 0 = green).
   sign-in gate (`#view-auth`) — sign in or click `#authSkip` first.
 - The occasional `data-ready` timeout on a first run is a boot-timing flake;
   rerun before investigating.
+- The app shows its own confirm/prompt dialogs. Wrap every page with `require('./dlg')(await ctx.newPage())` and answer them with the usual `page.on('dialog', d => d.accept())`; unanswered dialogs are dismissed.

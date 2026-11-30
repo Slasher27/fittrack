@@ -10,10 +10,11 @@ let SES=null; // {session,lastMap,drafting,bests:{name→bests},workouts,flush()
 let SESDONE=null; // summary of the session just finished, shown as a card on Train until closed
 let sesFrom='train';
 
-function exitSession(){clearInterval(restInt);wakeOff();document.body.classList.remove('session-mode');}
+function exitSession(){clearInterval(restInt);const r=$('#restTimer');if(r){r.classList.add('hidden');r.textContent='';}wakeOff();document.body.classList.remove('session-mode');}
 
 async function drawSession(session,lastMap,drafting){
   wakeOn();SESDONE=null;lastMap=lastMap||{};
+  clearInterval(restInt);{const r=$('#restTimer');if(r){r.classList.add('hidden');r.textContent='';}} // a rest from an earlier session never shows on this one
   const workouts=await idbGetAll('workouts');
   // sessions saved before modes existed: pull mode/rest/items from today's program
   session.exercises.forEach(ex=>{const pe=progEx(ex.name);if(!ex.mode)ex.mode=pe?.mode||'reps';if(ex.rest==null&&pe)ex.rest=pe.rest;
@@ -198,9 +199,9 @@ function wireSession(){
     await idbPut('workouts',session);
     if(drafting)await idbDel('kv','woDraft');
     buzz();toastClear();
-    toast(prs.length?`Session saved · ${prs.length} PB${prs.length>1?'s':''} 🏆`:'Session saved 💪');
+    toast(prs.length?`Workout saved · ${prs.length} PB${prs.length>1?'s':''}`:'Workout saved');
     SESDONE=sessionDoneInfo(session,prs,drafting); // summary card on Train (sets, load, PBs, plan changes)
-    curDate=session.date;SES=null;go('train');renderToday();};
+    curDate=session.date;SES=null;go(drafting?'train':'history');renderToday();};
   $('#woSave').onclick=finish;$('#sesFinish').onclick=finish;
   // NOTE: deliberately no saveDraft() here. Merely *opening* a day used to write a
   // draft, so an accidental tap left a phantom "unfinished session" that nagged you.
@@ -225,41 +226,53 @@ function exOptionsModal(ei){
 }
 /* Search the catalog (name, aliases, muscles); what your gym can do comes first. With `forEx`
    and an empty search it lists close alternatives (same pattern + muscle). */
-function exPickModal({title,forEx,onPick,exclude,multi}){ // multi: stays open so several exercises can be added in a row
+function exPickModal({title,forEx,onPick,exclude,multi,onDone}){ // multi: stays open so several exercises can be added in a row
   const c0=forEx?exFind(forEx.name):null;
-  const inSes=new Set(exclude||(SES?SES.session.exercises.map(e=>exIdOf(e.name)):[])); // what is already in the list being edited
-  const pool=Object.values(EXBYID).slice(); // catalog + exercises that exist only in the plan (e.g. a circuit)
-  for(const d of Object.values((PROG&&PROG.days)||{}))for(const e of d.ex)if(!exFind(e.name)&&!pool.some(c=>exKey(c.name)===exKey(e.name)))pool.push({id:'name:'+exKey(e.name),name:e.name,primary:[],aliases:[],equipment:[],fromPlan:true});
-  const row=c=>{const miss=exMissing(c);return `<button type="button" class="entry pickrow" data-pick="${esc(c.name)}"><div><div class="n">${esc(c.name)}</div><div class="s">${c.fromPlan?'from your plan':esc((c.primary||[]).join(', '))}${miss.length?` · <span class="warnx">needs ${esc(miss.join(', '))}</span>`:''}</div></div><span class="chev" aria-hidden="true">›</span></button>`;};
+  const inSes=new Set(exclude||(SES?SES.session.exercises.map(e=>exIdOf(e.name)):[])); // already in the list being edited
+  const addedNow=new Set();let pat='',added=0;
+  const pool=Object.values(EXBYID).slice(); // catalog + exercises that exist only in a plan (e.g. a circuit)
+  for(const pl of (typeof PLANS!=='undefined'&&PLANS.length?PLANS:[PROG]))for(const d of Object.values((pl&&pl.days)||{}))for(const e of d.ex)if(!exFind(e.name)&&!pool.some(c=>exKey(c.name)===exKey(e.name)))pool.push({id:'name:'+exKey(e.name),name:e.name,primary:[],aliases:[],equipment:[],fromPlan:true});
+  const PAT=[['','All'],['squat','Squat'],['hinge','Hinge'],['lunge','Lunge'],['horizontal-push','Push'],['vertical-push','Overhead'],['horizontal-pull','Row'],['vertical-pull','Pull-up'],['core','Core'],['isolation','Isolation'],['carry','Carry'],['conditioning','Conditioning'],['mobility','Mobility']];
+  const PLUS='<svg class="ic-s" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
+  const TICK='<svg class="ic-s" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+  const row=c=>{const miss=exMissing(c),was=inSes.has(c.id),now=addedNow.has(c.id);
+    const sub=c.fromPlan?'from your plans':esc((c.primary||[]).join(', '));
+    if(was||now)return `<div class="entry pickrow picked"><div><div class="n">${esc(c.name)}</div><div class="s">${now?'Added':'Already in this list'}</div></div><span class="pickmark">${TICK}</span></div>`;
+    return `<button type="button" class="entry pickrow" data-pick="${esc(c.name)}"><div><div class="n">${esc(c.name)}</div><div class="s">${sub}${miss.length?`${sub?' · ':''}<span class="warnx">needs ${esc(miss.join(', '))}</span>`:''}</div></div><span class="pickmark">${PLUS}</span></button>`;};
+  const byName=(a,b)=>(exAvailable(b)-exAvailable(a))||a.name.localeCompare(b.name);
   const list=q=>{
     q=exKey(q);
-    if(!q){
+    if(!q&&!pat){
       if(c0){const alts=exAlternatives(c0,8).filter(c=>!inSes.has(c.id));
-        return alts.length?`<div class="grp">Suggested swaps</div>${alts.map(row).join('')}`:`<p class="sm muted">No close alternatives found. Search for any exercise above.</p>`;}
-      return `<p class="sm muted">Type to search ${Object.keys(EXBYID).length} exercises by name or muscle.</p>`;
+        return alts.length?`<div class="grp">Suggested swaps</div>${alts.map(row).join('')}`:`<p class="sm muted">No close alternatives found. Search, or pick a type above.</p>`;}
+      return `<p class="sm muted">Search, or pick a type above to browse ${Object.keys(EXBYID).length} exercises. What your gym can do comes first.</p>`;
     }
-    const toks=q.split(' ');
-    const hits=pool.filter(c=>{if(inSes.has(c.id))return false;const hay=exKey(c.name+' '+(c.aliases||[]).join(' ')+' '+(c.primary||[]).join(' '));return toks.every(t=>hay.includes(t));})
-      .sort((a,b)=>(exAvailable(b)-exAvailable(a))||(exKey(b.name).startsWith(q)-exKey(a.name).startsWith(q))||a.name.localeCompare(b.name)).slice(0,30);
-    const exact=pool.some(c=>exKey(c.name)===q);
+    const toks=q?q.split(' '):[];
+    const hits=pool.filter(c=>{if(pat&&c.pattern!==pat&&c.region!==pat)return false;
+        const hay=exKey(c.name+' '+(c.aliases||[]).join(' ')+' '+(c.primary||[]).join(' '));return toks.every(t=>hay.includes(t));})
+      .sort((a,b)=>byName(a,b)).sort((a,b)=>q?(exKey(b.name).startsWith(q)-exKey(a.name).startsWith(q)):0).slice(0,60);
+    const exact=!q||pool.some(c=>exKey(c.name)===q)||inSes.has('name:'+q)||addedNow.has('name:'+q); // a name already there is not offered again
     return (hits.length?hits.map(row).join(''):`<p class="sm muted">Nothing in the library matches.</p>`)
-      +(exact?'':`<button type="button" class="entry pickrow" data-pickraw><div><div class="n">Use “<span id="pickRawName"></span>”</div><div class="s">Add it under your own name</div></div><span class="chev" aria-hidden="true">›</span></button>`);
+      +(exact?'':`<button type="button" class="entry pickrow" data-pickraw><div><div class="n">Use “<span id="pickRawName"></span>”</div><div class="s">Add it under your own name</div></div><span class="pickmark">${PLUS}</span></button>`);
   };
   openModal(`<div class="mh"><h3>${esc(title)}</h3><button class="x" onclick="closeModal()">✕</button></div>
     <label class="fl" for="pickQ">Search exercises</label><input id="pickQ" type="search" autocomplete="off" placeholder="e.g. row, squat, biceps">
+    <div class="pickpats" role="group" aria-label="Type of exercise">${PAT.map(([k,l])=>`<button type="button" class="chip${k===''?' on':''}" data-pickpat="${k}" aria-pressed="${k===''}">${l}</button>`).join('')}</div>
     <div id="pickList" class="picklist"></div>
     ${multi?`<button type="button" class="btn pickdone" id="pickDone">Done</button>`:''}`);
   const m=$('#modalRoot .modal'),inp=$('#pickQ'),box=$('#pickList');
   const paint=()=>{box.innerHTML=list(inp.value);const r=$('#pickRawName');if(r)r.textContent=inp.value.trim();};
   inp.addEventListener('input',paint);paint();
   m.addEventListener('click',e=>{
+    const pc=e.target.closest('[data-pickpat]');
+    if(pc){pat=pc.dataset.pickpat;m.querySelectorAll('[data-pickpat]').forEach(b=>{const on=b===pc;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});paint();return;}
     const p=e.target.closest('[data-pick]'),raw=e.target.closest('[data-pickraw]');
     if(!p&&!raw)return;const name=p?p.dataset.pick:inp.value.trim();if(!name)return;
     if(!multi){closeModal();onPick(name);return;}
-    inSes.add(exIdOf(name));added++;onPick(name);
-    $('#pickDone').textContent=`Done · ${added} added`;inp.value='';paint();inp.focus({preventScroll:true});
+    addedNow.add(exIdOf(name));added++;onPick(name); // the row stays, ticked, so you can see what you added
+    $('#pickDone').textContent=`Done · ${added} added`;if(raw)inp.value='';paint();
   });
-  let added=0;if(multi)$('#pickDone').onclick=()=>closeModal();
+  if(multi)$('#pickDone').onclick=()=>{closeModal();if(onDone)onDone();};
 }
 /* ---------- Finish summary (card on Train) + "save today's changes to my plan?" ---------- */
 function sessionDoneInfo(session,prs,drafting){
@@ -274,23 +287,21 @@ function sessionDoneInfo(session,prs,drafting){
     const reordered=!added.length&&!removed.length&&plan.join('|')!==ses.join('|');
     if(session.exercises.length&&(added.length||removed.length||reordered))diff={added,removed,reordered};
   }
-  return{title:dayTitle(session.title),planId:session.planId,dayKey:session.dayKey,exercises:session.exercises,sets:sum.sets,tonnage:sum.tonnage,prs,mins:mins>0&&mins<360?mins:0,diff};
+  return{title:dayTitle(session.title),planId:drafting?session.planId:null,dayKey:session.dayKey,exercises:session.exercises,sets:sum.sets,tonnage:sum.tonnage,prs,mins:mins>0&&mins<360?mins:0,diff};
 }
 function sesDonePlanDay(d){return d&&PROG&&d.planId&&PROG.id===d.planId&&PROG.days[d.dayKey]||null;} // the plan day a finished session belongs to
 function sessionDoneCard(){
   const d=SESDONE;if(!d)return '';
-  const k=(v,l)=>`<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
-  const kp=[k(d.sets,d.sets===1?'set':'sets'),k(d.tonnage?fmtKg(d.tonnage):'–','lifted'),k(d.prs.length,d.prs.length===1?'PB':'PBs')];if(d.mins)kp.push(k(d.mins,'min'));
+  const facts=[`${d.sets} set${d.sets===1?'':'s'}`,d.tonnage?`${fmtKg(d.tonnage)} lifted`:'',d.prs.length?`${d.prs.length} PB${d.prs.length===1?'':'s'}`:'',d.mins?`${d.mins} min`:''].filter(Boolean).join(' · ');
   const df=sesDonePlanDay(d)?d.diff:null; // only while that plan is still the active one
   const parts=df?[df.added.length?`added ${df.added.map(esc).join(', ')}`:'',df.removed.length?`left out ${df.removed.map(esc).join(', ')}`:'',df.reordered?'changed the order':''].filter(Boolean).join('; '):'';
-  return `<div class="card sesdone" id="sesDone">
-    <div class="row between"><h3 class="sesdone-t">Session saved</h3><button type="button" class="pillbtn" data-sesdone="close">Close</button></div>
-    <p class="sm muted sesdone-s">${esc(d.title)}</p>
-    <div class="kpis k${kp.length}">${kp.join('')}</div>
-    ${d.prs.length?`<ul class="sesdone-pb">${d.prs.map(p=>`<li>🏆 <b>${esc(p.name)}</b> · ${esc(p.text)}</li>`).join('')}</ul>`:''}
-    ${d.planId==='free'&&d.exercises.length?`<div class="sesdone-plan"><p class="sm"><b>Want to repeat this workout?</b> Save it as a plan.</p><div class="btnrow"><button type="button" class="btn sm" data-sesdone="saveplan">Save as a new plan</button><button type="button" class="btn ghost sm" data-sesdone="close">No thanks</button></div></div>`:''}
-    ${df?`<div class="sesdone-plan"><p class="sm"><b>Save today's changes to your plan?</b> You ${parts}.</p><div class="btnrow"><button type="button" class="btn sm" data-sesdone="update">Update my plan</button><button type="button" class="btn ghost sm" data-sesdone="keep">Keep plan as is</button></div></div>`:''}
-  </div>`;
+  return `<section class="sesdone" id="sesDone">
+    <div class="scr-row"><h3 class="scr-h">Workout saved</h3><button type="button" class="btn-quiet sm" data-sesdone="close">Close</button></div>
+    <p class="sesdone-s">${esc(d.title)} · ${facts}</p>
+    ${d.prs.length?`<ul class="sesdone-pb">${d.prs.map(p=>`<li><b>${esc(p.name)}</b> · ${esc(p.text)}</li>`).join('')}</ul>`:''}
+    ${d.planId==='free'&&d.exercises.length?`<div class="sesdone-plan"><p><b>Want to repeat this workout?</b> Save it as a plan.</p><div class="btnrow"><button type="button" class="btn-quiet" data-sesdone="saveplan">Save as a new plan</button><button type="button" class="btn-quiet" data-sesdone="close">No thanks</button></div></div>`:''}
+    ${df?`<div class="sesdone-plan"><p><b>Save today's changes to your plan?</b> You ${parts}.</p><div class="btnrow"><button type="button" class="btn-quiet" data-sesdone="update">Update my plan</button><button type="button" class="btn-quiet" data-sesdone="keep">Keep plan as is</button></div></div>`:''}
+  </section>`;
 }
 async function sessionDoneAction(act){
   const d=SESDONE;if(!d)return;
@@ -299,7 +310,7 @@ async function sessionDoneAction(act){
     day.ex=d.exercises.map(e=>have[exIdOf(e.name)]||planExFromSession(e)); // kept exercises keep their plan target
     await saveProgram();d.diff=null;toast('Plan updated');
   }else if(act==='saveplan'&&d.planId==='free'){
-    const n=await uiPrompt('Save as a new plan','',{label:'Plan name',ok:'Save plan'});if(!n||!n.trim())return;
+    const n=await uiPrompt('Save as a new plan','',{label:'Plan name',ok:'Save plan'});if(n==null)return;if(!n.trim()){toast('Give the plan a name');return;}
     const p={id:'plan-'+uid(),name:n.trim(),days:{},schedule:{},source:'custom',createdAt:Date.now()};
     p.days[nextDayKeyFor(p)]={title:n.trim(),ex:d.exercises.map(planExFromSession)};
     await idbPut('plans',p);await loadProgram();d.planId=null;toast('Saved as a plan');
@@ -322,7 +333,7 @@ function planExFromSession(e){ // a plan exercise from what was just logged (tar
   return out;
 }
 function restLabel(sec){sec=Math.max(0,Math.round(+sec||0)); // always a number: this text goes into the page unescaped
-  return sec>=90?`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')} min`:`${sec}s`;}
+  return sec>=60?`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`:`${sec} s`;}
 let restInt=null;
 function startRest(sec){
   clearInterval(restInt);const el=$('#restTimer');if(!el)return;

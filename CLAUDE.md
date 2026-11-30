@@ -523,6 +523,23 @@ narrow phone screen.
 
 ## 8. Gotchas / conventions (learned the hard way)
 
+- **Rebuilt screens (2026-11-30): read this before touching Train or plans.**
+  The app is being rebuilt screen by screen from an approved design (link and
+  progress in `UI-UX-PLAN.md`). Sections 4.1, 4.4 and 4.5 above describe the OLD
+  Train screen, plan-list sheet and day-editor sheet, which no longer exist.
+  Now: `renderTrainStart()` paints `#trainBody` (one hero, the plans, three
+  quiet buttons); `openPlan(id)` opens `#view-planview` (a plan with several
+  days) or `#view-dayedit` (one list of exercises: a simple plan, or one day);
+  `planMenu()` is the ⋯ menu; `renderHistory()` paints `#view-history`. The day
+  screen ALWAYS renders from the stored plan (`renderDayEdit` re-clones it), so
+  call `planRefresh()` after anything that changes a plan, and never write on
+  open or leave (only edits save). New screens use the classes in the
+  "REBUILT SCREENS" block of `styles.css` and follow: one main button per
+  screen, plain rows not boxed cards, quiet outline buttons for the rest.
+  The bottom menu is Home · Food · Train · Coach.
+- **Data from another user is never trusted**: a shared plan goes through
+  `cleanSharedPlan()` (`app/share.js`) before it is shown or stored.
+
 - **Plans and workouts (2026-11-30, `app/plans.js`).** A plan's workouts are
   a **sequence, not weekdays**: `nextWorkout(workouts, plan)` is the workout
   after the last one done in that plan and drives Train, Home and the Coach

@@ -11,7 +11,9 @@ const {chromium}=require('playwright');const SB='https://mock.supabase.co';
   await p.goto('http://localhost:8099/index.html');await p.waitForSelector('#view-auth:not(.hidden)');
   await p.screenshot({path:`gate-${vp.width}.png`});
   await p.fill('#authEmail','a@x.com');await p.fill('#authPass','password123');await p.click('#authSubmit');await p.waitForSelector('body[data-ready="1"]');
-  for(const v of ['coach','today','food','body','photos','train','gym','plan','library']){await p.evaluate(v=>go(v),v);await p.waitForTimeout(250);}
+  for(const v of ['coach','today','food','body','photos','train','history','gym','plan','library']){await p.evaluate(v=>go(v),v);await p.waitForTimeout(250);}
+  await p.evaluate(()=>openPlan(PROG.id));await p.waitForTimeout(250);await p.evaluate(()=>openDayEdit(PROG.id,Object.keys(PROG.days)[0]));await p.waitForTimeout(250);
+  if(await p.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth)){console.log(vp.width+'px: HORIZONTAL SCROLL on a plan screen');fails++;}
   await p.evaluate(()=>settingsModal());await p.waitForTimeout(200);await p.screenshot({path:`settings-${vp.width}.png`,fullPage:true});await p.evaluate(()=>closeModal());
   const hscroll=await p.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth);
   console.log(vp.width+'px:',errs.length?'ERRORS '+JSON.stringify(errs):'no errors',hscroll?'| HORIZONTAL SCROLL':'| no h-scroll');

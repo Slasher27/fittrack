@@ -10,14 +10,14 @@ module.exports = async function (page) {
   page.on = (ev, fn) => (ev === 'dialog' ? (on.push(fn), page) : origOn(ev, fn));
   page.once = (ev, fn) => (ev === 'dialog' ? (once.push(fn), page) : origOnce(ev, fn));
   await page.exposeFunction('__appDialog', async info => {
-    let res = { accept: false, text: null };
+    let res = { accept: false, text: null }; let answered = false; // the first handler to answer wins, like a real dialog
     const d = {
       type: () => info.type, message: () => info.message,
-      accept: async t => { res = { accept: true, text: t == null ? null : t }; },
-      dismiss: async () => { res = { accept: false, text: null }; },
+      accept: async t => { if (answered) return; answered = true; res = { accept: true, text: t == null ? null : t }; },
+      dismiss: async () => { if (answered) return; answered = true; res = { accept: false, text: null }; },
     };
-    const fn = once.length ? once.shift() : on[0];
-    if (fn) await fn(d);
+    const fns = [...(once.length ? [once.shift()] : []), ...on];
+    for (const fn of fns) await fn(d);
     return res;
   });
   await page.addInitScript(() => {

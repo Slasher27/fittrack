@@ -8,7 +8,8 @@ function go(view){
   $$('.view').forEach(v=>v.classList.add('hidden'));
   const v=$('#view-'+view);v.classList.remove('hidden');
   v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter');
-  $$('.nav button').forEach(b=>{const on=b.dataset.nav===view;b.classList.toggle('on',on);
+  const tab={planview:'train',dayedit:'train',history:'train',session:'train',exhist:'train',body:'today',photos:'today'}[view]||view; // sub-screens keep their tab lit
+  $$('.nav button').forEach(b=>{const on=b.dataset.nav===tab;b.classList.toggle('on',on);
     if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   window.scrollTo(0,0);
   if(view==='today')renderToday();
@@ -28,6 +29,7 @@ function go(view){
 }
 
 /* ---------- global events ---------- */
+let menuFrom='today'; // the screen My gym / Exercise library were opened from
 function acctMenu(open){const m=$('#acctMenu'),b=$('#acctBtn');if(!m||!b)return;
   if(open){const inv=$('#acctInvite');if(inv)inv.classList.toggle('hidden',!(window.authSignedIn&&authSignedIn()));} // inviting needs an account
   m.classList.toggle('hidden',!open);b.setAttribute('aria-expanded',open?'true':'false');}
@@ -93,13 +95,11 @@ document.addEventListener('click',async e=>{
   if(t.closest('#deAdd')){dePick();return;}
   const dee=t.closest('[data-deedit]');if(dee){deEditModal(+dee.dataset.deedit);return;}
   if(t.closest('[data-resumedraft]')){resumeDraft();return;}
-  const acn=t.closest('[data-actnew]');if(acn){activityModal(null,acn.dataset.actnew);return;}
   const aco=t.closest('[data-openact]');if(aco){activityModal(aco.dataset.openact);return;}
-  if(t.closest('#gymBtn')){go('gym');return;}
-  if(t.closest('#gymBack')){go('train');return;}
-  if(t.closest('#libBtn')){go('library');return;}
-  if(t.closest('#libBack')){go('train');return;}
-  if(t.closest('#sesBack')){if(SES&&SES.flush)await SES.flush();go('train');return;}
+  // My gym and the exercise library open from the account menu on any screen: Back returns to where you were
+  if(t.closest('#gymBtn')||t.closest('#libBtn')||t.closest('#kitGym')){if(SES&&SES.flush)await SES.flush();if(curView!=='gym'&&curView!=='library')menuFrom=curView;go(t.closest('#libBtn')?'library':'gym');return;}
+  if(t.closest('#gymBack')||t.closest('#libBack')){go(menuFrom&&$('#view-'+menuFrom)&&menuFrom!=='session'?menuFrom:'today');return;}
+  if(t.closest('#sesBack')){const past=SES&&!SES.drafting;if(SES&&SES.flush)await SES.flush();go(past?'history':'train');return;}
   const sdn=t.closest('[data-sesdone]');if(sdn){sessionDoneAction(sdn.dataset.sesdone);return;}
   if(t.closest('#exhBack')){if(exhistFrom==='session'&&SES){go('session');}else go(exhistFrom&&exhistFrom!=='exhist'?exhistFrom:'train');return;}
   if(t.closest('[data-adaptapply]')){applyAdaptSwaps();return;}
@@ -146,7 +146,7 @@ document.addEventListener('click',async e=>{
   if(t.closest('[data-discarddraft]')){
     if(await uiConfirm('Discard the unfinished session? Nothing you logged in it is kept.',{ok:'Discard session',cancel:'Keep it',danger:true})){await idbDel('kv','woDraft');renderTrainStart();toast('Discarded');}return;}
   const sd=t.closest('[data-startday]');if(sd){closeModal();startSession(sd.dataset.startday,null,sd.dataset.startplan);return;}
-  const ow=t.closest('[data-openwo]');if(ow){openWorkout(ow.dataset.openwo);return;}
+  const ow=t.closest('[data-openwo]');if(ow){if(curView==='history')histScroll=window.scrollY;openWorkout(ow.dataset.openwo);return;}
   if(t.closest('#helpBtn')){go('plan');return;}
   if(t.closest('#aiAsk')){askPlan();return;}
   if(t.closest('#gearBtn')){settingsModal();return;}

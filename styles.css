@@ -40,10 +40,10 @@
   --bg:#F3F5F1;--card:#FFFFFF;--card2:#FFFFFF;--line:#E2E7E1;--line2:#D2D9D2;
   --ink:#171B18;--muted:#5B675F;
   --volt:#C7EA1B;--volt-ink:#161B04;
-  --brand:#6D8F00;--brand-d:#59760a;
+  --brand:#557000;--brand-d:#4a6200;
   --brand-soft:color-mix(in srgb,#A9CC10 18%,transparent);
   --p:#8FB80E;--c:#E8940A;--f:#0E9FE8;
-  --good:#1F9D5C;--danger:#DE4B3E;
+  --good:#1A7F4B;--danger:#C2362A;
   --soft:#ECEFEA;--seg-bg:#E7EBE5;--seg-on:#FFFFFF;--track:#E4E8E2;
   --modal-bg:#FFFFFF;--toast-bg:#171B18;--toast-ink:#F3F5F1;
   --nav-bg:#FFFFFF;
@@ -694,7 +694,6 @@ body.session-mode .view{padding-bottom:var(--sp-10)}
 .rowt{font-size:var(--fs-body);font-weight:600;overflow-wrap:anywhere}
 .rows{font-size:var(--fs-caption);color:var(--muted);overflow-wrap:anywhere}
 .rows.on{color:var(--brand);font-weight:600}
-@media(hover:hover){.rowitem:hover .rowt{color:var(--brand)}}
 /* quiet (secondary) buttons */
 .btn-quiet{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;padding:0 var(--sp-4);
   background:none;border:1px solid var(--line2);border-radius:var(--r-md);color:var(--ink);font:inherit;font-size:var(--fs-body);font-weight:600;cursor:pointer}
@@ -723,3 +722,37 @@ body.session-mode .view{padding-bottom:var(--sp-10)}
 .histfold[open] summary .chev{transform:rotate(90deg)}
 #view-history .seg{margin-top:var(--sp-4)}
 #trainWeek{margin-bottom:var(--sp-2)}
+.hero2-warn{align-self:flex-start;min-height:44px;padding:0;background:none;border:none;color:var(--c);font:inherit;font-size:var(--fs-caption);font-weight:600;text-align:left;text-decoration:underline;cursor:pointer}
+
+/* ---------- after the three reviews (2026-11-30) ---------- */
+/* a toast never sits on the screen's main button or on a sheet's controls */
+body:has(.view:not(.hidden) .scrbar:not(:empty):not(.hidden)) .toast{bottom:calc(var(--nav-h) + 104px + env(safe-area-inset-bottom))}
+body:has(#modalRoot .modal) .toast,body:has(#dialogRoot .dlg) .toast{top:calc(16px + env(safe-area-inset-top));bottom:auto}
+/* the finished-workout note: plain text, no boxes, no second main button */
+.sesdone{padding:var(--sp-4) 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-left:none;border-right:none;border-radius:0}
+.sesdone-s{margin:0;font-size:var(--fs-body);color:var(--muted)}
+.sesdone-plan p{margin:0 0 var(--sp-3);font-size:var(--fs-body)}
+.sesdone-plan .btnrow .btn-quiet{padding:0 var(--sp-2)}
+/* kit warning: one quiet row that opens */
+.kitwarn{margin-bottom:var(--sp-4);border:1px solid var(--c);border-radius:var(--r-md)}
+.kitwarn summary{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);min-height:52px;padding:0 var(--sp-4);font-size:var(--fs-body);font-weight:600;cursor:pointer;list-style:none}
+.kitwarn summary::-webkit-details-marker{display:none}
+.kitwarn[open] summary .chev{transform:rotate(90deg)}
+.kitwarn ul{margin:0;padding:0 var(--sp-4) 0 var(--sp-8);font-size:var(--fs-caption);line-height:1.5}
+.kitwarn-b{display:grid;gap:var(--sp-2);padding:var(--sp-4)}
+/* Train: more plans than fit */
+.moreplans summary{display:flex;align-items:center;justify-content:space-between;min-height:56px;font-size:var(--fs-body);font-weight:600;color:var(--muted);cursor:pointer;list-style:none;border-top:1px solid var(--line)}
+.moreplans summary::-webkit-details-marker{display:none}
+.moreplans[open] summary .chev{transform:rotate(90deg)}
+/* picker */
+.pickpats{display:flex;gap:var(--sp-2);overflow-x:auto;margin:var(--sp-3) calc(var(--sp-4) * -1) 0;padding:0 var(--sp-4) var(--sp-1);scrollbar-width:none}
+.pickpats::-webkit-scrollbar{display:none}
+.pickpats .chip{flex:none;cursor:pointer;color:var(--ink);padding:0 var(--sp-4)}
+.pickpats .chip.on{background:var(--volt);border-color:var(--volt);color:var(--volt-ink)}
+.pickmark{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line2);border-radius:var(--r-md);color:var(--ink)}
+.pickrow.picked{opacity:.6}
+.pickrow.picked .pickmark{border-color:transparent;color:var(--brand)}
+.optlist .btn-quiet{justify-content:flex-start}
+/* history */
+.histmonth{flex-direction:column;align-items:flex-start;gap:2px}
+#trainWeek summary{min-height:44px;display:flex;align-items:center}

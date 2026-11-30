@@ -29,16 +29,18 @@ function nextWorkout(workouts,plan){
 function planDayCount(p){return Object.keys((p&&p.days)||{}).length;}
 async function planRename(id){const p=planById(id);if(!p)return;
   const n=await uiPrompt('Rename this plan',p.name,{label:'Plan name',ok:'Rename'});
-  if(n&&n.trim()){p.name=n.trim();await idbPut('plans',p);planRefresh();}}
+  const q=planById(id);if(!q||!n||!n.trim())return; // re-read: a sync may have replaced the object while the dialog was open
+  const old=q.name;q.name=n.trim();for(const d of Object.values(q.days||{}))if(d.title===old)d.title=q.name; // a simple plan's list is named after the plan
+  await idbPut('plans',q);planRefresh();}
 async function planCopy(id){const p=planById(id);if(!p)return;
-  const c=JSON.parse(JSON.stringify(p));c.id='plan-'+uid();c.name=p.name+' (copy)';c.source='custom';c.createdAt=Date.now();delete c.up;delete c.sharedFrom;
+  const c=JSON.parse(JSON.stringify(p));c.id='plan-'+uid();c.name=p.name+' (copy)';for(const d of Object.values(c.days||{}))if(d.title===p.name)d.title=c.name;c.source='custom';c.createdAt=Date.now();delete c.up;delete c.sharedFrom;
   await idbPut('plans',c);await loadProgram();toast('Plan copied');openPlan(c.id);}
 async function planDelete(id){const p=planById(id);if(!p||p.id===PROG.id)return;
   if(!await uiConfirm(`Delete “${p.name}”? Sessions you logged with it are kept.`,{ok:'Delete plan',danger:true}))return;
   await idbDel('plans',id);await loadProgram();toast('Plan deleted');go('train');}
 async function planMakeMain(id){if(!planById(id))return;await setActivePlan(id);toast('Main plan: '+PROG.name);planRefresh();renderToday();}
 async function planNew(){
-  const n=await uiPrompt('New plan','',{label:'Plan name',ok:'Create plan'});if(!n||!n.trim())return;
+  const n=await uiPrompt('New plan','',{label:'Plan name',ok:'Create plan'});if(n==null)return;if(!n.trim()){toast('Give the plan a name');return;}
   const p={id:'plan-'+uid(),name:n.trim(),days:{},schedule:{},source:'custom',createdAt:Date.now()};
   await idbPut('plans',p);await loadProgram();openPlan(p.id);}
 function planRefresh(){if(curView==='planview')renderPlanView();else if(curView==='dayedit')renderDayEdit();else if(curView==='train')renderTrainStart();}
@@ -53,7 +55,6 @@ function openPlan(id){
   if(keys.length>1){PV=p.id;go('planview');const h=$('#pvTitle');if(h)h.focus({preventScroll:true});}
   else openDayEdit(p.id,keys[0]||null);
 }
-function openPlanView(id){openPlan(id);} // older name, same thing
 function lastDoneDate(workouts,p,key){
   const w=sortedWorkouts(workouts.filter(x=>!isActivity(x)&&x.dayKey===key&&(x.planId?x.planId===p.id:(p.id==='plan-default'||p.id==='plan-legacy'))&&doneSets((x.exercises||[]).flatMap(e=>e.sets||[])).length)).pop();
   return w?w.date:null;
@@ -64,13 +65,17 @@ async function renderPlanView(){
   const main=p.id===PROG.id,id=esc(p.id),workouts=await idbGetAll('workouts'),nx=nextWorkout(workouts,p);
   $('#pvTitle').textContent=p.name;
   $('#pvBody').innerHTML=`
-    <p class="scr-note">${main?'Your main plan. You do its days in order, whichever days of the week you train.':'You do its days in order. To have Train follow this plan, make it your main plan from the menu above.'}</p>
+    ${p.description?`<p class="scr-note">${esc(p.description.replace(/,?\s*Mon\/Wed\/Fri/,''))}</p>`:''}
+    <p class="scr-note">${main?'Your main plan. You do its days in order, whichever days of the week you train.':'You do its days in order, whichever days of the week you train.'}</p>
     <h3 class="scr-h">Days</h3>
     <div class="rowlist">${keys.map(k=>{const d=p.days[k],last=lastDoneDate(workouts,p,k),next=k===nx.key;
-      return `<button type="button" class="rowitem pvday" data-editday="${esc(k)}" data-editplan="${id}"><span class="rowmain"><span class="rowt">${esc(dayTitle(d.title))}</span><span class="rows${next?' on':''}">${d.ex.length} exercise${d.ex.length===1?'':'s'}${next?' · next':last?` · done ${niceDate(last).toLowerCase()}`:''}</span></span><span class="chev" aria-hidden="true">›</span></button>`;}).join('')}</div>
+      return `<button type="button" class="rowitem pvday" data-editday="${esc(k)}" data-editplan="${id}"><span class="rowmain"><span class="rowt">${esc(dayTitle(d.title))}</span><span class="rows${next?' on':''}">${d.ex.length} exercise${d.ex.length===1?'':'s'}${next?' · next':last?` · done ${dateInText(last)}`:''}</span></span><span class="chev" aria-hidden="true">›</span></button>`;}).join('')}</div>
     <button type="button" class="btn-quiet" data-addday data-editplan="${id}">Add a day</button>
+    ${main?'':`<button type="button" class="btn-quiet" data-planmain="${id}">Make this my main plan</button>`}
     <p class="scr-note">Tap a day to see or change its exercises.</p>`;
-  $('#pvBar').innerHTML=`<button type="button" class="btn" data-startday="${esc(nx.key)}" data-startplan="${id}">Start ${esc(dayName(p.days[nx.key].title))}</button>`;
+  const draft=(await idbGet('kv','woDraft'))?.v,mine=draft&&(draft.planId||PROG.id)===p.id&&p.days[draft.dayKey];
+  $('#pvBar').innerHTML=mine?`<button type="button" class="btn" data-resumedraft>Resume ${esc(dayName(p.days[draft.dayKey].title))}</button>`
+    :`<button type="button" class="btn" data-startday="${esc(nx.key)}" data-startplan="${id}">Start ${esc(dayName(p.days[nx.key].title))}</button>`;
   if(main)renderAdaptCard('#trainAdapt');else $('#trainAdapt').innerHTML='';
 }
 
@@ -80,35 +85,44 @@ function openDayEdit(planId,key){
   const p=planById(planId||PROG.id);if(!p)return;
   const isNew=!key||!p.days[key],n=planDayCount(p);
   DE={planId:p.id,key:isNew?nextDayKeyFor(p):key,isNew,
-    day:isNew?{title:n?'Day '+(n+1):p.name,ex:[]}:JSON.parse(JSON.stringify(p.days[key]))};
+    day:isNew?{title:n?nextDayTitle(p):p.name,ex:[]}:JSON.parse(JSON.stringify(p.days[key]))};
   closeModal();go('dayedit');const h=$('#deTitle');if(h)h.focus({preventScroll:true});
 }
+function nextDayTitle(p){const ts=Object.values(p.days||{}).map(d=>dayName(d.title)),n=ts.length;
+  if(n&&ts.every(t=>/^Day [A-Z]$/.test(t))){for(const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')if(!ts.includes('Day '+c))return 'Day '+c;}
+  return 'Day '+(n+1);}
 function deIsSingle(p){return planDayCount(p)===0||(planDayCount(p)===1&&!!p.days[DE.key]);} // this screen is the whole plan
 function renderDayEdit(){
   const p=DE&&planById(DE.planId);if(!p){go('train');return;}
+  if(p.days[DE.key]){DE.day=JSON.parse(JSON.stringify(p.days[DE.key]));DE.isNew=false;} // always from what is stored
+  else if(!DE.isNew){deLeave();return;} // the day was deleted elsewhere (another device, the Coach)
   const day=DE.day,single=deIsSingle(p);
   $('#deTitle').textContent=single?p.name:dayTitle(day.title);
   $('#deBody').innerHTML=`
-    ${single?'':`<p class="scr-note">${esc(p.name)}</p>`}
+    ${single?(p.description?`<p class="scr-note">${esc(p.description.replace(/,?\s*Mon\/Wed\/Fri/,''))}</p>`:''):`<p class="scr-note">${esc(p.name)}</p>`}
     <h3 class="scr-h">Exercises</h3>
     ${day.ex.length?`<div class="rowlist" id="deList">${day.ex.map((e,i)=>`<button type="button" class="rowitem" data-deedit="${i}"><span class="rowmain"><span class="rowt">${esc(e.name)}</span><span class="rows">${esc(exTargetText(e))}${e.rest?` · rest ${restLabel(e.rest)}`:''}${e.items&&e.items.length?` · ${esc(itemsLabel(e.items))}`:''}</span></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>`
       :`<p class="scr-empty" id="deList">No exercises yet. Choose them from the library.</p>`}
     <button type="button" class="${day.ex.length?'btn-quiet':'btn'}" id="deAdd">Add exercises</button>
+    ${single&&p.id!==PROG.id&&day.ex.length?`<button type="button" class="btn-quiet" data-planmain="${esc(p.id)}">Make this my main plan</button>`:''}
     ${day.ex.length?`<p class="scr-note">Tap an exercise to change its sets, reps or rest, move it, or remove it.</p>`:''}`;
   $('#deBar').innerHTML=day.ex.length?`<button type="button" class="btn" id="deStart">Start this workout</button>`:'';
   if(p.id===PROG.id&&single&&day.ex.length)renderAdaptCard('#deAdapt');else $('#deAdapt').innerHTML=''; // kit warning once per plan (multi-day plans show it on the days screen)
 }
-// Stored once it has at least one exercise (an empty list is never written).
+// Called after every edit (never on merely opening or leaving). Stored once the list has an exercise.
 async function deSave(){
   const p=DE&&planById(DE.planId);if(!p||!DE.day.ex.length)return false;
+  if(!p.days[DE.key]){const ks=Object.keys(p.days);if(ks.length===1&&p.days[ks[0]].title===p.name)p.days[ks[0]].title='Day 1';} // a simple plan gaining a second day: its list becomes "Day 1"
   p.days[DE.key]=JSON.parse(JSON.stringify(DE.day));DE.isNew=false;
   await idbPut('plans',p);return true;
 }
 function planExDefault(name){ // a sensible starting target for an exercise picked from the library
   const c=exFind(name);
-  return c&&c.metric==='time'?toolExToProgEx({name,sets:3,secs:30}):toolExToProgEx({name,sets:3,repsMin:8,repsMax:10});
+  if(c&&c.metric==='time')return toolExToProgEx({name,sets:3,secs:30});
+  if(c&&(c.pattern==='mobility'||c.region==='mobility'))return toolExToProgEx({name,sets:2,repsMin:10,repsMax:10,rest:30}); // a drill, not a lift
+  return toolExToProgEx({name,sets:3,repsMin:8,repsMax:10});
 }
-function dePick(){if(!DE)return;exPickModal({title:'Add exercises',multi:true,exclude:DE.day.ex.map(e=>exIdOf(e.name)),onPick:deAdd});}
+function dePick(){if(!DE)return;exPickModal({title:'Add exercises',multi:true,exclude:DE.day.ex.map(e=>exIdOf(e.name)),onPick:deAdd,onDone:()=>{const b=$('#deAdd');if(b)b.focus({preventScroll:true});}});}
 async function deAdd(name){
   if(!DE)return;const e=planExDefault(name);DE.day.ex.push(e);await deSave();renderDayEdit();
   toast(`${e.name} added · ${exTargetText(e)}`);
@@ -116,30 +130,34 @@ async function deAdd(name){
 async function deMove(i,dir){const a=DE.day.ex,j=i+dir;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];await deSave();renderDayEdit();
   const b=$(`[data-deedit="${j}"]`);if(b)b.focus({preventScroll:true});}
 async function deRemove(i){
-  const p=planById(DE.planId),a=DE.day.ex,pid=DE.planId,key=DE.key,title=DE.day.title;
-  const gone=a.splice(i,1)[0];
+  const p=planById(DE.planId),a=DE.day.ex,pid=DE.planId,key=DE.key,title=DE.day.title,single=deIsSingle(p);
+  if(a.length===1&&!single){toastClear();toast('A day needs at least one exercise. Add another first, or delete the day from the menu.');return;} // deleting a day would change the order you train in
+  const gone=a.splice(i,1)[0];let sched=null;
   if(a.length)await deSave();
-  else if(p.days[key]){delete p.days[key];for(const w of Object.keys(p.schedule||{}))if(p.schedule[w]===key)delete p.schedule[w];await idbPut('plans',p);DE.isNew=true;} // last exercise gone: the day goes with it
+  else if(p.days[key]){ // a simple plan emptied: its (only) list goes, and comes back with Undo
+    sched=Object.keys(p.schedule||{}).filter(w=>p.schedule[w]===key);delete p.days[key];for(const w of sched)delete p.schedule[w];await idbPut('plans',p);DE.isNew=true;}
   renderDayEdit();{const f=$('#deAdd');if(f)f.focus({preventScroll:true});}
-  toastAction(`${gone.name} removed`,'Undo',async()=>{ // works even after leaving this screen: it restores into the stored plan
-    const q=planById(pid);if(!q)return;const open=DE&&DE.planId===pid&&DE.key===key;
-    if(open){DE.day.ex.splice(Math.min(i,DE.day.ex.length),0,gone);await deSave();renderDayEdit();}
-    else{if(!q.days[key])q.days[key]={title,ex:[]};q.days[key].ex.splice(Math.min(i,q.days[key].ex.length),0,gone);await idbPut('plans',q);planRefresh();}
-    toast(`${gone.name} is back`);});
+  toastAction(`${gone.name} removed`,'Undo',async()=>{ // restores into the STORED plan, so it works after leaving this screen too
+    const q=planById(pid);if(!q)return;
+    if(!q.days[key]){q.days[key]={title,ex:[]};for(const w of sched||[])q.schedule[w]=key;}
+    q.days[key].ex.splice(Math.min(i,q.days[key].ex.length),0,gone);await idbPut('plans',q);
+    if(DE&&DE.planId===pid&&DE.key===key)DE.isNew=false;
+    planRefresh();toast(`${gone.name} is back`);});
 }
 async function dayRename(){
   if(!DE)return;const n=await uiPrompt('Rename this day',dayTitle(DE.day.title),{label:'Day name',ok:'Rename'});
-  if(n&&n.trim()){DE.day.title=n.trim();await deSave();renderDayEdit();}
+  if(DE&&n&&n.trim()){DE.day.title=n.trim();await deSave();renderDayEdit();}
 }
 async function deDelete(){
   const p=DE&&planById(DE.planId);if(!p)return;
   if(!await uiConfirm(`Delete “${dayTitle(DE.day.title)}” from this plan? Sessions you logged with it are kept.`,{ok:'Delete day',danger:true}))return;
   delete p.days[DE.key];for(const a of Object.keys(p.schedule||{}))if(p.schedule[a]===DE.key)delete p.schedule[a];
-  await idbPut('plans',p);toast('Day deleted');DE.day={title:'',ex:[]};deBack();
+  await idbPut('plans',p);toast('Day deleted');deLeave();
 }
-async function deBack(){await deSave();const pid=DE&&DE.planId;DE=null;const p=planById(pid);
-  if(p&&planDayCount(p)>1){PV=pid;go('planview');}else go('train');}
-async function deStart(){if(!DE)return;await deSave();const k=DE.key,pid=DE.planId;startSession(k,null,pid);}
+// Leaving never writes: every edit was saved when it was made, so opening and closing a plan cannot re-stamp it.
+function deLeave(){const pid=DE&&DE.planId;DE=null;const p=planById(pid);if(p&&planDayCount(p)>1){PV=pid;go('planview');}else go('train');}
+function deBack(){deLeave();}
+function deStart(){if(!DE)return;const p=planById(DE.planId);if(!p||!p.days[DE.key])return;startSession(DE.key,null,DE.planId);}
 /* one exercise: sets / reps / rest, plus move and remove */
 function deEditModal(i){
   const e=DE&&DE.day.ex[i];if(!e)return;const t=e.tgt||{},mode=e.mode||'reps',n=DE.day.ex.length;
@@ -149,27 +167,31 @@ function deEditModal(i){
     ${mode==='rounds'?`${num('exRounds','Rounds',t.rounds||3)}
         <label class="fl" for="exItems">Each round (one exercise per line)</label><textarea id="exItems" rows="4" placeholder="Plank 40s&#10;Dead bug 10 per side">${esc(itemsText)}</textarea>`
      :mode==='time'?`<div class="in2">${num('exSets','Sets',t.sets||3)}${num('exSecs','Seconds each',t.secs||30)}</div>`
-     :`<div class="in3">${num('exSets','Sets',t.sets||3)}${num('exMin','Reps',t.reps&&t.reps!=='amrap'?t.reps.min:'','8')}${num('exMax','Up to',t.reps&&t.reps!=='amrap'?t.reps.max:'','10')}</div>
+     :`<div class="in3">${num('exSets','Sets',t.sets||3)}${num('exMin','Min reps',t.reps&&t.reps!=='amrap'?t.reps.min:'','8')}${num('exMax','Max reps',t.reps&&t.reps!=='amrap'?t.reps.max:'','10')}</div>
        <label class="checkrow"><input type="checkbox" id="exAmrap"${t.reps==='amrap'?' checked':''}>As many reps as possible (AMRAP)</label>
        <label class="checkrow"><input type="checkbox" id="exSide"${e.perSide?' checked':''}>Reps are per side (single leg / arm)</label>`}
     ${num('exRest',mode==='rounds'?'Rest between rounds (seconds)':'Rest between sets (seconds)',e.rest||'')}
     <button type="button" class="btn exsave" id="exSave">Save</button>
-    <div class="exmoves"><button type="button" class="btn-quiet" id="exUp"${i===0?' disabled':''}>Move up</button><button type="button" class="btn-quiet" id="exDown"${i===n-1?' disabled':''}>Move down</button><button type="button" class="btn-quiet danger" id="exRemove">Remove</button></div>`);
+    <div class="exmoves"><button type="button" class="btn-quiet" id="exUp"${i===0?' disabled':''}>Up</button><button type="button" class="btn-quiet" id="exDown"${i===n-1?' disabled':''}>Down</button><button type="button" class="btn-quiet danger" id="exRemove">Remove</button></div>`);
   {const am=$('#exAmrap');if(am){const sync=()=>{$('#exMin').disabled=$('#exMax').disabled=am.checked;};am.onchange=sync;sync();}} // AMRAP has no rep range
-  $('#exUp').onclick=()=>{closeModal();deMove(i,-1);};
-  $('#exDown').onclick=()=>{closeModal();deMove(i,1);};
+  const move=async dir=>{if(apply()===false)return;closeModal();await deMove(i,dir);deEditModal(i+dir);const b=$(dir<0?'#exUp':'#exDown');if(b&&!b.disabled)b.focus();}; // keeps typed values; the sheet follows the exercise
+  $('#exUp').onclick=()=>move(-1);
+  $('#exDown').onclick=()=>move(1);
   $('#exRemove').onclick=()=>{closeModal();deRemove(i);};
-  $('#exSave').onclick=async()=>{
+  const apply=()=>{ // the fields → the exercise (false = something is missing)
     const v=(id,max)=>{const el=$('#'+id);return el?Math.min(max||999,Math.max(0,Math.round(+el.value||0))):0;}; // whole, non-negative, bounded
     let tgt,items=e.items,perSide=false;
-    if(mode==='rounds'){tgt={rounds:v('exRounds',30)||3};items=parseItems($('#exItems').value);if(!items.length){toast('List the exercises in the circuit, one per line');return;}}
+    if(mode==='rounds'){tgt={rounds:v('exRounds',30)||3};items=parseItems($('#exItems').value);if(!items.length){toast('List the exercises in the circuit, one per line');return false;}}
     else if(mode==='time')tgt={sets:v('exSets',20)||3,secs:v('exSecs',3600)||30};
     else{perSide=$('#exSide').checked;
       if($('#exAmrap').checked)tgt={sets:v('exSets',20)||3,reps:'amrap'};
       else{const mn=v('exMin',200)||v('exMax',200)||8,mx=Math.max(v('exMax',200)||mn,mn);tgt={sets:v('exSets',20)||3,reps:{min:mn,max:mx}};}}
     const rest=v('exRest',900);
     e.tgt=tgt;e.items=items;e.perSide=perSide;e.target=targetLabel(tgt,perSide?sideWord(e.name):false);
-    e.rest=rest||e.rest||defaultRest(e);
+    e.rest=rest||e.rest||defaultRest(e);return true;
+  };
+  $('#exSave').onclick=async()=>{
+    if(apply()===false)return;
     closeModal();await deSave();renderDayEdit();
     {const b=$(`[data-deedit="${i}"]`);if(b)b.focus({preventScroll:true});}
   };
@@ -178,16 +200,16 @@ function deEditModal(i){
 function planMenu(){
   const onDay=curView==='dayedit'&&DE;const p=planById(onDay?DE.planId:PV);if(!p)return;
   const main=p.id===PROG.id,id=esc(p.id),single=onDay&&deIsSingle(p),saved=onDay&&!!p.days[DE.key];
-  const item=(attr,label,cls)=>`<button type="button" class="btn ${cls||'ghost'}" ${attr}>${label}</button>`;
+  const item=(attr,label,cls)=>`<button type="button" class="btn-quiet${cls?' '+cls:''}" ${attr}>${label}</button>`;
+  const dayItems=onDay&&!single?item('data-dayren','Rename this day')+(saved?item('data-daydel','Delete this day','danger'):''):'';
   openModal(`<div class="mh"><h3>${esc(p.name)}</h3><button class="x" onclick="closeModal()">✕</button></div>
+    ${dayItems?`<div class="grp">This day · ${esc(dayTitle(DE.day.title))}</div><div class="optlist">${dayItems}</div><div class="grp">The whole plan</div>`:''}
     <div class="optlist">
       ${main?'':item(`data-planmain="${id}"`,'Make this my main plan')}
       ${item(`data-planren="${id}"`,'Rename plan')}
-      ${onDay&&!single?item('data-dayren','Rename this day'):''}
       ${single&&saved?item(`data-addday data-editplan="${id}"`,'Add a second day'):''}
       ${item(`data-plandup="${id}"`,'Copy plan')}
       ${item(`data-planshare="${id}"`,'Share plan')}
-      ${onDay&&!single&&saved?item('data-daydel','Delete this day','danger'):''}
       ${!main&&PLANS.length>1?item(`data-plandel="${id}"`,'Delete plan','danger'):''}
     </div>`);
 }
@@ -239,10 +261,10 @@ async function activityModal(id,type){
     if(!mins){toast('Enter how many minutes');$('#acMins').focus();return;}
     const rec={id:ex?ex.id:uid(),kind:'activity',activity:a.id,title:a.label,date:$('#acDate').value||todayStr(),ts:ex?ex.ts:Date.now(),
       mins,effort:$('#acEffort').value,kcal:touched&&typed?typed:kcalEst(a.met,kg,mins,$('#acEffort').value),kcalAuto:!(touched&&typed),notes:$('#acNotes').value.trim(),exercises:[]};
-    closeModal();await idbPut('workouts',rec);toast(`${a.label} saved · ≈${rec.kcal} kcal`);activityRefresh();
-    {const f=$('[data-otherday]');if(f&&curView==='train')f.focus({preventScroll:true});}
+    closeModal();await idbPut('workouts',rec);toast(`${a.label} saved · ≈${rec.kcal} kcal`);await activityRefresh();
+    {const f=$('#actLog');if(f&&curView==='train')f.focus({preventScroll:true});}
   };
   const del=$('#acDel');if(del)del.onclick=async()=>{closeModal();await idbDel('workouts',ex.id);
     toastAction('Activity deleted','Undo',async()=>{await idbPut('workouts',ex);activityRefresh();});activityRefresh();};
 }
-function activityRefresh(){if(curView==='train')renderTrainStart();if(curView==='history')renderHistory();renderToday();}
+async function activityRefresh(){if(curView==='train')await renderTrainStart();if(curView==='history')await renderHistory();renderToday();}

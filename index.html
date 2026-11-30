@@ -48,7 +48,7 @@
       <button type="button" id="gearBtn"><svg class="ic-s" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
       <button type="button" id="gymBtn"><svg class="ic-s" aria-hidden="true"><use href="#i-dumbbell"/></svg>My gym</button>
       <button type="button" id="libBtn"><svg class="ic-s" aria-hidden="true"><use href="#i-list"/></svg>Exercise library</button>
-      <button type="button" id="helpBtn"><svg class="ic-s" aria-hidden="true"><use href="#i-book"/></svg>About my plan</button>
+      <button type="button" id="helpBtn"><svg class="ic-s" aria-hidden="true"><use href="#i-book"/></svg>Coaching notes</button>
       <button type="button" id="acctInvite"><svg class="ic-s" aria-hidden="true"><use href="#i-user-plus"/></svg>Invite someone</button>
     </div>
   </div>
@@ -126,7 +126,7 @@
 
 <!-- FOOD -->
 <div class="view hidden" id="view-food">
-  <div class="subhead"><button class="iconbtn" data-nav="today" aria-label="Back to Home" title="Back to Home"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt">Food</h2></div>
+  <div class="subhead"><h2 class="vt">Food</h2></div>
   <div class="seg">
     <button data-fseg="meals" class="on">Meals</button>
     <button data-fseg="library">Library</button>
@@ -214,14 +214,14 @@
 
 <!-- GYM (equipment inventory — a page, not a modal) -->
 <div class="view hidden" id="view-gym">
-  <div class="subhead"><button class="iconbtn" id="gymBack" aria-label="Back to Train" title="Back to Train"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt">My Gym</h2></div>
+  <div class="subhead"><button class="iconbtn" id="gymBack" aria-label="Back" title="Back" title="Back to Train"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt">My Gym</h2></div>
   <div id="gymAdapt"></div>
   <div id="gymBody"></div>
 </div>
 
 <!-- EXERCISE LIBRARY -->
 <div class="view hidden" id="view-library">
-  <div class="subhead"><button class="iconbtn" id="libBack" aria-label="Back to Train" title="Back to Train"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt">Exercise library</h2></div>
+  <div class="subhead"><button class="iconbtn" id="libBack" aria-label="Back" title="Back" title="Back to Train"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt">Exercise library</h2></div>
   <div id="libBody"></div>
 </div>
 
@@ -243,9 +243,10 @@
 
 <!-- NAV -->
 <div class="nav" role="navigation" aria-label="Main">
-  <button data-nav="coach"><svg><use href="#i-coach"/></svg><span class="nl">Coach</span></button>
   <button data-nav="today" class="on"><svg><use href="#i-home"/></svg><span class="nl">Home</span></button>
+  <button data-nav="food"><svg><use href="#i-food"/></svg><span class="nl">Food</span></button>
   <button data-nav="train"><svg><use href="#i-dumbbell"/></svg><span class="nl">Train</span></button>
+  <button data-nav="coach"><svg><use href="#i-coach"/></svg><span class="nl">Coach</span></button>
 </div>
 
 <!-- ACCOUNT GATE (full screen; shown when no session) -->

@@ -51,4 +51,5 @@ function uiDialog({msg,input,value,ok='OK',cancel='Cancel',danger}){return new P
 });}
 function uiConfirm(msg,o={}){return uiDialog({msg,...o});}
 function uiPrompt(msg,value,o={}){return uiDialog({msg,input:o.label||'Name',value,ok:'Save',...o});}
-
+// a date inside a sentence: "today" / "yesterday" in lower case, real dates as they are ("Sat, 28 Nov")
+function dateInText(s){const d=niceDate(s);return d==='Today'||d==='Yesterday'?d.toLowerCase():d;}

@@ -118,7 +118,7 @@ function setStatus(t) { const el = $('#bootStatus'); if (el) { el.textContent = 
 document.addEventListener('ft:synced', async e => {
   const d = e.detail || {};
   if (d.exApplied) await window.loadExercises();
-  if (d.kvApplied) await window.loadProgram();
+  if (d.kvApplied || d.applied) await window.loadProgram(); // plans arrive as records too: reload so open screens show them
   if (d.applied && document.body.dataset.ready && !document.body.classList.contains('auth-mode')) window.go(window.curView);
 });
 

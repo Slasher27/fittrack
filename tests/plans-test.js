@@ -42,7 +42,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('  â
   ok(await p.evaluate(() => DE.day.ex.length === 2 && /2 added/.test(document.querySelector('#pickDone').textContent) && Object.keys(planById(DE.planId).days).length === 1), 'exercises go straight into the plan, several in a row (no "add a workout" step)');
   await p.click('#pickDone'); await p.waitForTimeout(200);
   ok(await p.$('#deStart'), 'Start this workout appears once the plan has exercises');
-  await p.click('#dayMore'); await p.click('[data-planmain]'); await p.waitForTimeout(300);
+  await p.click('#dayMore'); await p.click('#modalRoot [data-planmain]'); await p.waitForTimeout(300);
   ok(await p.evaluate(() => PROG.name === 'Beginner plan' && Object.keys(PROG.days).length === 1), 'Make this my main plan switches explicitly');
   ok(await p.evaluate(() => idbGet('kv', 'activePlan').then(a => a.v === PROG.id && a.up > 0)), 'explicit active choice is stamped (syncs)');
   await p.click('#deBack'); await p.waitForTimeout(300);
@@ -51,15 +51,15 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('  â
   await p.click('#plList [data-plan="plan-legacy"]'); await p.waitForTimeout(300);
   const legacyMulti = await p.evaluate(() => Object.keys(planById('plan-legacy').days).length > 1);
   ok(await p.evaluate(m => PROG.name === 'Beginner plan' && !document.querySelector('#modalRoot').children.length && curView === (m ? 'planview' : 'dayedit'), legacyMulti), 'tapping a plan opens it without switching');
-  await p.click(legacyMulti ? '#planMore' : '#dayMore'); await p.click('[data-planmain="plan-legacy"]'); await p.waitForTimeout(300);
+  await p.click(legacyMulti ? '#planMore' : '#dayMore'); await p.click('#modalRoot [data-planmain="plan-legacy"]'); await p.waitForTimeout(300);
   ok(await p.evaluate(() => PROG.id === 'plan-legacy'), 'switched back to plan-legacy');
-  await p.click(legacyMulti ? '#planMore' : '#dayMore'); await p.click('[data-plandup="plan-legacy"]'); await p.waitForTimeout(400);
+  await p.click(legacyMulti ? '#planMore' : '#dayMore'); await p.click('#modalRoot [data-plandup="plan-legacy"]'); await p.waitForTimeout(400);
   ok(await p.evaluate(() => PLANS.length === 3 && PLANS.some(x => x.name === 'My program (copy)')), 'duplicated');
   const copyId = await p.evaluate(() => PLANS.find(x => x.name === 'My program (copy)').id);
   ok(await p.evaluate(id => (curView === 'planview' ? PV : DE.planId) === id, copyId), 'the copy is opened');
-  await p.click(legacyMulti ? '#planMore' : '#dayMore'); await p.click(`[data-planren="${copyId}"]`); await p.waitForTimeout(300);
+  await p.click(legacyMulti ? '#planMore' : '#dayMore'); await p.click(`#modalRoot [data-planren="${copyId}"]`); await p.waitForTimeout(300);
   ok(await p.evaluate(id => PLANS.find(x => x.id === id).name === 'Beginner plan', copyId), 'renamed via prompt');
-  await p.click(legacyMulti ? '#planMore' : '#dayMore'); await p.click(`[data-plandel="${copyId}"]`); await p.waitForTimeout(400);
+  await p.click(legacyMulti ? '#planMore' : '#dayMore'); await p.click(`#modalRoot [data-plandel="${copyId}"]`); await p.waitForTimeout(400);
   ok(await p.evaluate(() => PLANS.length === 2 && curView === 'train'), 'deleted (non-active) plan');
   ok(await p.evaluate(() => idbGet('kv', 'tombstones').then(t => t && t.v.some(x => x.store === 'plans'))), 'delete left a plans tombstone for sync');
   console.log('D2. several days: the days screen, a day, editing an exercise, sequence instead of weekdays');
@@ -72,7 +72,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('  â
   await p.click('[data-deedit="0"]'); await p.waitForSelector('#exSave'); await p.fill('#exSets', '4'); await p.fill('#exMin', '12'); await p.fill('#exMax', '15'); await p.fill('#exRest', '45'); await p.click('#exSave'); await p.waitForTimeout(300);
   ok(await p.evaluate(k => { const e = PROG.days[k].ex[0]; return e.target === '4 Ã— 12â€“15' && e.rest === 45; }, newKey), 'tapping an exercise edits its target and rest');
   await p.click('#deAdd'); await p.fill('#pickQ', 'plank'); await p.waitForSelector('#pickList [data-pick]'); await p.click('#pickList [data-pick]'); await p.click('#pickDone'); await p.waitForTimeout(300);
-  await p.click('[data-deedit="0"]'); await p.waitForSelector('#exDown'); await p.click('#exDown'); await p.waitForTimeout(300);
+  await p.click('[data-deedit="0"]'); await p.waitForSelector('#exDown'); await p.click('#exDown'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(150);
   ok(await p.evaluate(k => { const d = PROG.days[k]; return d.ex.length === 2 && /squat/i.test(d.ex[1].name); }, newKey), 'Move down reorders exercises');
   await p.click('[data-deedit="0"]'); await p.waitForSelector('#exRemove'); await p.click('#exRemove'); await p.waitForTimeout(300);
   ok(await p.evaluate(k => PROG.days[k].ex.length === 1, newKey), 'Remove takes an exercise out');

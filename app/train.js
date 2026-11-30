@@ -5,23 +5,28 @@ async function renderTrainStart(){
   const el=$('#trainBody');if(!el)return;
   const draft=(await idbGet('kv','woDraft'))?.v;
   const workouts=await idbGetAll('workouts');
-  const nx=nextWorkout(workouts),multi=planDayCount(PROG)>1;
+  const nx=nextWorkout(workouts),multi=planDayCount(PROG)>1,today=todayStr();
+  const doneToday=workouts.some(w=>w.date===today&&!isActivity(w)&&doneSets((w.exercises||[]).flatMap(e=>e.sets||[])).length);
+  const kit=planAffected().length;
   let hero;
-  if(draft)hero=`<section class="hero2"><div class="hero2-l">Unfinished workout</div><div class="hero2-t">${esc(dayName(draft.title))}</div><div class="hero2-s">Pick up where you left off.</div>
+  if(draft)hero=`<section class="hero2"><div class="hero2-l">Unfinished workout</div><div class="hero2-t">${esc(dayTitle(draft.title))}</div><div class="hero2-s">${(n=>n?`${n} set${n===1?'':'s'} done so far`:'Nothing logged yet')((draft.exercises||[]).reduce((t,e)=>t+(e.sets||[]).filter(s=>s.done).length,0))} · started ${dateInText(draft.date)}</div>
       <button type="button" class="btn" data-resumedraft>Resume workout</button><button type="button" class="btn-quiet" data-discarddraft>Discard it</button></section>`;
   else if(nx){const d=PROG.days[nx.key];
-    hero=`<section class="hero2"><div class="hero2-l">Next up${multi?' · '+esc(PROG.name):''}</div><div class="hero2-t">${esc(multi?dayTitle(d.title):PROG.name)}</div>
-      <div class="hero2-s">${d.ex.length} exercise${d.ex.length===1?'':'s'}${nx.last?` · last trained ${niceDate(nx.last.date).toLowerCase()}`:''}</div>
-      <button type="button" class="btn" data-startday="${esc(nx.key)}">Start workout</button></section>`;}
+    hero=`<section class="hero2"><div class="hero2-l">${doneToday?'Trained today · next up':'Next up'}${multi?' · '+esc(PROG.name):''}</div><div class="hero2-t">${esc(multi?dayTitle(d.title):PROG.name)}</div>
+      <div class="hero2-s">${d.ex.length} exercise${d.ex.length===1?'':'s'}${nx.last?` · last workout: ${esc(multi?dayName(nx.last.title):PROG.name)}, ${dateInText(nx.last.date)}`:''}</div>
+      <button type="button" class="btn" data-startday="${esc(nx.key)}">Start workout</button>
+      ${kit?`<button type="button" class="hero2-warn" data-plan="${esc(PROG.id)}">${kit} exercise${kit===1?' needs':'s need'} kit you don’t have. Review</button>`:''}</section>`;}
   else hero=`<section class="hero2"><div class="hero2-l">Your main plan is empty</div><div class="hero2-t">${esc(PROG.name)}</div><div class="hero2-s">Add its exercises, then start training.</div>
       <button type="button" class="btn" data-plan="${esc(PROG.id)}">Add exercises</button></section>`;
-  const rows=[PROG,...PLANS.filter(p=>p.id!==PROG.id)].map(p=>{const n=planDayCount(p),exn=Object.values(p.days||{}).reduce((t,d)=>t+d.ex.length,0),main=p.id===PROG.id;
-    return `<button type="button" class="rowitem" data-plan="${esc(p.id)}"><span class="rowmain"><span class="rowt">${esc(p.name)}</span><span class="rows${main?' on':''}">${n>1?`${n} days`:exn?`${exn} exercise${exn===1?'':'s'}`:'no exercises yet'}${main?' · main plan':''}</span></span><span class="chev" aria-hidden="true">›</span></button>`;}).join('');
+  const planRow=p=>{const n=planDayCount(p),exn=Object.values(p.days||{}).reduce((t,d)=>t+d.ex.length,0),main=p.id===PROG.id;
+    return `<button type="button" class="rowitem" data-plan="${esc(p.id)}"><span class="rowmain"><span class="rowt">${esc(p.name)}</span><span class="rows${main?' on':''}">${n>1?`${n} days`:exn?`${exn} exercise${exn===1?'':'s'}`:'no exercises yet'}${main?' · main plan':''}</span></span><span class="chev" aria-hidden="true">›</span></button>`;};
+  const ordered=[PROG,...PLANS.filter(p=>p.id!==PROG.id)],SHOW=4;
+  const rows=ordered.slice(0,SHOW).map(planRow).join('')+(ordered.length>SHOW?`<details class="moreplans"><summary>${ordered.length-SHOW} more plan${ordered.length-SHOW===1?'':'s'}<span class="chev" aria-hidden="true">›</span></summary>${ordered.slice(SHOW).map(planRow).join('')}</details>`:'');
   el.innerHTML=`<h2 class="scr-title">Train</h2>
     ${sessionDoneCard()}${hero}
     <section><div class="scr-row"><h3 class="scr-h">My plans</h3><button type="button" class="btn-quiet sm" id="plNew">New plan</button></div>
       <div class="rowlist" id="plList">${rows}</div></section>
-    <div class="quietgrid"><button type="button" class="btn-quiet wide" id="emptyStart">Start an empty workout</button><button type="button" class="btn-quiet" id="actLog">Log a walk, run or game</button><button type="button" class="btn-quiet" data-nav="history">History</button></div>`;
+    <div class="quietgrid"><button type="button" class="btn-quiet wide" id="emptyStart">Start an empty workout</button><button type="button" class="btn-quiet" id="actLog">Log a walk, run or sport</button><button type="button" class="btn-quiet" data-nav="history">History</button></div>`;
 }
 /* This week: sessions vs plan, hard sets by region, tonnage; last-4-weeks by muscle behind a disclosure. */
 function renderWeekCard(workouts){
@@ -33,7 +38,7 @@ function renderWeekCard(workouts){
   const bars=REG.filter(([k])=>wk.byRegion[k]||weeks.some(w=>w.byRegion[k])).map(([k,l])=>`<div class="vrow"><span class="vl">${l}</span><span class="vbar"><i style="width:${Math.round(100*(wk.byRegion[k]||0)/maxR)}%"></i></span><span class="vn">${wk.byRegion[k]||0}</span></div>`).join('');
   const muscles=[...new Set(weeks.flatMap(w=>Object.keys(w.byMuscle)))].sort((a,b)=>(weeks[3].byMuscle[b]||0)-(weeks[3].byMuscle[a]||0));
   const table=muscles.length?`<table class="vtable"><thead><tr><th>Sets / week</th>${weeks.map(w=>`<th>${niceDate(w.start).replace('Today','This wk')}</th>`).join('')}</tr></thead><tbody>${muscles.map(m=>`<tr><td>${m}</td>${weeks.map(w=>`<td class="${(w.byMuscle[m]||0)>=10?'good':''}">${w.byMuscle[m]||0}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="xs muted" style="margin:6px 0 0">The plan's target is 10–15 hard sets per muscle per week (highlighted when reached).</p>`:'';
-  el.innerHTML=`<div class="card"><div class="row between"><b>This week</b><span class="sm muted">${wk.sessions}${planned?` of ${planned}`:''} session${wk.sessions===1&&!planned?'':'s'} · ${wk.sets} sets · ${fmtKg(wk.tonnage)}${wk.prs?` · ${wk.prs} PB${wk.prs>1?'s':''}`:''}</span></div>
+  el.innerHTML=`<div class="card"><div class="row between"><b>This week</b><span class="sm muted">${wk.sessions}${planned?` of ${planned}`:''} session${wk.sessions===1&&!planned?'':'s'} · ${wk.sets} set${wk.sets===1?'':'s'} · ${fmtKg(wk.tonnage)}${wk.prs?` · ${wk.prs} PB${wk.prs>1?'s':''}`:''}</span></div>
     ${bars?`<div style="margin-top:8px">${bars}</div>`:'<p class="sm muted" style="margin:6px 0 0">No sets logged this week yet.</p>'}
     ${table?`<details style="margin-top:8px"><summary class="sm" style="cursor:pointer">By muscle · last 4 weeks</summary><div style="overflow-x:auto;margin-top:6px">${table}</div></details>`:''}
   </div>`;
@@ -80,13 +85,15 @@ async function saveEquip(){
    month with a one-line summary; older months are folded away. */
 const HIST_OPEN_MONTHS=2;
 let histFilter='all'; // all | workouts | activities
+let histScroll=0; // scroll position to return to after opening a row
 function histSort(list){return list.slice().sort((a,b)=>a.date<b.date?1:(a.date>b.date?-1:(b.ts||0)-(a.ts||0)));}
 function histRowHtml(w){
   const act=isActivity(w),s=act?null:sessionSummary(w),prs=(w.prs||[]).length,d=parseD(w.date);
-  const meta=act?`${+w.mins||0} min · ≈${+w.kcal||0} kcal`:`${s.sets} sets${s.tonnage?` · ${fmtKg(s.tonnage)}`:''}${w.mins?` · ${w.mins} min`:''}`;
+  const pl=act?null:planById(w.planId),plName=pl&&planDayCount(pl)>1&&PLANS.length>1?pl.name+' · ':'';
+  const meta=act?`${+w.mins||0} min · ≈${+w.kcal||0} kcal`:`${plName}${s.sets} set${s.sets===1?'':'s'}${s.tonnage?` · ${fmtKg(s.tonnage)}`:''}${w.mins?` · ${w.mins} min`:''}`;
   return `<button type="button" class="rowitem histrow" ${act?'data-openact':'data-openwo'}="${esc(w.id)}">
     <span class="histday"><b>${d.getDate()}</b><span>${d.toLocaleDateString(undefined,{weekday:'short'})}</span></span>
-    <span class="rowmain"><span class="rowt">${esc(act?w.title:dayName(w.title))}${prs?` <span class="badge">${prs} PB${prs>1?'s':''}</span>`:''}</span><span class="rows">${meta}</span></span>
+    <span class="rowmain"><span class="rowt">${esc(act?w.title:dayTitle(w.title))}${prs?` <span class="badge">${prs} PB${prs>1?'s':''}</span>`:''}</span><span class="rows">${esc(meta)}</span></span>
     <span class="chev" aria-hidden="true">›</span></button>`;
 }
 async function renderHistory(){
@@ -105,13 +112,14 @@ async function renderHistory(){
       :`<details class="histfold"><summary><span class="histfold-t">${label}</span><span class="rows">${sum}</span><span class="chev" aria-hidden="true">›</span></summary>${body}</details>`;};
   $('#histBody').innerHTML=`<div class="seg" role="group" aria-label="Show">${seg}</div>`
     +(months.length?months.map(monthHtml).join('')
-      :`<p class="scr-empty">${all.length?'Nothing of this kind logged yet.':'Nothing logged yet. Your sessions and activities will appear here.'}</p>`);
+      :`<p class="scr-empty">${all.length?'Nothing of this kind logged yet.':'Nothing logged yet. Your workouts and activities will appear here.'}</p>`);
+  if(histScroll){const y=histScroll;histScroll=0;window.scrollTo(0,y);} // coming back from a workout: where you were
 }
 // A workout with no plan: you add exercises as you go; at the end it can be saved as a plan.
 async function startEmptySession(){
   const draft=(await idbGet('kv','woDraft'))?.v;
   if(draft){
-    if(!await uiConfirm(`You have an unfinished "${dayName(draft.title)}" session. Discard it and start an empty workout?`,{ok:'Discard and start',cancel:'Resume it',danger:true}))return resumeDraft();
+    if(!await uiConfirm(`You have an unfinished workout (${dayTitle(draft.title)}). Discard it and start an empty one?`,{ok:'Discard and start',cancel:'Keep it',danger:true}))return;
     await idbDel('kv','woDraft');
   }
   await drawSession({id:uid(),date:todayStr(),dayKey:'free',title:'Workout',notes:'',ts:Date.now(),planId:'free',exercises:[]},{},true);
@@ -123,7 +131,7 @@ function lastSetsMap(workouts,dayKey,planId,exceptId){ // exercise → sets from
 // The unfinished session is self-contained (it carries its own exercises), so it can be resumed even if its plan or workout was deleted since.
 async function resumeDraft(){
   const draft=(await idbGet('kv','woDraft'))?.v;if(!draft){renderTrainStart();return;}
-  toast('Resumed your unfinished session');drawSession(draft,lastSetsMap(await idbGetAll('workouts'),draft.dayKey,draft.planId,draft.id),true);}
+  toast('Resumed your unfinished workout');drawSession(draft,lastSetsMap(await idbGetAll('workouts'),draft.dayKey,draft.planId,draft.id),true);}
 async function startSession(dayKey,existing,planId){
   const plan=planById(planId||(existing&&existing.planId))||PROG; // any plan's workout can be started, not only the main plan's
   const prog=plan.days[dayKey];if(!prog)return toast('That workout no longer exists');
@@ -132,12 +140,12 @@ async function startSession(dayKey,existing,planId){
   if(draft){
     const same=draft.dayKey===dayKey&&(draft.planId||PROG.id)===plan.id;
     if(same)return resumeDraft();
-    if(!await uiConfirm(`You have an unfinished "${dayName(draft.title)}" session. Discard it and start ${dayName(prog.title)}?`,{ok:'Discard and start',cancel:'Resume it',danger:true}))return resumeDraft();
+    if(!await uiConfirm(`You have an unfinished workout (${dayTitle(draft.title)}). Discard it and start this one?`,{ok:'Discard and start',cancel:'Keep it',danger:true}))return; // you can resume it from Train
     await idbDel('kv','woDraft');
   }
   // last session of this workout, for prefill
   const lastMap=lastSetsMap(await idbGetAll('workouts'),dayKey,plan.id,existing&&existing.id);
-  const session=existing||{id:uid(),date:todayStr(),dayKey,title:dayTitle(prog.title),notes:'',ts:Date.now(),
+  const session=existing||{id:uid(),date:todayStr(),dayKey,title:planDayCount(plan)===1?plan.name:dayTitle(prog.title),notes:'',ts:Date.now(),
     planId:plan.id,
     exercises:prog.ex.map(e=>{const prev=lastMap[e.name];const n=prev?prev.length:(e.tgt&&(e.tgt.rounds||e.tgt.sets))||parseInt(e.target)||3;
       return{name:e.name,target:e.target,tgt:e.tgt,items:e.items,mode:e.mode||'reps',rest:e.rest,perSide:!!e.perSide,

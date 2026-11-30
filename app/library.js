@@ -96,7 +96,7 @@ async function paintLibDetail(id){
 
 /* ---------- Adaptation: kit changed → which plan exercises no longer fit, and what to swap in ----------
    Deterministic (catalog alternatives that fit the remaining kit) so it works offline; the coach
-   is one tap away for judgement calls. Shown on My gym and on Train whenever something is off. */
+   is one tap away for judgement calls. Shown on My gym and on the main plan's screen; Train carries a one-line pointer. */
 function planAffected(){
   const out=[];
   for(const[k,d]of Object.entries(PROG.days||{}))d.ex.forEach((e,i)=>{const c=exFind(e.name);if(c&&!exAvailable(c)){const alt=exAlternatives(c,6).find(a=>exAvailable(a))||null;out.push({dayKey:k,idx:i,ex:e,cat:c,missing:exMissing(c),alt});}});
@@ -106,9 +106,10 @@ function renderAdaptCard(targetSel){
   const el=$(targetSel);if(!el)return;
   const aff=planAffected();
   if(!aff.length){el.innerHTML='';return;}
-  el.innerHTML=`<div class="card" style="border-color:var(--danger)"><b>Your plan needs kit you don’t have</b>
-    <ul class="sm" style="margin:6px 0 0 16px">${aff.map(a=>`<li><b>${esc(a.ex.name)}</b> <span class="muted">(Day ${esc(a.dayKey)}, needs ${esc(a.missing.join(', '))})</span>${a.alt?` → <b>${esc(a.alt.name)}</b>`:' → no fitting alternative found'}</li>`).join('')}</ul>
-    <div class="btnrow" style="margin-top:10px"><button class="btn sm" data-adaptapply ${aff.some(a=>a.alt)?'':'disabled'}>Apply swaps</button><button class="btn ghost sm" data-adaptcoach>Ask the coach</button></div></div>`;
+  const open=targetSel==='#gymAdapt'; // on My gym it is the point of the screen; on a plan it is one line until opened
+  el.innerHTML=`<details class="kitwarn"${open?' open':''}><summary><span>${aff.length} exercise${aff.length===1?' needs':'s need'} kit you don’t have</span><span class="chev" aria-hidden="true">›</span></summary>
+    <ul>${aff.map(a=>`<li><b>${esc(a.ex.name)}</b> <span class="muted">(${esc(planDayCount(PROG)>1?dayName(PROG.days[a.dayKey].title)+', ':'')}needs ${esc(a.missing.join(', '))})</span>${a.alt?` → <b>${esc(a.alt.name)}</b>`:' → no fitting alternative found'}</li>`).join('')}</ul>
+    <div class="kitwarn-b"><button type="button" class="btn-quiet" data-adaptapply ${aff.some(a=>a.alt)?'':'disabled'}>Apply swaps</button><button type="button" class="btn-quiet" data-adaptcoach>Ask the coach</button>${open?'':`<button type="button" class="btn-quiet" id="kitGym">Open My gym</button>`}</div></details>`;
 }
 async function applyAdaptSwaps(){
   const aff=planAffected().filter(a=>a.alt);if(!aff.length)return;
@@ -116,9 +117,9 @@ async function applyAdaptSwaps(){
   if(!await uiConfirm(`Swap ${aff.length} exercise${aff.length>1?'s':''} for what your gym can do?\n\n${lines.join('\n')}\n\nSets, reps and rest are kept.`,{ok:'Swap exercises'}))return;
   for(const a of aff){const e=PROG.days[a.dayKey].ex[a.idx];e.name=a.alt.name;e.perSide=a.alt.unilateral;if(a.alt.metric==='time'&&e.mode==='reps'){e.mode='time';e.tgt={sets:e.tgt?.sets||8,secs:40};}e.target=targetLabel(e.tgt,e.perSide?sideWord(a.alt):false);}
   await saveProgram();toast('Plan adapted to your kit');
-  renderAdaptCard('#gymAdapt');renderAdaptCard('#trainAdapt');if(typeof renderTrainStart==='function')renderTrainStart();
+  renderAdaptCard('#gymAdapt');planRefresh(); // whichever plan screen is open repaints from the stored plan
 }
 function askCoachAboutKit(){
   const aff=planAffected();
-  coachOpenWith(aff.length?`My gym changed. These exercises need kit I don't have: ${aff.map(a=>`${a.ex.name} (Day ${a.dayKey})`).join(', ')}. Please suggest the best substitutes for my equipment and update the plan.`:'My gym just changed — please look at my equipment and suggest any exercises I should add or upgrade in my plan.');
+  coachOpenWith(aff.length?`My gym changed. These exercises need kit I don't have: ${aff.map(a=>`${a.ex.name} (${dayName(PROG.days[a.dayKey].title)})`).join(', ')}. Please suggest the best substitutes for my equipment and update the plan.`:'My gym just changed — please look at my equipment and suggest any exercises I should add or upgrade in my plan.');
 }

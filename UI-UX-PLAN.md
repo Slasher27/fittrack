@@ -1,64 +1,54 @@
 # FitTrack — UI/UX Enhancement Plan
 
-> ## 📌 Current status (2026-11-30)
+> ## 📌 Current status (2026-11-30, evening)
 >
-> **Usability overhaul in progress.** The owner and their family use this app
-> daily; the 2026-11-30 feedback was: workout recorder poor, exercise library
-> poor, hard to change or design a program, hard to invite a partner to train
-> together, food library terrible to use, buttons crammed and hard to see.
+> **The app is being REBUILT screen by screen from an approved design**, not
+> patched. The owner rejected the earlier approach of adding to old screens
+> ("bolted onto the old codebase", "cluttered", "plans and workouts are weird").
+> Design first, approval, then build; each batch is checked by independent
+> review agents before it is deployed.
 >
-> Stages:
-> 1. [x] Sizing pass: tap targets 44–52 px, roomier set rows in the logger,
->    plan-library rows with labelled actions.
-> 2. [x] Foundation (SW cache `fittrack-v28`): one type scale (`--fs-*`, 14 px
->    floor, 16 px body) and one spacing scale (`--sp-*`, 4 px base) in
->    `styles.css`; every font size and spacing value in the stylesheet now uses
->    them. Water card restacked with labelled buttons.
-> 3. [x] Logger (SW cache `fittrack-v29`): Options sheet per exercise (swap /
->    move / remove), searchable exercise picker (also "+ Add exercise"), Undo
->    instead of confirm on deletes, draft flushed on leaving, finish summary
->    card on Train with "Save today's changes to your plan?". Also: one compact
->    sub-screen header (icon back button · title · action), header account menu
->    (Settings · About my plan · Invite someone), and in-app confirm/prompt
->    dialogs replacing every browser `confirm()` / `prompt()`.
-> 4. [x] Plans and flexible days (SW cache `fittrack-v31`, `app/plans.js`):
->    tapping a plan opens a plan screen (workouts, Start / Edit, add workout,
->    rename / copy / share / delete, explicit "Make this my main plan"); a
->    full-screen workout editor (library picker, edit sets/reps/rest in place,
->    Up / Down / Remove with Undo, autosave, any plan); workouts are a
->    SEQUENCE, not weekdays (`nextWorkout()` drives Train, Home, the Coach
->    note); "Do something else today" starts any plan's workout or logs an
->    activity; activities (`workouts` records with `kind:'activity'`) carry
->    minutes, effort and an editable calorie estimate; Home shows "≈ burnt".
->    Home food box is a growing full-width text area.
-> 5. [ ] Food: open on search + recents, multi-add, bigger seed, ranked search.
-> 6. [ ] Exercise library: pictures, missing cues and aliases, create-your-own
->    exercise.
-> 7. [ ] Partner / family: one-link invite that links accounts and shares a plan.
-> 8. [ ] Meals: rotation + swaps, and remove oats / separated egg whites from
->    the seed (owner's constraints).
+> **The design**: a private artifact, "FitTrack redesign proposal"
+> (https://claude.ai/artifact/LADtMwGvoP64P4bcYyVhME), six phone screens:
+> Train, a simple plan, a plan with several days, recording a workout, Home,
+> Add food. Rules it sets: ONE main button per screen; plain rows instead of
+> boxed cards; quiet outline buttons for everything secondary; sentence-case
+> titles; a PLAN is the main object (a multi-day plan holds days, a simple
+> plan holds its exercises directly, no "add a workout" step).
 >
-> **Owner request still to build** (stage 7): train on the same workout as
-> another registered user (Lisa): she sees the same exercises that day on her
-> app, with her own weights and history, and keeps her own plans otherwise.
-> Needs a server table (owner must re-run the schema).
+> **Rebuild progress**
+> 1. [x] Train + plans + History (SW cache `fittrack-v33`): `renderTrainStart`
+>    (hero, plans, three quiet buttons), `openPlan` → `#view-planview` (days) or
+>    `#view-dayedit` (exercises), exercise sheet (edit / move / remove), ⋯ menu
+>    (`planMenu`), "Start an empty workout" (`startEmptySession`, planId
+>    `'free'`), browsable stay-open picker, `#view-history` by month. Bottom
+>    menu is now Home · Food · Train · Coach; My gym and Exercise library are
+>    in the account menu. New CSS lives in the "REBUILT SCREENS" block
+>    (`.scr`, `.hero2`, `.rowlist/.rowitem`, `.btn-quiet`, `.scrbar`).
+> 2. [ ] Workout recorder (in progress on branch `feat/rebuild-logger`): one
+>    exercise open at a time, two large fields, one "Set N done" button, rest
+>    bar at the bottom.
+> 3. [ ] Home (calories left, one "Add food" button, next workout, eaten today).
+> 4. [ ] Food / Add food (search or describe, usual foods with "+", one
+>    "Add to <meal>" button).
+> 5. [ ] Sheets and dialogs (sentence case, one button style), My gym, library.
+> 6. [ ] Coach, Settings.
 >
-> **Weekday leftovers, deliberately kept as hidden data:** plans still store
-> `schedule` (the Coach's `update_schedule` tool and onboarding write it, old
-> sessions/titles contain "(Mon)"), but no screen reads it any more. The
-> separate training-day calorie target (`kcalTrain`) now applies on days a
-> strength session is logged. The Coach's system prompt may still talk about
-> weekdays; fix when the coach prompts are next revised.
+> **Parked, NOT deployable as is** (local branch `feat/train-together`): train
+> together with any registered user + people search. Review found the invite
+> payload unsanitised (script injection), sender identity spoofable, and the
+> invite consumed before anything is saved. Rebuild it on the new screens with
+> `cleanSharedPlan`-style sanitising and the SQL hardening from that review.
 >
-> Known gaps against [`UI-DESIGN.md`](UI-DESIGN.md), to close as each screen
-> is rebuilt: ~230 inline `style=""` attributes in the templates; literal
-> border-radius values; icon-only buttons (✎ ✕) without visible labels; canvas
-> chart labels at 11 px; equipment-chip remove button is 36 px.
+> **Still old-looking and inconsistent with the rebuilt screens**: the workout
+> recorder, Home, Food, Weight, Coach, Settings, My gym, library, every sheet
+> title (uppercase). The Coach cannot yet create a new plan from chat or edit a
+> non-main plan. Coach prompts and Home's next-up card still mention weekdays.
 >
-> Regression battery: **`tests/`** (13 Playwright suites, ~300 checks — see
-> `tests/README.md`). Serve with `python -m http.server 8099`; bump the SW
-> `CACHE` on every shipped change. Known red before this work:
-> train3-test "draft offered for resume".
+> Regression battery: **`tests/`** (14 Playwright suites, ~470 checks — see
+> `tests/README.md`), all green. `tests/planui-test.js` drives Train and the
+> plan screens through the real buttons. Serve with
+> `python -m http.server 8099`; bump the SW `CACHE` on every shipped change.
 
 Working plan for the app's UI/UX. **Update this file at the end of every
 session:** tick off stages, add a line to the session log, adjust priorities.
@@ -105,6 +95,7 @@ Older batches and the session log up to 2026-08-21 are in
 
 | Date | Session summary |
 |---|---|
+| 2026-11-30 (cont. 3) | **Rebuild, part 1: Train + plans + History.** After the owner said the app was still cluttered and that features had been bolted on, work stopped and a six-screen design was drawn and approved (artifact link in the status block). Train and the plan screens were then REPLACED: old Train (day list, week card, kit card, recent sessions), the plan-list sheet, the old plan screen and the workout-editor screen are gone. Three independent reviews (correctness, design/usability, regressions/tests) ran before deploy; fixed from them: leaving or starting from a day screen re-stamped the plan and could overwrite newer synced changes (the day screen now always paints the STORED plan and leaving never writes); "Apply swaps" on a one-day main plan was silently undone; removing a day's last exercise reordered the plan on Undo (now refused for multi-day plans); one-day plans logged workouts under a stale name; a frozen rest banner leaked into later sessions; dismissing the unfinished-workout dialog resumed the old workout (now "Keep it" does nothing); picker had nothing to browse (type chips, "+" rows that stay ticked); mobility drills got strength defaults; toasts covered the main button; My gym / library Back always went to Train; nav tab not lit on sub-screens; light-theme contrast; History lost its scroll position. `tests/planui-test.js` added (40 checks through real buttons); `tests/dlg.js` now lets the first handler answer. Also shipped earlier the same day: shared plans are rebuilt from known fields (`cleanSharedPlan`) after a review found a script-injection path. SW → `fittrack-v33`. |
 | 2026-11-30 (cont. 2) | **Plan redesign** (owner: tapping a plan switched it; a new plan could not be filled; days must not be weekdays; off-plan days and calories burnt). New `app/plans.js`: plan screen `#view-planview`, workout editor `#view-dayedit` (replaces `editDayModal`), `nextWorkout()`, `dayTitle/dayName/daySub` (strip weekday suffixes for display), `otherDayModal`, activities + `kcalEst` ((MET × effort − 1) × kg × hours, MET from the Compendium of Physical Activities) and `burntOn`. `startSession(dayKey, existing, planId)` starts any plan's workout; `resumeDraft()` resumes the self-contained draft even if its plan was deleted; sessions store `mins` (start → last logged set, capped 180). Second independent review: 13 defects fixed before deploy (endless "Resume it" dialog after deleting a draft's plan; weekday logic still driving week cards, kcal target, a "missed session" insight and the SW reminder; reused workout keys inheriting history, now unique `W…` keys; rename lost without blur; sessions left open inflating burn; activity edits not re-estimating; Undo after leaving the editor; negative numbers; non-main plans not normalised; activities counted as training by the insights engine). Home food box → growing textarea; chevrons and mic are drawn icons. Tests: plans 42, targets 26, train3 56; all suites green. SW → `fittrack-v31`. |
 | 2026-11-30 (cont.) | **Logger stage + header + dialogs.** `session.js`: Options sheet, picker (`exPickModal`, catalog + plan-only exercises, gym-available first, already-in-session excluded), `SES.act` add/swap/remove/move via collect → mutate → redraw, swap keeps target/rest/set count and prefills weights from that exercise's own last session, `SES.flush()` on back and on tab hide (fixes the long-red "draft offered for resume" check), `sessionDoneInfo/Card/Action` + `planExFromSession`. An independent review agent found six defects, all fixed before commit: plan update could write into a different active plan (now tied to `planId`); Undo wiped by the "Rest done" toast; hidden Undo button still operable; Undo toast swallowing taps and wrapping at 320 px; plan targets derived from ticked sets only; four-KPI rows overflowing at 320 px (also on exercise history). train3-test → 56 checks; all suites green. SW → `fittrack-v29`. |
 | 2026-11-30 | **Usability overhaul started.** Owner feedback recorded in the status block. Stage 1: sizing pass (tap targets 44–52 px, larger text, 52 px set tick and inputs in the logger, quiet delete, labelled plan-library actions; plans-test taps the plan name). Stage 2: type and spacing scales as tokens, all 86 font sizes and 162 spacing declarations in `styles.css` moved onto them, inline template font sizes too; Home water card restacked (it overflowed at 320 px) with "+250 ml / +500 ml / Undo". Docs: `UI-DESIGN.md` adopted as the rulebook, history split into `UI-UX-HISTORY.md`. All suites green except the earlier train3 "draft offered for resume". SW → `fittrack-v28`. |

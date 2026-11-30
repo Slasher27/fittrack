@@ -1,0 +1,123 @@
+// Train + plan screens through the real UI (buttons, menus, sheets), and the data-safety rules
+// behind them: opening and leaving never writes; the day screen always shows what is stored.
+const {chromium}=require('playwright');const APP='http://localhost:8099/index.html';
+let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fail++;console.log('  ✗',m);}};
+(async()=>{
+ const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+ const p=await require('./dlg')(await ctx.newPage());const errs=[];
+ p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text());});
+ let answer='Mobility';p.on('dialog',d=>d.accept(d.type()==='prompt'?answer:undefined));
+ await p.goto(APP);await p.waitForSelector('#view-auth:not(.hidden)');await p.click('#authSkip');await p.waitForSelector('body[data-ready="1"]');
+ const wt=n=>p.waitForTimeout(n);
+ const stamp=()=>p.evaluate(()=>idbGet('plans','plan-default').then(x=>x.up));
+ const dayNames=()=>p.evaluate(()=>Object.values(PROG.days).map(d=>d.title));
+
+ console.log('A. opening and leaving never writes');
+ await p.evaluate(()=>go('train'));await p.waitForSelector('#plList [data-plan="plan-default"]');
+ await p.click('#plList [data-plan="plan-default"]');await p.waitForSelector('#view-planview:not(.hidden) .pvday');
+ await p.click('#pvBody .pvday');await p.waitForSelector('#view-dayedit:not(.hidden) #deStart');
+ await p.click('#deBack');await p.waitForSelector('#view-planview:not(.hidden)');await p.click('#pvBack');await wt(200);
+ ok(await stamp()===undefined&&await p.evaluate(()=>curView==='train'),'Train → plan → day → Back → Back leaves the seeded plan unstamped');
+ await p.click('#plList [data-plan="plan-default"]');await p.click('#pvBody .pvday');await p.waitForSelector('#deStart');await p.click('#deStart');await p.waitForSelector('#view-session:not(.hidden) #woSave');
+ ok(await stamp()===undefined,'Start this workout does not stamp the plan either');
+ await p.click('#sesBack');await wt(300);
+
+ console.log('B. the day screen shows what is stored (sync, Coach, kit swaps)');
+ await p.evaluate(()=>openDayEdit(PROG.id,'A'));await p.waitForSelector('#deStart');
+ await p.evaluate(async()=>{const pl=JSON.parse(JSON.stringify(await idbGet('plans','plan-default')));pl.days.A.title='Day A — Remote';pl.days.A.ex=pl.days.A.ex.slice(0,2);await idbPut('plans',pl,true);
+   document.dispatchEvent(new CustomEvent('ft:synced',{detail:{applied:1}}));});
+ await wt(500);
+ ok(await p.evaluate(()=>document.querySelectorAll('#deList [data-deedit]').length===2&&document.querySelector('#deTitle').textContent.includes('Remote')),'a pulled change shows on the open day screen');
+ await p.click('#deBack');await wt(300);
+ ok(await p.evaluate(()=>idbGet('plans','plan-default').then(x=>x.days.A.ex.length===2&&x.days.A.title==='Day A — Remote'&&x.up===undefined)),'leaving does not write the old copy back over it');
+
+ console.log('C. days: add, refuse emptying, delete, order kept');
+ const before=await dayNames();
+ await p.evaluate(()=>openPlan(PROG.id));await p.waitForSelector('#pvBody [data-addday]');await p.click('#pvBody [data-addday]');await p.waitForSelector('#view-dayedit:not(.hidden) #deAdd');
+ await p.click('#deAdd');await p.click('[data-pickpat="mobility"]');ok(await p.$$eval('#pickList [data-pick]',r=>r.length)>3,'the picker can be browsed by type without typing');await p.fill('#pickQ','');await p.click('[data-pickpat=""]');await p.fill('#pickQ','plank');await p.waitForSelector('#pickList [data-pick]');await p.click('#pickList [data-pick]');await p.click('#pickDone');await wt(300);
+ ok(await p.evaluate(()=>document.activeElement&&document.activeElement.id==='deAdd'),'focus returns to "Add exercises" after the picker closes');
+ ok((await dayNames()).length===before.length+1&&/^Day (D|\d)/.test((await dayNames())[before.length]),'"Add a day" creates the next day at the end');
+ await p.click('[data-deedit="0"]');await p.waitForSelector('#exRemove');await p.click('#exRemove');await wt(300);
+ ok((await dayNames()).length===before.length+1&&await p.evaluate(()=>DE.day.ex.length===1),'the last exercise of a day cannot be removed (the day stays)');
+ await p.click('#dayMore');await p.click('[data-daydel]');await wt(500);
+ ok(JSON.stringify(await dayNames())===JSON.stringify(before)&&await p.evaluate(()=>curView==='planview'),'Delete this day removes it and keeps the others in order');
+ await p.click('#pvBody .pvday:nth-child(2)');await p.waitForSelector('#deStart');
+ const first=await p.evaluate(()=>DE.day.ex.map(e=>e.name));
+ await p.click('[data-deedit="1"]');await p.waitForSelector('#exUp');await p.click('#exUp');await wt(300);ok(await p.$('#modalRoot #exSave'),'the sheet stays open on the moved exercise');await p.keyboard.press('Escape');await wt(150);
+ ok(await p.evaluate(f=>DE.day.ex[0].name===f[1]&&DE.day.ex[1].name===f[0],first),'Move up reorders exercises');
+ await p.click('#dayMore');answer='Day B — Renamed';await p.click('[data-dayren]');await wt(400);
+ ok((await dayNames())[1]==='Day B — Renamed','Rename this day');
+ await p.click('#deBack');await wt(300);
+
+ console.log('D. a simple plan: its exercises directly, named after the plan');
+ await p.click('#pvBack');await wt(200);answer='Mobility';await p.click('#plNew');await p.waitForSelector('#view-dayedit:not(.hidden) #deAdd');
+ await p.click('#deAdd');await p.fill('#pickQ','back squat');await p.waitForSelector('#pickList [data-pick="Back Squat"]');await p.click('#pickList [data-pick="Back Squat"]');ok(await p.evaluate(()=>!!document.querySelector('#pickList .pickrow.picked')&&document.querySelector('#pickQ').value==='back squat'),'a picked exercise stays in the list, ticked, with the search kept');await p.click('#pickDone');await wt(300);
+ const mob=await p.evaluate(()=>DE.planId);
+ await p.click('#dayMore');answer='Stretching';await p.click(`#modalRoot [data-planren="${mob}"]`);await wt(400);
+ ok(await p.evaluate(()=>document.querySelector('#deTitle').textContent==='Stretching'&&Object.values(planById(DE.planId).days)[0].title==='Stretching'),'renaming a simple plan renames its list');
+ await p.click('#deStart');await p.waitForSelector('#view-session:not(.hidden) #woSave');
+ ok(await p.evaluate(()=>SES.session.title==='Stretching'&&SES.session.planId===DE.planId),'its sessions are logged under the plan name (started from a non-main plan)');
+ await p.click('#sesBack');await wt(300);
+ ok(await p.evaluate(()=>PROG.id==='plan-default'),'starting another plan does not switch the main plan');
+ await p.click(`#plList [data-plan="${mob}"]`);await p.waitForSelector('#deStart');
+ await p.click('[data-deedit="0"]');await p.waitForSelector('#exRemove');await p.click('#exRemove');await wt(300);
+ ok(await p.evaluate(id=>Object.keys(planById(id).days).length===0&&!document.querySelector('#deStart'),mob),'a simple plan can be emptied');
+ await p.locator('.nav [data-nav="train"]').dispatchEvent('click');await wt(300);
+ await p.click('#toast .toastbtn');await wt(500);
+ ok(await p.evaluate(id=>Object.values(planById(id).days)[0].ex.length===1&&document.querySelector(`#plList [data-plan="${id}"]`).textContent.includes('1 exercise'),mob),'Undo from Train restores it and Train updates');
+
+ console.log('E. kit swap on a one-day main plan sticks');
+ await p.click(`#plList [data-plan="${mob}"]`);await p.waitForSelector('#deStart');await p.click('#dayMore');await p.click(`#modalRoot [data-planmain="${mob}"]`);await wt(400);
+ await p.evaluate(async()=>{EQUIP.bars=[];EQUIP.plates=[];await idbPut('kv',{k:'equipment',v:EQUIP});renderDayEdit();});await wt(300);
+ ok(await p.$('#deAdapt [data-adaptapply]:not([disabled])'),'the kit warning shows on the plan itself');
+ await p.click('#deAdapt summary');await p.click('#deAdapt [data-adaptapply]');await wt(600);
+ const swapped=await p.evaluate(id=>Object.values(planById(id).days)[0].ex[0].name,mob);
+ ok(swapped!=='Back Squat'&&await p.evaluate(n=>document.querySelector('#deList').textContent.includes(n)&&!document.querySelector('#deAdapt').textContent.includes('Back Squat'),swapped),'Apply swaps updates the list on screen ('+swapped+')');
+ await p.click('#deBack');await wt(300);
+ ok(await p.evaluate((a)=>Object.values(planById(a.id).days)[0].ex[0].name===a.n,{id:mob,n:swapped}),'and leaving the screen keeps the swap');
+ await p.click('#plList [data-plan="plan-default"]');await p.waitForSelector('#planMore');await p.click('#planMore');await p.click('#modalRoot [data-planmain="plan-default"]');await wt(400);
+ ok(await p.evaluate(()=>PROG.id==='plan-default'),'⋯ menu on the days screen: Make this my main plan');
+ ok((await p.textContent('#trainAdapt')).includes('needs'),'multi-day main plan shows the kit warning on its days screen, with day names not keys');
+ await p.click('#pvBar [data-startday]');await p.waitForSelector('#view-session:not(.hidden) #woSave');
+ ok(await p.evaluate(()=>SES.session.planId==='plan-default'),'the days screen Start button starts the next day');
+ await p.click('#sesBack');await wt(300);
+
+ console.log('F. Train: resume / discard, trained today, kit pointer');
+ await p.evaluate(()=>startSession(Object.keys(PROG.days)[0]));await p.waitForSelector('#view-session:not(.hidden) #woSave');
+ await p.fill('#view-session .setrow input[aria-label="Set 1 weight, kg"]','40');await p.fill('#view-session .setrow input[aria-label^="Set 1 reps"]','5');
+ await p.click('#sesBack');await p.waitForSelector('#trainBody [data-resumedraft]');
+ ok((await p.textContent('#trainBody .hero2')).includes('Unfinished workout'),'an unfinished workout takes over the hero');
+ await p.click('[data-resumedraft]');await p.waitForSelector('#view-session:not(.hidden) #woSave');
+ ok(await p.$eval('#view-session .setrow input[aria-label="Set 1 weight, kg"]',i=>i.value==='40'),'Resume workout reopens it with what was typed');
+ await p.click('#view-session [data-tickset]');await p.click('#woSave',{force:true});await wt(500);
+ ok((await p.textContent('#trainBody .hero2')).includes('Trained today')&&(await p.textContent('#trainBody .hero2')).includes('last workout'),'after training, the hero says so and names the last workout');
+ ok(await p.$('#trainBody .hero2-warn'),'Train points at the kit problem in one line');
+ await p.evaluate(()=>startSession(Object.keys(PROG.days)[1]));await p.waitForSelector('#view-session:not(.hidden) #woSave');
+ await p.fill('#view-session .setrow input[aria-label="Set 1 weight, kg"]','20');await p.click('#sesBack');await p.waitForSelector('#trainBody [data-discarddraft]');
+ await p.click('[data-discarddraft]');await wt(500);
+ ok(await p.evaluate(()=>idbGet('kv','woDraft').then(d=>!d))&&!(await p.$('#trainBody [data-resumedraft]')),'Discard it removes the unfinished workout');
+
+ console.log('G. activity, History, account menu');
+ await p.click('#actLog');await p.waitForSelector('#acSave');await p.fill('#acMins','40');await wt(150);await p.click('#acSave');await wt(500);
+ ok(await p.evaluate(()=>document.activeElement&&document.activeElement.id==='actLog'),'focus returns to the activity button');
+ await p.locator('#trainBody [data-nav="history"]').dispatchEvent('click');await p.waitForSelector('#view-history:not(.hidden) #histBody .histrow');
+ ok(await p.$$eval('#histBody .histrow',r=>r.length)===2&&await p.$('#trainWeek .card'),'History lists the workout and the activity under this week\'s summary');
+ await p.click('[data-histf="activities"]');await wt(250);
+ ok(await p.$$eval('#histBody .histrow',r=>r.length)===1&&(await p.textContent('#histBody')).includes('Walk'),'Activities filter');
+ await p.click('#histBody [data-openact]');await p.waitForSelector('#acDel');await p.click('#acDel');await wt(400);
+ ok(!(await p.$('#histBody .histrow')),'deleting an activity removes it');
+ await p.click('#toast .toastbtn');await wt(500);
+ ok(await p.$$eval('#histBody .histrow',r=>r.length)===1,'Undo brings it back');
+ await p.click('[data-histf="workouts"]');await wt(250);await p.click('#histBody [data-openwo]');await p.waitForSelector('#view-session:not(.hidden) #woSave');
+ await p.click('#sesBack');await wt(300);
+ ok(await p.evaluate(()=>curView==='history'),'Back from a past session returns to History');
+ await p.click('#acctBtn');ok(await p.$eval('#acctMenu',m=>!m.classList.contains('hidden')),'account menu opens');
+ await p.click('#gymBtn');await p.waitForSelector('#view-gym:not(.hidden)');await p.click('#gymBack');await wt(300);
+ ok(await p.evaluate(()=>curView==='history'),'My gym opens from the menu and Back returns to where you were');
+ await p.click('#acctBtn');await p.click('#libBtn');await p.waitForSelector('#view-library:not(.hidden) #libQ');await p.click('#libBack');await wt(300);
+ ok(await p.evaluate(()=>curView==='history'),'Exercise library too');
+ await p.click('#view-history .iconbtn');await wt(300);ok(await p.evaluate(()=>curView==='train'),'History Back goes to Train');
+
+ ok(!errs.length,'no console errors '+JSON.stringify(errs));
+ await b.close();console.log(`\n${pass} passed, ${fail} failed`);process.exit(fail?1:0);
+})().catch(e=>{console.error(e);process.exit(1);});
