@@ -70,6 +70,7 @@ function prLabel(kind,s){
 function sessionPRs(session,workouts){
   const out=[];
   for(const ex of session.exercises||[]){
+    if(ex.mode==='rounds')continue; // a slower round is not a "longest" PB
     const hist=exerciseHistory(workouts,ex.name,{before:session.date,excludeId:session.id,ts:session.ts});
     const bests=exerciseBests(hist);
     if(!hist.length)continue; // "first time" isn't a PR worth shouting about

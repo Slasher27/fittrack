@@ -31,6 +31,9 @@
     <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
     <symbol id="i-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
     <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></symbol>
     <symbol id="i-dumbbell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a2 2 0 0 0-2-2H6.5A2.5 2.5 0 0 0 4 4.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
@@ -71,74 +74,40 @@
   </form>
 </div>
 
-<!-- TODAY -->
-<div class="view" id="view-today">
-  <div class="datenav">
-    <button id="prevDay" aria-label="Previous day">‹</button>
-    <div class="d" id="dayLabel">Today</div>
-    <button id="nextDay" aria-label="Next day">›</button>
-  </div>
-
-  <div class="tgrid">
-    <div class="tcol-a">
-      <div class="card dtlcard">
-        <form id="dtlForm" autocomplete="off">
-          <label class="fl" for="dtlInput" style="margin-top:0">What did you eat or drink?</label>
-          <textarea id="dtlInput" rows="2" placeholder="e.g. 2 eggs, toast with butter, flat white" enterkeyhint="send"></textarea>
-          <div class="dtlbtns"><button class="iconbtn micbtn hidden" type="button" id="dtlMic" aria-label="Dictate" title="Dictate"><svg class="ic-s" aria-hidden="true"><use href="#i-mic"/></svg></button><button class="btn" type="submit" id="dtlGo">Check macros</button></div>
-        </form>
-        <div id="dtlOut"></div>
-        <div class="dtllinks"><button class="pillbtn" data-nav="food"><svg class="ic-s" aria-hidden="true"><use href="#i-food"/></svg>Food library</button><button class="pillbtn" data-nav="body"><svg class="ic-s" aria-hidden="true"><use href="#i-scale"/></svg>Weight</button></div>
-      </div>
-      <div id="todayNext"></div>
-      <div class="card">
-        <div class="cal-wrap">
-          <div class="ring">
-            <svg width="118" height="118" viewBox="0 0 118 118">
-              <circle class="ringtrack" cx="59" cy="59" r="52" fill="none" stroke="#232925" stroke-width="12"/>
-              <circle id="calRing" cx="59" cy="59" r="52" fill="none" stroke="#D6F62F" stroke-width="12" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7"/>
-            </svg>
-            <div class="rc"><div class="big" id="calRemain">2150</div><div class="lab">kcal left</div></div>
-          </div>
-          <div class="mbars">
-            <div class="mbar"><div class="top"><span>Protein</span><span id="pTxt">0 / 180 g</span></div><div class="track"><div class="fill" id="pFill" style="background:var(--p);width:0"></div></div></div>
-            <div class="mbar"><div class="top"><span>Carbs</span><span id="cTxt">0 / 190 g</span></div><div class="track"><div class="fill" id="cFill" style="background:var(--c);width:0"></div></div></div>
-            <div class="mbar"><div class="top"><span>Fat</span><span id="fTxt">0 / 75 g</span></div><div class="track"><div class="fill" id="fFill" style="background:var(--f);width:0"></div></div></div>
-          </div>
-        </div>
-        <div class="calfoot sm muted">
-          <span><b id="calEaten">0</b> eaten</span><span aria-hidden="true">·</span>
-          <span><b id="calTarget">2150</b> target</span><span class="xs muted" id="tgtMode"></span>
-          <span id="burntWrap" class="hidden"><span aria-hidden="true">· </span>≈<b id="calBurnt">0</b> burnt</span>
-        </div>
-      </div>
-      <div id="todayWater"></div>
-    </div>
-    <div class="tcol-b">
-      <div id="todayHow"></div>
-      <div id="todayCoach"></div>
-      <div id="todayFood"></div>
-      <div id="todaySummary"></div>
-      <div id="todayWeek"></div>
-    </div>
-  </div>
+<!-- HOME: calories left, one "Add food" button, what is next today, what was eaten -->
+<div class="view scr" id="view-today">
+  <div class="scr-row todayhead"><h2 class="scr-title" id="dayLabel">Today</h2>
+    <div class="daynav"><button class="iconbtn" id="prevDay" aria-label="Previous day" title="Previous day"><svg class="ic-s" aria-hidden="true"><use href="#i-prev"/></svg></button><button class="iconbtn" id="nextDay" aria-label="Next day" title="Next day"><svg class="ic-s" aria-hidden="true"><use href="#i-next"/></svg></button></div></div>
+  <section class="calblock" aria-label="Calories">
+    <div class="calbig"><span class="calnum" id="calRemain">2150</span><span class="callab" id="calLab">calories left</span></div>
+    <div class="calbar" id="calBarWrap" role="img" aria-label="0 of 2150 calories eaten"><i id="calBar"></i></div>
+    <div class="calmacros"><span>Protein <b id="pTxt">0</b> of <span id="pTgt">180</span> g</span><span>Carbs <b id="cTxt">0</b> of <span id="cTgt">190</span> g</span><span>Fat <b id="fTxt">0</b> of <span id="fTgt">75</span> g</span></div>
+    <div class="calfoot2"><b id="calEaten">0</b> eaten of <b id="calTarget">2150</b><span id="tgtMode"></span><span id="burntWrap" class="hidden"> · ≈<b id="calBurnt">0</b> burnt</span></div>
+  </section>
+  <button type="button" class="btn todayadd" data-nav="food">Add food</button>
+  <div id="todayNext"></div>
+  <section><h3 class="scr-h">Eaten today</h3><div id="todayFood"></div></section>
+  <div id="todayWater"></div>
+  <div id="todayCoach"></div>
 </div>
 
 <!-- FOOD -->
-<div class="view hidden" id="view-food">
-  <div class="subhead"><h2 class="vt">Food</h2></div>
-  <div class="seg">
-    <button data-fseg="meals" class="on">Meals</button>
-    <button data-fseg="library">Library</button>
-    <button data-fseg="mine">My foods</button>
-  </div>
-  <input class="search" id="foodSearch" placeholder="Search foods…">
-  <div class="btnrow" style="margin-bottom:12px">
-    <button class="btn sec sm" id="addFoodBtn" style="width:100%">+ Custom food</button>
-    <button class="btn sec sm" id="addRecipeBtn" style="width:100%">+ Recipe</button>
-    <button class="btn sec sm" id="addMealBtn" style="width:100%">+ Build a meal</button>
+<div class="view hidden scr" id="view-food">
+  <h2 class="scr-title">Food</h2>
+  <form id="dtlForm" class="dtlform" autocomplete="off">
+    <label class="fl" for="dtlInput">Search, or describe what you ate</label>
+    <textarea id="dtlInput" rows="1" placeholder="e.g. chicken, or 2 eggs on toast and a flat white" enterkeyhint="search"></textarea>
+    <div class="dtlbtns"><button class="iconbtn micbtn hidden" type="button" id="dtlMic" aria-label="Dictate" title="Dictate"><svg class="ic-s" aria-hidden="true"><use href="#i-mic"/></svg></button><button class="btn-quiet" type="submit" id="dtlGo">Check macros</button></div>
+  </form>
+  <div id="dtlOut"></div>
+  <div class="seg" role="group" aria-label="Show">
+    <button type="button" data-fseg="library" class="on">Foods</button>
+    <button type="button" data-fseg="meals">Meal plan</button>
+    <button type="button" data-fseg="mine">My foods</button>
   </div>
   <div id="foodList"></div>
+  <div class="foodnew"><button type="button" class="btn-quiet" id="addFoodBtn">New food</button><button type="button" class="btn-quiet" id="addRecipeBtn">New recipe</button><button type="button" class="btn-quiet" id="addMealBtn">New meal</button></div>
+  <div class="scrbar" id="foodBar"></div>
 </div>
 
 <!-- BODY -->
@@ -203,7 +172,7 @@
     <button type="button" class="btn-quiet sm" id="sesFinish">Finish</button>
   </div>
   <div id="sesBody"></div>
-  <div class="scrbar sesrest hidden" id="restTimer" role="timer"><div class="sesrest-t"><span>Resting</span><b id="restClock">0:00</b></div><button type="button" class="btn-quiet sm" id="restSkip">Skip rest</button></div>
+  <div class="scrbar sesrest hidden" id="restTimer" role="timer"><div class="sesrest-t"><span id="restLabel">Resting</span><b id="restClock">0:00</b></div><button type="button" class="btn-quiet sm" id="restSkip">Skip rest</button></div>
 </div>
 
 <!-- EXERCISE HISTORY -->

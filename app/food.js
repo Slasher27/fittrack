@@ -1,70 +1,116 @@
-/* ============================ FOOD ============================ */
+/* ============================ FOOD (rebuilt 2026-11-30) ============================
+   One box to search or describe. Below it, what you usually have at this meal, each with a
+   "+": tap several, then ONE button adds them all to the meal ("Add to lunch"). Tapping a
+   food's name opens the amount sheet instead. Meal plan and your own foods are the other
+   two tabs. The box doubles as the search: the list filters as you type. */
 let foodRenderSeq=0;
+let FOODTRAY=[]; // foods chosen with "+", waiting for "Add to <meal>": [{foodId,name,serving,servings,kcal,protein,carbs,fat}]
+let foodMeal=null; // which meal the tray goes to (null = by time of day)
+const MEAL_LABEL={breakfast:'Breakfast',lunch:'Lunch',snack:'Snack',dinner:'Dinner'};
+function mealNow(){const d=new Date(),h=d.getHours()+d.getMinutes()/60;return h<10.5?'breakfast':h<15?'lunch':h<17.5?'snack':'dinner';}
+function foodQuery(){const i=$('#dtlInput');return i?i.value.trim().toLowerCase():'';}
+const FOOD_PLUS='<svg class="ic-s" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
+const FOOD_TICK='<svg class="ic-s" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
 async function renderFood(){
-  // Re-entrant + async (it awaits IndexedDB), so a render started earlier can finish
-  // later and clobber a newer one — e.g. the unfiltered list overwriting your search
-  // results as you type. Only the most recent call is allowed to paint.
+  // Re-entrant + async (it awaits IndexedDB): only the most recent call may paint, or an
+  // earlier, slower render could overwrite your search results as you type.
   const seq=++foodRenderSeq;
   const stale=()=>seq!==foodRenderSeq;
-  $$('.seg [data-fseg]').forEach(b=>b.classList.toggle('on',b.dataset.fseg===foodSeg));
-  const q=$('#foodSearch').value.trim().toLowerCase();
+  $$('.seg [data-fseg]').forEach(b=>{const on=b.dataset.fseg===foodSeg;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
+  const q=foodQuery();
   const root=$('#foodList');
   if(foodSeg==='meals'){
     const meals=await idbGetAll('meals');const fmap=foodMap(await idbGetAll('foods'));
     const filt=meals.filter(m=>(m.name+' '+(m.day?DAY_FULL[m.day]:'')+' '+(m.slot||'')).toLowerCase().includes(q));
     if(stale())return;
-    if(!filt.length){root.innerHTML=`<div class="empty"><span class="ic">🍱</span>No meals found. Tap “Build a meal” to add your own.</div>`;return;}
+    renderFoodBar();
+    if(!filt.length){root.innerHTML=`<p class="scr-empty">No meals match. Build your own with “New meal” below.</p>`;return;}
     const mealRow=async m=>{const t=await mealMacros(m,fmap);
-      return `<div class="foodrow" role="button" tabindex="0" data-logmeal="${m.id}"><div><div class="fn">${m.slot?`<span class="badge" style="margin-right:6px">${esc(m.slot)}</span>`:''}${esc(m.name)}</div><div class="fs">${m.items.length} items · ${rnd(t.protein)}P ${rnd(t.carbs)}C ${rnd(t.fat)}F</div></div><div class="row" style="gap:7px"><div class="fk">${rnd(t.kcal)}<br>kcal</div><button class="pillbtn" data-editmeal="${m.id}" title="Edit meal">✎</button>${m.custom?`<button class="pillbtn" data-delmeal="${m.id}" title="Delete meal">✕</button>`:''}<span class="chev">›</span></div></div>`;};
+      return `<div class="rowitem foodrow2"><button type="button" class="rowmain rowtap" data-logmeal="${esc(m.id)}" aria-label="Log ${esc(m.name)}"><span class="rowt">${esc(m.name)}</span><span class="rows">${m.slot?esc(m.slot)+' · ':''}${m.items.length} item${m.items.length===1?'':'s'} · ${rnd(t.kcal)} kcal · ${rnd(t.protein)} g protein</span></button><button type="button" class="btn-quiet sm" data-editmeal="${esc(m.id)}">Edit</button>${m.custom?`<button type="button" class="iconbtn" data-delmeal="${esc(m.id)}" aria-label="Delete ${esc(m.name)}" title="Delete"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button>`:''}</div>`;};
     const plan=filt.filter(m=>m.day).sort((a,b)=>(DAY_ORDER.indexOf(a.day)-DAY_ORDER.indexOf(b.day))||((SLOT_ORDER[a.slot]??9)-(SLOT_ORDER[b.slot]??9)));
     const custom=filt.filter(m=>!m.day);
     let h='';let curDay='';
-    for(const m of plan){if(m.day!==curDay){curDay=m.day;h+=`<div class="grp">${DAY_FULL[m.day]}</div>`;}h+=await mealRow(m);}
-    if(custom.length){h+=`<div class="grp">My meals</div>`;for(const m of custom)h+=await mealRow(m);}
+    if(custom.length){h+=`<h3 class="scr-h foodgrp">My meals</h3><div class="rowlist">`;for(const m of custom)h+=await mealRow(m);h+='</div>';}
+    for(const m of plan){if(m.day!==curDay){if(curDay)h+='</div>';curDay=m.day;h+=`<h3 class="scr-h foodgrp">${DAY_FULL[m.day]}</h3><div class="rowlist">`;}h+=await mealRow(m);}
+    if(curDay)h+='</div>';
     if(stale())return;
     root.innerHTML=h;return;
   }
-  let foods=await idbGetAll('foods');
+  let foods=await idbGetAll('foods');const all=foods;
   if(foodSeg==='mine')foods=foods.filter(f=>f.custom);
-  const foodRow=f=>`<div class="foodrow" role="button" tabindex="0" data-logfood="${f.id}"><div><div class="fn">${esc(f.name)}${f.kind==='recipe'?' <span class="badge">recipe</span>':''}${f.estimated?' <span class="xs muted">· est.</span>':''}</div><div class="fs">${esc(f.serving)} · ${rnd(f.protein)}P ${rnd(f.carbs)}C ${rnd(f.fat)}F</div></div><div class="row" style="gap:7px"><div class="fk">${rnd(f.kcal)}<br>kcal</div>${f.custom?`<button class="pillbtn" data-delfood="${f.id}" title="Delete food">✕</button>`:''}<span class="chev">›</span></div></div>${f.kind==='recipe'?`<button class="pillbtn" data-editrecipe="${f.id}" aria-label="Edit recipe">✎</button>`:''}`;
-  // frequent foods (last 14 days of the log), library segment only, hidden while searching
-  let recent='';
+  const log=await idbGetAll('log');
+  const lastServ={};for(const e of log.slice().sort((a,b)=>(a.ts||0)-(b.ts||0)))if(e.foodId)lastServ[e.foodId]=+e.servings||1; // the amount you last logged of each food
+  const inTray=id=>FOODTRAY.some(t=>t.foodId===id);
+  const foodRow=f=>{const sv=lastServ[f.id]||1,m=scale(f,sv),on=inTray(f.id);
+    return `<div class="rowitem foodrow2"><button type="button" class="rowmain rowtap" data-logfood="${esc(f.id)}" aria-label="${esc(f.name)}: choose the amount"><span class="rowt">${esc(f.name)}${f.kind==='recipe'?' · recipe':''}${f.estimated?' · estimate':''}</span><span class="rows">${esc(qtyLabel(f.serving,sv))} · ${rnd(m.kcal)} kcal · ${rnd(m.protein)} g protein</span></button>${f.kind==='recipe'&&foodSeg==='mine'?`<button type="button" class="btn-quiet sm" data-editrecipe="${esc(f.id)}">Edit</button>`:''}${f.custom&&foodSeg==='mine'?`<button type="button" class="iconbtn" data-delfood="${esc(f.id)}" aria-label="Delete ${esc(f.name)}" title="Delete"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button>`:''}<button type="button" class="pickmark${on?' on':''}" data-trayfood="${esc(f.id)}" aria-pressed="${on}" aria-label="${on?'Remove':'Add'} ${esc(f.name)}, ${esc(qtyLabel(f.serving,sv))}">${on?FOOD_TICK:FOOD_PLUS}</button></div>`;};
+  // what you usually have at this meal (last 30 days), then at any time; shown on the Foods tab while not searching
+  let usual='';
   if(foodSeg==='library'&&!q){
-    const d=new Date();d.setDate(d.getDate()-14);const cut=dstr(d);
-    const fm=foodMap(foods);
-    const counts={};
-    (await idbGetAll('log')).forEach(e=>{if(e.date>=cut&&e.foodId&&fm[e.foodId]){const c=counts[e.foodId]=counts[e.foodId]||{n:0,ts:0};c.n++;c.ts=Math.max(c.ts,e.ts||0);}});
-    const top=Object.keys(counts).sort((a,b)=>(counts[b].n-counts[a].n)||(counts[b].ts-counts[a].ts)).slice(0,6);
-    if(top.length)recent=`<div class="grp">⭐ Frequent</div>`+top.map(id=>foodRow(fm[id])).join('');
+    const d=new Date();d.setDate(d.getDate()-30);const cutD=dstr(d),slot=foodMeal||mealNow(),fm=foodMap(all);
+    const count=only=>{const c={};log.forEach(e=>{if(e.date>=cutD&&e.foodId&&fm[e.foodId]&&(!only||e.meal===slot)){const x=c[e.foodId]=c[e.foodId]||{n:0,ts:0};x.n++;x.ts=Math.max(x.ts,e.ts||0);}});
+      return Object.keys(c).sort((a,b)=>(c[b].n-c[a].n)||(c[b].ts-c[a].ts));};
+    let top=count(true),label=`You often have at ${MEAL_LABEL[slot].toLowerCase()}`;
+    if(top.length<3){top=count(false);label='You often have';}
+    top=top.slice(0,6);
+    if(top.length)usual=`<h3 class="scr-h foodgrp">${label}</h3><div class="rowlist">${top.map(id=>foodRow(fm[id])).join('')}</div>`;
   }
-  foods=foods.filter(f=>f.name.toLowerCase().includes(q));
-  const offBtn=q?`<button class="btn sec sm" id="offSearchBtn" style="width:100%;margin-top:10px">🌐 Search online for “${esc(q)}”</button>`:'';
+  foods=foods.filter(f=>f.name.toLowerCase().includes(q)).sort((a,b)=>q?((b.name.toLowerCase().startsWith(q))-(a.name.toLowerCase().startsWith(q)))||a.name.localeCompare(b.name):0);
+  const offBtn=q&&q.length<40?`<button type="button" class="btn-quiet foodonline" id="offSearchBtn">Search products online for “${esc(q)}”</button>`:'';
   if(stale())return;
-  if(!foods.length){root.innerHTML=`<div class="empty"><span class="ic">🍽️</span>${foodSeg==='mine'?'No custom foods yet. Tap “Custom food”.':'No matches in your library.'}</div>`+offBtn;return;}
-  const groups={};foods.forEach(f=>{(groups[f.group]=groups[f.group]||[]).push(f);});
-  const gorder=['Protein','Dairy','Carbs','Fruit','Veg','Fats','Other','Online'];
-  let h=recent;for(const g of [...gorder,...Object.keys(groups).filter(g=>!gorder.includes(g)).sort()]){if(!groups[g])continue;h+=`<div class="grp">${esc(g)}</div>`;
-    groups[g].forEach(f=>{h+=foodRow(f);});}
+  renderFoodBar();
+  if(!foods.length){root.innerHTML=`<p class="scr-empty">${foodSeg==='mine'&&!q?'No foods of your own yet. Add one with “New food” below.':'No food matches. Tap “Check macros” to estimate it from your description.'}</p>`+offBtn;return;}
+  let h=usual;
+  if(q)h+=`<div class="rowlist">${foods.map(foodRow).join('')}</div>`;
+  else{const groups={};foods.forEach(f=>{(groups[f.group]=groups[f.group]||[]).push(f);});
+    const gorder=['Protein','Dairy','Carbs','Fruit','Veg','Fats','Recipes','Other','Online'];
+    for(const g of [...gorder,...Object.keys(groups).filter(g=>!gorder.includes(g)).sort()]){if(!groups[g])continue;
+      h+=`<h3 class="scr-h foodgrp">${esc(g)}</h3><div class="rowlist">${groups[g].map(foodRow).join('')}</div>`;}}
   if(stale())return;
   root.innerHTML=h+offBtn;
+}
+/* the tray: foods chosen with "+" and the one button that logs them */
+function renderFoodBar(){
+  const bar=$('#foodBar');if(!bar)return;
+  if(!FOODTRAY.length){bar.innerHTML='';return;}
+  const meal=foodMeal||mealNow(),kcal=FOODTRAY.reduce((t,x)=>t+x.kcal,0),n=FOODTRAY.length;
+  bar.innerHTML=`<div class="foodbar"><div class="foodbar-t"><span>${n} food${n===1?'':'s'} chosen</span><b>${rnd(kcal)} kcal</b></div>
+    <label class="foodbar-m">Meal<select id="trayMeal">${Object.entries(MEAL_LABEL).map(([k,l])=>`<option value="${k}"${k===meal?' selected':''}>${l}</option>`).join('')}</select></label></div>
+    <button type="button" class="btn" id="trayAdd">Add to ${MEAL_LABEL[meal].toLowerCase()}</button>`;
+}
+async function trayToggle(foodId){
+  const i=FOODTRAY.findIndex(t=>t.foodId===foodId);
+  if(i>=0)FOODTRAY.splice(i,1);
+  else{const f=await idbGet('foods',foodId);if(!f)return;
+    const last=(await idbGetAll('log')).filter(e=>e.foodId===foodId).sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
+    const sv=last?+last.servings||1:1,m=scale(f,sv);
+    FOODTRAY.push({foodId,name:f.name,serving:f.serving,servings:sv,kcal:m.kcal,protein:m.protein,carbs:m.carbs,fat:m.fat});}
+  await renderFood();
+  const b=$(`[data-trayfood="${CSS.escape(foodId)}"]`);if(b)b.focus({preventScroll:true});
+}
+async function trayAdd(){
+  if(!FOODTRAY.length)return;const meal=foodMeal||mealNow(),n=FOODTRAY.length;let ts=Date.now();
+  for(const t of FOODTRAY)await idbPut('log',{id:uid(),date:curDate,meal,foodId:t.foodId,name:t.name,serving:t.serving,servings:t.servings,kcal:t.kcal,protein:t.protein,carbs:t.carbs,fat:t.fat,ts:ts++});
+  FOODTRAY=[];foodMeal=null;buzz();toast(`Added ${n} food${n===1?'':'s'} to ${MEAL_LABEL[meal].toLowerCase()}`);
+  const i=$('#dtlInput');if(i){i.value='';if(window.dtlGrow)dtlGrow();}
+  go('today');
 }
 
 /* ---------- Online food search (Open Food Facts — free, no key) ----------
    Optional network feature: only runs when the user explicitly taps
-   "Search online". Imported products become custom foods (per-100 g macros),
+   "Search products online". Imported products become custom foods (per-100 g macros),
    so they sync, survive seed upgrades, and work offline forever after.
    Only the typed search term is sent. */
 let OFF_RESULTS=[];
 async function offSearch(q){
   const root=$('#foodList');
-  root.innerHTML=`<div class="empty"><span class="ic">🌐</span>Searching Open Food Facts…</div>`;
+  root.innerHTML=`<p class="scr-empty">Searching Open Food Facts…</p>`;
   let products;
   try{
     const res=await fetch('https://world.openfoodfacts.org/cgi/search.pl?search_terms='+encodeURIComponent(q)+'&search_simple=1&action=process&json=1&page_size=20&fields=code,product_name,brands,nutriments');
     if(!res.ok)throw new Error(res.status);
     products=(await res.json()).products||[];
   }catch(e){
-    toast('Online search failed — check your connection');renderFood();return;
+    toast('Online search failed. Check your connection.');renderFood();return;
   }
   const r1=x=>Math.round(x*10)/10;
   OFF_RESULTS=products.map(p=>{
@@ -74,10 +120,10 @@ async function offSearch(q){
     return{name:p.product_name.trim()+(p.brands?` (${p.brands.split(',')[0].trim()})`:''),
       kcal:r1(kcal),protein:r1(n.proteins_100g||0),carbs:r1(n.carbohydrates_100g||0),fat:r1(n.fat_100g||0)};
   }).filter(Boolean);
-  if(!OFF_RESULTS.length){root.innerHTML=`<div class="empty"><span class="ic">🌐</span>No online matches with usable nutrition data.</div><button class="btn ghost sm" id="offBackBtn" style="width:100%;margin-top:10px">‹ Back to library</button>`;return;}
-  root.innerHTML=`<div class="grp">🌐 Online results — per 100 g · tap + to add</div>`+
-    OFF_RESULTS.map((f,i)=>`<div class="foodrow"><div><div class="fn">${esc(f.name)}</div><div class="fs">100 g · ${rnd(f.protein)}P ${rnd(f.carbs)}C ${rnd(f.fat)}F</div></div><div class="row" style="gap:7px"><div class="fk">${rnd(f.kcal)}<br>kcal</div><button class="pillbtn" data-offadd="${i}" aria-label="Add ${esc(f.name)} to library">＋</button></div></div>`).join('')+
-    `<button class="btn ghost sm" id="offBackBtn" style="width:100%;margin-top:10px">‹ Back to library</button>`;
+  const back=`<button type="button" class="btn-quiet foodonline" id="offBackBtn">Back to your foods</button>`;
+  if(!OFF_RESULTS.length){root.innerHTML=`<p class="scr-empty">No online matches with usable nutrition data.</p>`+back;return;}
+  root.innerHTML=`<h3 class="scr-h foodgrp">Online products, per 100 g</h3><div class="rowlist">`+
+    OFF_RESULTS.map((f,i)=>`<div class="rowitem foodrow2"><span class="rowmain"><span class="rowt">${esc(f.name)}</span><span class="rows">100 g · ${rnd(f.kcal)} kcal · ${rnd(f.protein)} g protein</span></span><button type="button" class="pickmark" data-offadd="${i}" aria-label="Add ${esc(f.name)} to your foods">${FOOD_PLUS}</button></div>`).join('')+`</div>`+back;
 }
 async function addOffFood(i){
   const f=OFF_RESULTS[i];if(!f)return;

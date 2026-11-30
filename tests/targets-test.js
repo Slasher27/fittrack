@@ -1,7 +1,7 @@
 const {chromium}=require('playwright');const APP='http://localhost:8099/index.html';
 let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fail++;console.log('  ✗',m);}};
 (async()=>{
- const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});const p=await require('./dlg')(await ctx.newPage());const errs=[];
+ const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});const p=await require('./dlg')(await ctx.newPage());p.on('dialog',d=>d.accept());const errs=[];
  p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text());});
  await p.goto(APP);await p.waitForSelector('#view-auth:not(.hidden)');await p.click('#authSkip');await p.waitForSelector('body[data-ready="1"]');
  console.log('A. parser + label round-trip');

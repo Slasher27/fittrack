@@ -42,7 +42,9 @@ document.addEventListener('click',async e=>{
   const nav=t.closest('[data-nav]');if(nav){go(nav.dataset.nav);return;}
   const q=t.closest('[data-quick]');if(q){const k=q.dataset.quick;if(k==='food'){go('food');foodSeg='library';renderFood();}else if(k==='meal'){go('food');foodSeg='meals';renderFood();}else if(k==='weight')addMeasureModal();else if(k==='train')go('train');return;}
   const seg=t.closest('[data-fseg]');if(seg){foodSeg=seg.dataset.fseg;renderFood();return;}
-  if(t.closest('#offSearchBtn')){offSearch($('#foodSearch').value.trim());return;}
+  if(t.closest('#offSearchBtn')){offSearch(foodQuery());return;}
+  const tf=t.closest('[data-trayfood]');if(tf){trayToggle(tf.dataset.trayfood);return;}
+  if(t.closest('#trayAdd')){trayAdd();return;}
   if(t.closest('#offBackBtn')){renderFood();return;}
   const oa=t.closest('[data-offadd]');if(oa){addOffFood(+oa.dataset.offadd);return;}
   // inner action buttons first — they live inside clickable [data-logfood]/[data-logmeal] rows
@@ -57,7 +59,6 @@ document.addEventListener('click',async e=>{
     if(wa.dataset.water==='undo'){const list=(await idbByDate('water',curDate)).sort((a,b)=>b.ts-a.ts);if(list[0])await idbDel('water',list[0].id);}
     else await idbPut('water',{id:uid(),date:curDate,ml:+wa.dataset.water,ts:Date.now()});
     renderToday();return;}
-  if(t.closest('[data-dismisshow]')){await idbPut('kv',{k:'howtoDismissed',v:1});$('#todayHow').innerHTML='';return;}
   const di=t.closest('[data-dismissinsight]');if(di){
     const rec=(await idbGet('kv','insightDismissals'))||{k:'insightDismissals',v:{}};
     rec.v[di.dataset.dismissinsight]=todayStr();await idbPut('kv',rec);renderCoach();return;}
@@ -99,7 +100,11 @@ document.addEventListener('click',async e=>{
   // My gym and the exercise library open from the account menu on any screen: Back returns to where you were
   if(t.closest('#gymBtn')||t.closest('#libBtn')||t.closest('#kitGym')){if(SES&&SES.flush)await SES.flush();if(curView!=='gym'&&curView!=='library')menuFrom=curView;go(t.closest('#libBtn')?'library':'gym');return;}
   if(t.closest('#gymBack')||t.closest('#libBack')){go(menuFrom&&$('#view-'+menuFrom)&&menuFrom!=='session'?menuFrom:'today');return;}
-  if(t.closest('#sesBack')){const past=SES&&!SES.drafting;if(SES&&SES.flush)await SES.flush();go(past?'history':'train');return;}
+  if(t.closest('#sesBack')){
+    if(SES&&!SES.drafting){ // a past workout: nothing is saved until you say so
+      if(SES.changed&&await uiConfirm('Save the changes you made to this workout?',{ok:'Save changes',cancel:'Discard them'})){await SES.finish();return;}
+      const back=SES.from;SES=null;go(back&&$('#view-'+back)?back:'history');return;}
+    if(SES&&SES.flush)await SES.flush();go('train');return;}
   const sdn=t.closest('[data-sesdone]');if(sdn){sessionDoneAction(sdn.dataset.sesdone);return;}
   if(t.closest('#exhBack')){if(exhistFrom==='session'&&SES){go('session');}else go(exhistFrom&&exhistFrom!=='exhist'?exhistFrom:'train');return;}
   if(t.closest('[data-adaptapply]')){applyAdaptSwaps();return;}
@@ -156,7 +161,8 @@ document.addEventListener('click',async e=>{
   if(t.closest('#addMeasureBtn')){addMeasureModal();return;}
   if(t.closest('#addPhotoBtn')){addPhotoModal();return;}
 });
-$('#foodSearch').addEventListener('input',()=>renderFood());
+$('#dtlInput').addEventListener('input',()=>{if(curView==='food')renderFood();}); // the box is also the search
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='trayMeal'){foodMeal=e.target.value;renderFood();}});
 $('#aiQ').addEventListener('keydown',e=>{if(e.key==='Enter')askPlan();});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&$('#modalRoot').children.length){closeModal();return;}

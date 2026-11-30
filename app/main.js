@@ -119,7 +119,7 @@ document.addEventListener('ft:synced', async e => {
   const d = e.detail || {};
   if (d.exApplied) await window.loadExercises();
   if (d.kvApplied || d.applied) await window.loadProgram(); // plans arrive as records too: reload so open screens show them
-  if (d.applied && document.body.dataset.ready && !document.body.classList.contains('auth-mode')) window.go(window.curView);
+  if (d.applied && document.body.dataset.ready && !document.body.classList.contains('auth-mode') && window.curView !== 'session') window.go(window.curView); // never repaint (and scroll) the recorder mid-workout
 });
 
 document.addEventListener('ft:photo', () => { if (window.curView === 'photos') window.renderPhotos(); });

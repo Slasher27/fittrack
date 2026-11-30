@@ -147,7 +147,7 @@ async function startSession(dayKey,existing,planId){
   const lastMap=lastSetsMap(await idbGetAll('workouts'),dayKey,plan.id,existing&&existing.id);
   const session=existing||{id:uid(),date:todayStr(),dayKey,title:planDayCount(plan)===1?plan.name:dayTitle(prog.title),notes:'',ts:Date.now(),
     planId:plan.id,
-    exercises:prog.ex.map(e=>{const prev=lastMap[e.name];const n=prev?prev.length:(e.tgt&&(e.tgt.rounds||e.tgt.sets))||parseInt(e.target)||3;
+    exercises:prog.ex.map(e=>{const prev=lastMap[e.name]&&lastMap[e.name].length?lastMap[e.name]:null;const n=prev?prev.length:(e.tgt&&(e.tgt.rounds||e.tgt.sets))||parseInt(e.target)||3;
       return{name:e.name,target:e.target,tgt:e.tgt,items:e.items,mode:e.mode||'reps',rest:e.rest,perSide:!!e.perSide,
         sets:Array.from({length:n},(_,i)=>e.mode==='time'||e.mode==='rounds'?{secs:''}:{weight:prev&&prev[i]?prev[i].weight:'',reps:''})};})};
   drawSession(session,lastMap,!existing);

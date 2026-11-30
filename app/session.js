@@ -10,11 +10,11 @@ let SES=null; // {session,lastMap,drafting,bests:{name→bests},workouts,flush()
 let SESDONE=null; // summary of the session just finished, shown as a card on Train until closed
 let sesFrom='train';
 
-function exitSession(){clearInterval(restInt);clearInterval(sesClock);const r=$('#restTimer');if(r)r.classList.add('hidden');wakeOff();document.body.classList.remove('session-mode');}
+function exitSession(){restHide();clearInterval(sesClock);wakeOff();document.body.classList.remove('session-mode');}
 
 async function drawSession(session,lastMap,drafting){
   wakeOn();SESDONE=null;lastMap=lastMap||{};
-  clearInterval(restInt);{const r=$('#restTimer');if(r)r.classList.add('hidden');} // a rest from an earlier workout never shows on this one
+  restHide(); // a rest from an earlier workout never shows on this one
   const workouts=await idbGetAll('workouts');
   // sessions saved before modes existed: pull mode/rest/items from today's program
   session.exercises.forEach(ex=>{const pe=progEx(ex.name);if(!ex.mode)ex.mode=pe?.mode||'reps';if(ex.rest==null&&pe)ex.rest=pe.rest;
@@ -22,8 +22,12 @@ async function drawSession(session,lastMap,drafting){
     if(!ex.items&&pe&&pe.items)ex.items=pe.items;if(pe&&pe.mode==='rounds'&&ex.mode!=='rounds'&&!ex.sets.some(s=>s.weight||s.reps))ex.mode='rounds';});
   const bests={};
   const bestsFor=name=>{if(!bests[name])bests[name]=exerciseBests(exerciseHistory(workouts,name,{before:session.date,excludeId:session.id,ts:session.ts}));return bests[name];};
-  SES={session,lastMap,drafting,bests,workouts,bestsFor,cur:0,edit:null};
-  SES.cur=sesFirstOpen();
+  // a workout saved by the old recorder (or typed but never ticked) has values without a done flag: when you open a
+  // PAST workout those are what you did, so they show as done lines, not as "planned"
+  if(!drafting)session.exercises.forEach(ex=>ex.sets.forEach(s=>{if(!s.done&&(+s.reps||+s.secs))s.done=true;}));
+  SES={session,lastMap,drafting,bests,workouts,bestsFor,cur:0,edit:null,touched:new Set(),changed:false,from:sesFrom};
+  SES.cur=Number.isInteger(session.cur)&&session.exercises[session.cur]?session.cur
+    :drafting?sesFirstOpen():Math.max(0,session.exercises.findIndex(ex=>ex.sets.length)); // a past workout opens on the first exercise you did
   document.body.classList.add('session-mode');
   $('#sesFinish').textContent=drafting?'Finish':'Save';
   $('#sesBody').innerHTML=`<div id="woBody"></div>
@@ -46,14 +50,16 @@ function sesActiveSet(ei){ // the set that has the input fields: the one being e
 function sesMetaText(){
   const{session,drafting}=SES,n=session.exercises.length;
   const mins=drafting&&session.ts&&session.date===todayStr()?Math.max(0,Math.round((Date.now()-session.ts)/60000)):null;
-  return (n?`Exercise ${Math.min(SES.cur+1,n)} of ${n}`:'No exercises yet')+(mins!=null&&mins<600?` · ${mins} min`:'');
+  return (n?`Exercise ${Math.min(SES.cur+1,n)} of ${n}`:'No exercises yet')+(mins!=null&&mins>=1&&mins<600?` · ${mins} min`:'')+(drafting?'':` · ${niceDate(session.date)}`);
 }
 function phFor(ex,si){ // what last time suggests for this set (shown as the plan; used when a field is left empty)
   const prev=((SES.lastMap&&SES.lastMap[ex.name])||[])[si]||{};
   const n=v=>+v>0?+v:''; // these go into attributes: numbers only
   if(ex.mode==='rounds')return{secs:n(prev.secs)};
   if(ex.mode==='time')return{secs:n(prev.secs)||+((String(ex.target).match(/(\d+)\s*s/)||[])[1])||'',rest:n(prev.rest)||n(ex.rest)};
-  return{reps:n(prev.reps)};
+  let reps=n(prev.reps);
+  if(!reps){const before=ex.sets.slice(0,si).reverse().find(x=>x.done&&+x.reps);reps=before?+before.reps:(ex.tgt&&ex.tgt.reps&&ex.tgt.reps!=='amrap'?+ex.tgt.reps.min||'':'');}
+  return{reps};
 }
 function bestText(b,mode){
   if(!b)return '';
@@ -82,25 +88,31 @@ function lastLine(ex){ // "Last time: 40 kg for 8, 7, 6"
 const SES_CHECK='<svg class="ic-s sescheck" role="img" aria-label="Done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
 function sesRowHtml(ex,ei,heading){ // an exercise that is not open: one line
   const n=ex.sets.length,done=ex.sets.filter(s=>s.done).length,all=n>0&&done===n;
-  return `${heading?'<div class="seshead">Coming up</div>':''}<button type="button" class="rowitem sesrow exhead${all?' done':''}" data-ex="${ei}" data-sescur="${ei}">
-    ${all?SES_CHECK:''}<span class="rowmain"><span class="rowt en">${esc(ex.name)}</span></span><span class="rows">${all?`${done} set${done===1?'':'s'} done`:done?`${done} of ${n} done`:esc(exTargetText(ex))}</span></button>`;
+  const u=ex.mode==='rounds'?'round':ex.mode==='time'?'interval':'set';
+  return `${heading&&!all?'<div class="seshead">Coming up</div>':''}<button type="button" class="rowitem sesrow${all?' done':''}" data-ex="${ei}" data-sescur="${ei}">
+    ${all?SES_CHECK:''}<span class="rowmain"><span class="rowt en">${esc(ex.name)}</span></span><span class="rows">${all?`${done} ${u}${done===1?'':'s'} done`:done?`${done} of ${n} done`:esc(exTargetText(ex))}</span></button>`;
 }
 function sesCardHtml(ex,ei){ // the open exercise
   const timed=ex.mode==='time',rounds=ex.mode==='rounds',mode=timed?'time':'reps';
   const b=SES.bestsFor(ex.name),act=sesActiveSet(ei),editing=!!(SES.edit&&SES.edit.ei===ei&&act===SES.edit.si);
   const last=lastLine(ex),all=SES.lastMap&&SES.lastMap[ex.name],lastDone=all&&all.filter(s=>+s.weight||+s.reps||+s.secs||s.done);
   const adv=lastDone&&lastDone.length&&!rounds?(timed?timedAdvice(ex,lastDone):progressionAdvice(ex.name,ex.target,lastDone)):null;
-  const c=exFind(ex.name),unit=rounds?'Round':timed?'Interval':'Set';
+  const c=exFind(ex.name),unit=rounds?'Round':timed?'Interval':'Set',anyDone=ex.sets.some(x=>x.done);
+  const drill=c&&(c.pattern==='mobility'||c.region==='mobility'),bw=c&&(c.loadType==='bw'||c.loadType==='bw+'); // a mobility drill has no load; bodyweight moves take ADDED weight
+  const shown=(v,p)=>v!==''&&v!=null?v:(p||''); // an untouched field shows what will be logged
   let topPR=null;
   const rows=ex.sets.map((s,si)=>{
     if(si===act){const ph=phFor(ex,si);
-      const f=(key,label,val,phv,mode2)=>`<label class="sesfield">${label}<input type="number" inputmode="${mode2}" data-f="${key}" value="${esc(val??'')}" placeholder="${phv||''}" aria-label="${unit} ${si+1} ${label.toLowerCase()}"></label>`;
-      const fields=rounds?f('secs','Round time in seconds (optional)',s.secs,ph.secs,'numeric')
+      const f=(key,label,val,phv,mode2)=>`<label class="sesfield">${label}<input type="number" inputmode="${mode2}" data-f="${key}" value="${esc(shown(val,phv))}" aria-label="${unit} ${si+1} ${label.toLowerCase()}"></label>`;
+      const fields=rounds?f('secs','Round time, seconds (optional)',s.secs,'','numeric')
         :timed?f('secs','Work (seconds)',s.secs,ph.secs,'numeric')+f('rest','Rest (seconds)',s.rest,ph.rest,'numeric')
-        :`${c&&c.loadType==='bw'&&!+s.weight?'':`<label class="sesfield">Weight (kg)<input type="number" inputmode="decimal" data-f="weight" value="${esc(s.weight??'')}" placeholder="0" aria-label="Set ${si+1} weight, kg"></label>`}
-          <label class="sesfield">${ex.perSide?'Reps per '+sideWord(ex.name):'Reps'}<input type="number" inputmode="numeric" data-f="reps" value="${esc(s.reps??'')}" placeholder="${ph.reps||''}" aria-label="Set ${si+1} reps${ex.perSide?' per '+sideWord(ex.name):''}"></label>`;
-      return `<div class="setrow active" data-si="${si}"><span class="setn">${si+1}</span><div class="sesfields">${fields}</div>
-        <button type="button" class="btn sesdone" data-setdone data-tickset>${editing?`Save ${unit.toLowerCase()} ${si+1}`:`${unit} ${si+1} done`}</button>
+        :`${drill&&!+s.weight?'':`<label class="sesfield">${bw?'Added weight (kg)':'Weight (kg)'}<input type="number" inputmode="decimal" data-f="weight" value="${esc(s.weight??'')}" placeholder="0" aria-label="Set ${si+1} weight, kg"></label>`}
+          <label class="sesfield">${ex.perSide?'Reps per '+sideWord(ex.name):'Reps'}<input type="number" inputmode="numeric" data-f="reps" value="${esc(shown(s.reps,ph.reps))}" aria-label="Set ${si+1} reps${ex.perSide?' per '+sideWord(ex.name):''}"></label>`;
+      const steps=!timed&&!rounds&&!drill?`<div class="sessteps"><button type="button" class="btn-quiet sm" data-step="-2.5" aria-label="2.5 kg less">− 2.5 kg</button><button type="button" class="btn-quiet sm" data-step="2.5" aria-label="2.5 kg more">+ 2.5 kg</button></div>`:'';
+      const go=timed&&!editing&&SES.drafting?`<button type="button" class="btn sesgo" data-setwork>Start ${+shown(s.secs,ph.secs)||40} s</button><button type="button" class="btn-quiet" data-setdone data-tickset>Interval ${si+1} done</button>`
+        :`<button type="button" class="btn sesgo" data-setdone data-tickset>${editing?`Save ${unit.toLowerCase()} ${si+1}`:`${unit} ${si+1} done`}</button>`;
+      return `<div class="setrow active" data-si="${si}"><span class="setn">${si+1}</span><div class="sesfields">${fields}</div>${steps}
+        ${go}
         <div class="sesacts">${editing?`<button type="button" class="btn-quiet sm" data-setundone>Not done yet</button>`:''}<button type="button" class="btn-quiet sm" data-delset>Remove this ${unit.toLowerCase()}</button></div></div>`;}
     if(s.done){const k=rounds||!b.sessions?null:setPR(s,b,mode);const pr=!!k&&k!=='first';
       if(pr){const rank={weight:3,e1rm:2,time:2,reps:1}[k]||0;if(!topPR||rank>topPR.rank)topPR={rank,k,s};}
@@ -109,25 +121,26 @@ function sesCardHtml(ex,ei){ // the open exercise
   }).join('');
   const bt=rounds?'':bestText(b,mode);
   return `<section class="sescard" data-ex="${ei}">
-    <div class="sescard-h exhead"><div class="sescard-t">
-        <button type="button" class="en exlink sesname" data-exhist="${esc(ex.name)}" aria-label="History for ${esc(ex.name)}">${esc(ex.name)}&nbsp;<span class="chev" aria-hidden="true">›</span></button>
+    <div class="sescard-h"><div class="sescard-t">
+        <h3 class="sesname-h"><button type="button" class="en exlink sesname" data-exhist="${esc(ex.name)}" aria-label="History for ${esc(ex.name)}">${esc(ex.name)}&nbsp;<span class="chev" aria-hidden="true">›</span></button></h3>
         <div class="sesmeta et">${ex.target?esc(exTargetText(ex)):''}${ex.rest?`${ex.target?' · ':''}rest ${restLabel(ex.rest)}`:''}</div>
         ${rounds&&ex.items&&ex.items.length?`<div class="sesmeta">Each round: ${esc(itemsLabel(ex.items))}</div>`:''}
         ${last?`<div class="sesmeta lasthint">${esc(last)}</div>`:c&&c.cues?`<div class="sesmeta">${esc(c.cues)}</div>`:''}
-        ${bt?`<div class="sesmeta">${esc(bt)}</div>`:''}
-        ${adv?`<div class="sesmeta sesadv">${esc(adv)}</div>`:''}
+        ${bt&&!anyDone?`<div class="sesmeta">${esc(bt)}</div>`:''}
+        ${adv&&!anyDone?`<div class="sesmeta sesadv">${esc(adv.charAt(0).toUpperCase()+adv.slice(1))}</div>`:''}
       </div><button type="button" class="iconbtn" data-exopts="${ei}" aria-label="Swap, move or remove ${esc(ex.name)}" title="Swap, move or remove"><svg class="ic-s" aria-hidden="true"><use href="#i-more"/></svg></button></div>
     <div class="sets">${rows}</div>
     <div class="prline${topPR?'':' hidden'}" data-prline="${ei}">${topPR?'Personal best: '+esc(prLabel(topPR.k,topPR.s)):''}</div>
     ${act<0&&ex.sets.length?`<p class="sesalldone">All ${unit.toLowerCase()}s done.</p>`:''}
-    <button type="button" class="btn-quiet sm" data-addset="${ei}">Add a ${unit.toLowerCase()}</button>
+    <button type="button" class="btn-quiet sm" data-addset="${ei}">Add ${unit==='Interval'?'an':'a'} ${unit.toLowerCase()}</button>
   </section>`;
 }
 function renderSes(){
   if(!SES)return;const xs=SES.session.exercises,root=$('#woBody');if(!root)return;
   if(SES.cur>=xs.length)SES.cur=Math.max(0,xs.length-1);
-  $('#sesTitle').innerHTML=`<b>${esc(dayName(SES.session.title))}</b><span class="xs muted" id="sesMeta">${esc(sesMetaText())}</span>`;
-  root.innerHTML=xs.length?xs.map((ex,ei)=>ei===SES.cur?sesCardHtml(ex,ei):sesRowHtml(ex,ei,ei===SES.cur+1)).join('')
+  $('#sesTitle').innerHTML=`<h2 class="sestitle-h">${esc(dayName(SES.session.title))}</h2><span class="xs muted" id="sesMeta">${esc(sesMetaText())}</span>`;
+  const firstLeft=xs.findIndex((ex,i)=>i>SES.cur&&ex.sets.some(s=>!s.done)); // "Coming up" sits above the first later exercise with something left
+  root.innerHTML=xs.length?xs.map((ex,ei)=>ei===SES.cur?sesCardHtml(ex,ei):sesRowHtml(ex,ei,ei===firstLeft)).join('')
     :`<p class="scr-empty">No exercises yet. Add the first one below.</p>`;
   const allDone=xs.length>0&&xs.every(ex=>ex.sets.length>0&&ex.sets.every(s=>s.done));
   const sv=$('#woSave');if(sv)sv.className=allDone?'btn':'btn-quiet'; // Finish becomes the main button once everything is done
@@ -138,12 +151,13 @@ function wireSession(){
   const live=()=>SES&&SES.session===session;
   const collect=()=>{session.date=$('#woDate').value||session.date;session.notes=$('#woNotes').value.trim();}; // sets are written as you type
   let draftT=null,dirty=false;
-  const saveDraft=async()=>{if(!drafting||!live())return;collect();dirty=false;await idbPut('kv',{k:'woDraft',v:session});};
-  const saveDraftSoon=()=>{if(!drafting)return;session.lastAct=Date.now();dirty=true;clearTimeout(draftT);draftT=setTimeout(saveDraft,400);};
+  const saveDraft=async()=>{if(!drafting||!live())return;collect();session.cur=SES.cur;dirty=false;await idbPut('kv',{k:'woDraft',v:session});};
+  const saveDraftSoon=()=>{if(!drafting){if(live())SES.changed=true;return;}session.lastAct=Date.now();dirty=true;clearTimeout(draftT);draftT=setTimeout(saveDraft,400);}; // a past workout is saved by Save, not by a draft
   // leaving the screen (back, tab hidden) must not lose the last 400 ms of typing
   SES.flush=async()=>{clearTimeout(draftT);if(dirty)await saveDraft();};
   const redraw=()=>{renderSes();saveDraftSoon();};
-  const focusOn=sel=>requestAnimationFrame(()=>{const el=root.querySelector(sel);if(el)el.focus({preventScroll:true});});
+  const focusOn=sel=>requestAnimationFrame(()=>{const el=$(sel,$('#view-session'));if(el)el.focus({preventScroll:true});});
+  const showActive=()=>requestAnimationFrame(()=>{const el=root.querySelector('.setrow.active')||$('#woSave');if(el)el.scrollIntoView({block:'center',behavior:reducedMotion()?'auto':'smooth'});}); // the next thing to do stays in view
   const showCur=()=>requestAnimationFrame(()=>{const el=root.querySelector('.sescard');if(el)el.scrollIntoView({block:'start',behavior:reducedMotion()?'auto':'smooth'});});
   const lastSetsOf=name=>{const h=exerciseHistory(SES.workouts,name,{before:session.date,excludeId:session.id,ts:session.ts});return h.length?h[h.length-1].sets:null;};
   // a session exercise for `name`: from the plan if it is there, else from the catalog; a swap keeps the
@@ -172,27 +186,37 @@ function wireSession(){
   const blank=ex=>ex.mode==='time'?{secs:'',rest:''}:ex.mode==='rounds'?{secs:''}:{weight:'',reps:''};
   const markDone=()=>{
     const ei=SES.cur,ex=session.exercises[ei],si=sesActiveSet(ei);if(!ex||si<0)return;
-    const s=ex.sets[si],ph=phFor(ex,si),wasEdit=!!(SES.edit&&SES.edit.ei===ei),unit=ex.mode==='rounds'?'Round':ex.mode==='time'?'Interval':'Set';
-    // an empty field takes what was planned (same as last time)
-    if(ex.mode==='time'){if(!+s.secs&&+ph.secs)s.secs=String(ph.secs);if(!+s.rest&&+ph.rest)s.rest=String(ph.rest);}
-    else if(ex.mode==='reps'&&!+s.reps&&+ph.reps)s.reps=String(ph.reps);
-    if(ex.mode==='reps'&&!+s.reps&&!wasEdit){toast('Enter the reps you did');focusOn('.setrow.active input[data-f="reps"]');return;}
+    const s=ex.sets[si],ph=phFor(ex,si),wasEdit=!!(SES.edit&&SES.edit.ei===ei)||!drafting; // correcting a set, or a past workout: no rest, no moving on
+    const empty=v=>v===''||v==null; // an explicit 0 is a value (a failed set), only a blank field takes the planned number
+    if(ex.mode==='time'){if(empty(s.secs)&&+ph.secs)s.secs=String(ph.secs);if(empty(s.rest)&&+ph.rest)s.rest=String(ph.rest);}
+    else if(ex.mode==='reps'&&empty(s.reps)&&+ph.reps)s.reps=String(ph.reps);
+    if(ex.mode==='reps'&&empty(s.reps)){toast('Enter the reps you did');focusOn('.setrow.active input[data-f="reps"]');return;}
     s.done=true;SES.edit=null;
     if(!wasEdit){
-      const nxt=ex.sets[si+1];if(nxt&&!nxt.done&&ex.mode==='reps'&&!+nxt.weight&&+s.weight)nxt.weight=s.weight; // the next set starts at the same weight
-      // timed exercises rest for THIS interval's rest value (so cutting 20 → 15 s takes effect at once)
-      const rsec=ex.mode==='time'?(+s.rest||ex.rest||30):ex.mode==='rounds'?(ex.rest||45):(ex.rest||90);
-      buzz();startRest(rsec);
-      const b=SES.bestsFor(ex.name),k=ex.mode==='rounds'||!b.sessions?null:setPR(s,b,ex.mode==='time'?'time':'reps');
-      if(k&&k!=='first')toast('Personal best: '+prLabel(k,s));
-      // every set of this exercise done → open the next exercise that still has sets to do
-      if(ex.sets.every(x=>x.done)){const n=session.exercises.findIndex((e,i)=>i>ei&&e.sets.some(x=>!x.done));if(n>=0)SES.cur=n;}
+      const left=session.exercises.some(e=>e.sets.some(x=>!x.done));
+      if(left){ // timed exercises rest for THIS interval's rest value (so cutting 20 → 15 s takes effect at once)
+        const rsec=ex.mode==='time'?(empty(s.rest)?(ex.rest||30):+s.rest):ex.mode==='rounds'?(ex.rest||45):(ex.rest||90);
+        if(rsec>0)startRest(rsec);}
+      buzz();
+      // every set of this exercise done → the next exercise with sets left, later ones first, then any you skipped
+      if(ex.sets.every(x=>x.done)){const xs=session.exercises,has=e=>e.sets.some(x=>!x.done);
+        let n=xs.findIndex((e,i)=>i>ei&&has(e));if(n<0)n=xs.findIndex(has);if(n>=0)SES.cur=n;}
     }
-    redraw();focusOn('[data-setdone], #woSave');
+    redraw();
+    if(session.exercises.every(e=>e.sets.length&&e.sets.every(x=>x.done))){showActive();focusOn('#woSave');}
+    else{showActive();focusOn('[data-setdone]');}
+  };
+  // a timed interval can run its own clock: Start → counts the work down → marks it done → rest
+  const startWork=()=>{
+    const ei=SES.cur,ex=session.exercises[ei],si=sesActiveSet(ei);if(!ex||si<0||ex.mode!=='time')return;
+    const secs=+ex.sets[si].secs||+phFor(ex,si).secs||40;
+    startRest(secs,'Working',()=>{if(live()&&SES.cur===ei&&sesActiveSet(ei)===si)markDone();});
   };
   root.addEventListener('click',e=>{
     const t=e.target;
+    if(t.closest('[data-setwork]')){startWork();return;}
     if(t.closest('[data-setdone]')){markDone();return;}
+    const st=t.closest('[data-step]');if(st){const inp=root.querySelector('.setrow.active input[data-f="weight"]');if(inp){inp.value=String(Math.max(0,Math.round(((+inp.value||0)+ +st.dataset.step)*100)/100));inp.dispatchEvent(new Event('input',{bubbles:true}));}return;}
     const cur=t.closest('[data-sescur]');if(cur){SES.cur=+cur.dataset.sescur;SES.edit=null;renderSes();showCur();focusOn('.sesname');return;}
     const ed=t.closest('[data-setedit]');if(ed){SES.edit={ei:SES.cur,si:+ed.dataset.setedit};renderSes();focusOn('.setrow.active input');return;}
     if(t.closest('[data-setundone]')){const ex=session.exercises[SES.cur],si=sesActiveSet(SES.cur);if(ex&&si>=0){ex.sets[si].done=false;SES.edit=null;redraw();focusOn('[data-setdone]');}return;}
@@ -208,27 +232,36 @@ function wireSession(){
   });
   root.addEventListener('input',e=>{ // typing writes straight into the session
     const inp=e.target.closest('.setrow.active input[data-f]');if(!inp)return;
-    const ex=session.exercises[SES.cur],si=sesActiveSet(SES.cur);if(!ex||si<0)return;
-    ex.sets[si][inp.dataset.f]=inp.value;saveDraftSoon();
+    const ei=SES.cur,ex=session.exercises[ei],si=sesActiveSet(ei);if(!ex||si<0)return;
+    const f=inp.dataset.f;ex.sets[si][f]=inp.value;SES.touched.add(ei+':'+si);
+    // a new weight carries to the sets still to come (unless you already changed those yourself)
+    if(f==='weight'&&ex.mode==='reps')ex.sets.forEach((x,j)=>{if(j>si&&!x.done&&!SES.touched.has(ei+':'+j))x.weight=inp.value;});
+    saveDraftSoon();
   });
+  root.addEventListener('focusin',e=>{const inp=e.target.closest('.setrow.active input[data-f]');if(inp)requestAnimationFrame(()=>{try{inp.select();}catch(err){}});}); // typing replaces the number
+  root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('.setrow.active input[data-f]')){e.preventDefault();e.target.blur();markDone();}}); // Enter on the keyboard = Set done
   $('#woDate').addEventListener('change',saveDraftSoon);
   $('#woNotes').addEventListener('input',saveDraftSoon);
   $('#woAddEx').onclick=()=>exPickModal({title:'Add exercise',onPick:name=>{if(live())SES.act.add(name);}});
   const finish=async()=>{
-    clearTimeout(draftT);dirty=false; // a pending draft save must not resurrect the draft after Finish
     collect();
-    if(session.planId==='free'&&!doneSets(session.exercises.flatMap(e=>e.sets||[])).length){ // an empty workout with nothing logged leaves no trace
-      if(drafting)await idbDel('kv','woDraft');toastClear();toast('Nothing logged, so nothing was saved');SES=null;go('train');return;}
+    const all=session.exercises.flatMap(e=>e.sets||[]),left=all.filter(x=>!x.done&&!(+x.reps||+x.secs)).length,any=doneSets(all).length;
+    if(session.planId==='free'&&!any){ // an empty workout with nothing logged leaves no trace
+      clearTimeout(draftT);dirty=false;if(drafting)await idbDel('kv','woDraft');toastClear();toast('Nothing logged, so nothing was saved');SES=null;go('train');return;}
+    if(drafting&&left&&!await uiConfirm(any?`Finish with ${left} set${left===1?'':'s'} not done? They are left out.`:'Nothing is logged yet. Finish this workout anyway?',{ok:'Finish workout',cancel:'Keep going'}))return;
+    clearTimeout(draftT);dirty=false; // a pending draft save must not resurrect the draft after Finish
+    if(drafting)session.exercises.forEach(e=>{e.sets=e.sets.filter(x=>x.done||+x.reps||+x.secs);}); // sets you never did are not part of what you did
     const prs=sessionPRs(session,SES.workouts);session.prs=prs;
     // length (for the calorie estimate) = start → the last set you logged, so a session left open overnight doesn't count as hours of training
-    if(drafting&&session.ts&&session.lastAct&&doneSets(session.exercises.flatMap(e=>e.sets||[])).length){const m=Math.round((session.lastAct-session.ts)/60000);if(m>0)session.mins=Math.min(m,180);}
-    delete session.lastAct;
+    if(drafting&&session.ts&&session.lastAct&&any){const m=Math.round((session.lastAct-session.ts)/60000);if(m>0)session.mins=Math.min(m,180);}
+    delete session.lastAct;delete session.cur;
     await idbPut('workouts',session);
     if(drafting)await idbDel('kv','woDraft');
     buzz();toastClear();
     toast(prs.length?`Workout saved · ${prs.length} PB${prs.length>1?'s':''}`:'Workout saved');
-    SESDONE=sessionDoneInfo(session,prs,drafting); // summary card on Train (sets, load, PBs, plan changes)
-    curDate=session.date;SES=null;go(drafting?'train':'history');renderToday();};
+    SESDONE=sessionDoneInfo(session,prs,drafting); // summary on Train (sets, load, PBs, plan changes)
+    const back=SES.from;curDate=session.date;SES=null;go(drafting?'train':(back&&$('#view-'+back)?back:'history'));renderToday();};
+  SES.finish=finish;
   $('#woSave').onclick=finish;$('#sesFinish').onclick=finish;
   // NOTE: deliberately no saveDraft() here. Merely opening a workout used to write a draft, so an
   // accidental tap left a phantom "unfinished session". The draft is created by the first real input.
@@ -238,10 +271,10 @@ function exOptionsModal(ei){
   const ex=SES&&SES.session.exercises[ei];if(!ex)return;const n=SES.session.exercises.length;
   openModal(`<div class="mh"><h3>${esc(ex.name)}</h3><button class="x" onclick="closeModal()">✕</button></div>
     <div class="optlist">
-      <button type="button" class="btn ghost" data-opt="swap">Swap for another exercise</button>
-      <button type="button" class="btn ghost" data-opt="up"${ei===0?' disabled':''}>Move up</button>
-      <button type="button" class="btn ghost" data-opt="down"${ei===n-1?' disabled':''}>Move down</button>
-      <button type="button" class="btn danger" data-opt="remove">Remove from this session</button>
+      <button type="button" class="btn-quiet" data-opt="swap">Swap for another exercise</button>
+      <button type="button" class="btn-quiet" data-opt="up"${ei===0?' disabled':''}>Move up</button>
+      <button type="button" class="btn-quiet" data-opt="down"${ei===n-1?' disabled':''}>Move down</button>
+      <button type="button" class="btn-quiet danger" data-opt="remove">Remove from this session</button>
     </div>`);
   $('#modalRoot .modal').addEventListener('click',e=>{
     const b=e.target.closest('[data-opt]');if(!b||!SES)return;const o=b.dataset.opt;
@@ -361,19 +394,27 @@ function planExFromSession(e){ // a plan exercise from what was just logged (tar
 function restLabel(sec){sec=Math.max(0,Math.round(+sec||0)); // always a number: this text goes into the page unescaped
   return sec>=60?`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`:`${sec} s`;}
 let restInt=null;
-function startRest(sec){ // the bar at the bottom: "Resting 1:32" + Skip rest
+function restHide(){clearInterval(restInt);const el=$('#restTimer');if(el)el.classList.add('hidden');}
+function startRest(sec,label,onEnd){ // the bar at the bottom: "Resting 1:32" + Skip; `label`/`onEnd` let a timed interval use it as its work clock
   clearInterval(restInt);const el=$('#restTimer');if(!el)return;
   const end=Date.now()+sec*1000; // timestamp-based: survives the phone freezing timers while locked
+  const fmt=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
+  let over=false;
   const paint=()=>{
-    const t=Math.max(0,Math.round((end-Date.now())/1000));
-    if(t<=0){clearInterval(restInt);el.classList.add('hidden');buzz();toast('Rest done. Next set.');return;}
-    $('#restClock').textContent=`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
+    const t=Math.round((end-Date.now())/1000);
+    if(t<=0&&!over){over=true;try{if(navigator.vibrate&&!reducedMotion())navigator.vibrate([200,100,200]);}catch(e){}
+      if(onEnd){restHide();onEnd();return;}
+      el.classList.add('over');$('#restLabel').textContent='Rest over';$('#restSkip').textContent='Hide';}
+    $('#restClock').textContent=over?'+'+fmt(Math.min(-t,3599)):fmt(t);
+    if(over&&-t>600)restHide(); // ten minutes past: stop counting
   };
-  el.classList.remove('hidden');paint();
+  el.classList.remove('hidden','over');$('#restLabel').textContent=label||'Resting';$('#restSkip').textContent=onEnd?'Stop':'Skip rest';paint();
   restInt=setInterval(paint,500);
-  $('#restSkip').onclick=()=>{clearInterval(restInt);el.classList.add('hidden');};
+  $('#restSkip').onclick=restHide;
 }
-async function openWorkout(id){const w=await idbGet('workouts',id);if(!w)return toast('That session no longer exists');if(isActivity(w))return activityModal(id);const all=(await idbGetAll('workouts')).filter(x=>!isActivity(x)&&x.dayKey===w.dayKey&&(!x.planId||!w.planId||x.planId===w.planId)&&x.date<w.date).sort((a,b)=>a.date<b.date?1:-1);const lastMap={};if(all[0])all[0].exercises.forEach(e=>lastMap[e.name]=e.sets);drawSession(w,lastMap,false);}
+async function openWorkout(id){const w=await idbGet('workouts',id);if(!w)return toast('That workout no longer exists');if(isActivity(w))return activityModal(id);
+  if(SES&&SES.drafting&&(curView==='session'||curView==='exhist')){toast('Finish or leave your current workout first');return;} // never swap out a live workout
+  sesFrom=curView==='session'||curView==='exhist'?'history':curView;const all=(await idbGetAll('workouts')).filter(x=>!isActivity(x)&&x.dayKey===w.dayKey&&(!x.planId||!w.planId||x.planId===w.planId)&&x.date<w.date).sort((a,b)=>a.date<b.date?1:-1);const lastMap={};if(all[0])all[0].exercises.forEach(e=>lastMap[e.name]=e.sets);drawSession(w,lastMap,false);}
 // Screen wake lock: keep the phone awake while a session is open.
 // The OS releases the lock whenever the tab is hidden, so re-acquire on return.
 let wakeLock=null,wantWake=false;

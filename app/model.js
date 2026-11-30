@@ -1,6 +1,6 @@
 /* ---------- State ---------- */
 let curDate=todayStr();
-let foodSeg='meals'; // Meals first — the plan is the primary thing, the library is reference
+let foodSeg='library'; // Foods first: what you usually have, then everything; Meal plan and My foods are the other tabs
 var curView='today';
 let chartRange=90; // weight chart window in days; 0 = all
 

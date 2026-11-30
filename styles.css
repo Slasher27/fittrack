@@ -790,7 +790,7 @@ body.session-mode .scrbar{bottom:env(safe-area-inset-bottom)}
 .sesfield{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-1);font-size:var(--fs-caption);font-weight:600;color:var(--muted)}
 .sesfield input{width:100%;min-height:56px;padding:var(--sp-2);background:var(--bg);border:1px solid var(--line2);border-radius:var(--r-md);
   font-family:var(--font-display);font-size:var(--fs-2xl);font-weight:700;text-align:center;color:var(--ink)}
-.sesdone{flex:1 0 100%;min-height:56px}
+.sesgo{flex:1 0 100%;min-height:56px}
 .sesacts{flex:1 0 100%;display:flex;gap:var(--sp-2);justify-content:flex-end}
 .sescard .prline{margin:0;font-size:var(--fs-body);color:var(--brand)}
 .sesalldone{margin:0;font-size:var(--fs-body);color:var(--muted)}
@@ -809,3 +809,85 @@ body.session-mode .scrbar{bottom:env(safe-area-inset-bottom)}
 .sescard .sesmeta.et{text-transform:none;letter-spacing:0;font-size:var(--fs-body);font-weight:400;color:var(--muted)}
 .sesacts .btn-quiet{border-color:transparent;color:var(--muted);padding:0 var(--sp-2)}
 body.session-mode .toast{bottom:calc(104px + env(safe-area-inset-bottom))}
+
+/* ============================================================================
+   HOME (rebuilt): calories left, one main button, plain rows.
+   ========================================================================== */
+#view-today{gap:var(--sp-5)}
+.todayhead{margin:var(--sp-2) 0 0}
+.todayhead .scr-title{margin:0}
+.daynav{display:flex;gap:var(--sp-2)}
+.calblock{display:flex;flex-direction:column;gap:var(--sp-3)}
+.calbig{display:flex;align-items:baseline;gap:var(--sp-2);flex-wrap:wrap}
+.calnum{font-family:var(--font-display);font-size:3.25rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.calnum.over{color:var(--danger)}
+.callab{font-size:var(--fs-body);color:var(--muted)}
+.calbar{height:10px;border-radius:5px;background:var(--track);overflow:hidden}
+.calbar i{display:block;height:100%;width:0;background:var(--volt);transition:width .3s}
+.calbar i.over{background:var(--danger)}
+.calmacros{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--sp-1) var(--sp-4);font-size:var(--fs-caption);color:var(--muted)}
+.calmacros b{color:var(--ink)}
+.calfoot2{font-size:var(--fs-caption);color:var(--muted)}
+.calfoot2 b{color:var(--ink)}
+.todayadd{min-height:56px}
+.todayrow{cursor:default}
+.todayrow .rowmain{gap:2px}
+.todayrow .btn-quiet.sm,.todayrow .iconbtn{flex:none}
+.rowtap{padding:0;background:none;border:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:52px;justify-content:center}
+.rowk{flex:none;font-family:var(--font-display);font-size:var(--fs-lg);font-weight:700;font-variant-numeric:tabular-nums}
+.waterrow{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#view-today .scr-h{margin-bottom:var(--sp-1)}
+#view-today .moreplans{border-bottom:1px solid var(--line)}
+#view-today #todayFood .btn-quiet{margin-top:var(--sp-2)}
+/* Food: the describe box sits at the top of the Food screen */
+.dtlform{margin-bottom:var(--sp-4)}
+.dtlform .fl{margin-top:0}
+#view-food .subhead{margin-bottom:var(--sp-3)}
+@media(min-width:940px){#view-today{max-width:760px}}
+.todayrow .iconbtn{background:none;border-color:transparent;color:var(--muted)}
+
+/* ============================================================================
+   FOOD (rebuilt): one box, usual foods with "+", one "Add to <meal>" button.
+   ========================================================================== */
+#view-food{gap:0}
+#view-food .scr-title{margin-bottom:var(--sp-4)}
+#dtlInput{min-height:56px}
+#view-food .dtlbtns .btn-quiet{flex:1}
+#view-food .seg{margin:var(--sp-4) 0 var(--sp-2)}
+.foodgrp{margin:var(--sp-5) 0 var(--sp-1)}
+.foodrow2{cursor:default;min-height:64px}
+.foodrow2 .rowtap{min-height:52px;justify-content:center}
+.foodrow2 .iconbtn{background:none;border-color:transparent;color:var(--muted)}
+.pickmark{background:none;cursor:pointer;padding:0}
+button.pickmark.on{background:var(--volt);border-color:var(--volt);color:var(--volt-ink)}
+.foodonline{margin-top:var(--sp-4)}
+.foodnew{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-2);margin:var(--sp-6) 0 var(--sp-4)}
+.foodnew .btn-quiet{padding:0 var(--sp-1);font-size:var(--fs-caption)}
+.foodbar{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);margin-bottom:var(--sp-3)}
+.foodbar-t{display:flex;flex-direction:column;line-height:1.15;font-size:var(--fs-caption);color:var(--muted)}
+.foodbar-t b{font-family:var(--font-display);font-size:var(--fs-xl);color:var(--ink)}
+.foodbar-m{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-caption);font-weight:600;color:var(--muted)}
+.foodbar-m select{width:auto;min-height:44px;padding:0 var(--sp-3)}
+
+/* ---------- after the recorder reviews (2026-11-30) ---------- */
+:root{--edge:#6B756F}                       /* borders of fields and quiet buttons: 3:1 against the surfaces */
+:root[data-theme="light"]{--edge:#828B84}
+.btn-quiet,.sesfield input,input,select,textarea{border-color:var(--edge)}
+:root[data-theme="light"] .btn:not(.sec):not(.ghost):not(.danger){border:1px solid var(--brand-d)}
+/* one look for every sheet, label and title: sentence case, like the rebuilt screens */
+h2.vt,.modal .mh h3,.grp,label.fl,.meal-h{text-transform:none;letter-spacing:.01em}
+label.fl{font-size:var(--fs-caption);font-weight:600}
+.grp{font-size:var(--fs-caption)}
+/* recorder */
+.sesname-h,.sestitle-h{margin:0;font:inherit}
+.sestitle-h{font-family:var(--font-display);font-size:var(--fs-lg);font-weight:700;line-height:1.1}
+.sesadv{color:var(--muted)}
+.sescard .setrow.done{min-height:44px}
+.sescard .setrow.active>.btn-quiet[data-setdone]{flex:1 0 100%}
+.sessteps{flex:1 0 100%;display:flex;gap:var(--sp-2);padding-left:calc(24px + var(--sp-3))}
+.sessteps .btn-quiet{flex:1}
+.sesacts{justify-content:flex-start;padding-left:calc(24px + var(--sp-3))}
+#view-session{scroll-padding-bottom:120px}
+.sesrest.over .sesrest-t b{color:var(--c)}
+/* during a workout messages appear under the top bar, never over the Set done button */
+body.session-mode .toast.toast{top:calc(76px + env(safe-area-inset-top));bottom:auto}

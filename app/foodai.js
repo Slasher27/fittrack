@@ -23,7 +23,7 @@ async function describeToLog(text){
   text=(text||'').trim();if(!text)return;
   const box=$('#dtlOut');if(!box)return;
   if(!coachAvailable()){ // offline / no coach: local search instead
-    foodSeg='library';go('food');setTimeout(()=>{const q=$('#foodSearch');if(q){q.value=text;q.dispatchEvent(new Event('input'));}},60);return;}
+    foodSeg='library';if(curView!=='food')go('food');renderFood();toast('Offline: showing your foods that match');return;} // the box already holds the text and filters the list
   box.innerHTML='<div class="msg ai thinking" style="max-width:none">Working out the macros…</div>';
   try{
     const mine=(await idbGetAll('foods')).filter(f=>f.custom).map(f=>{const p=foodPer100(f);return p?`${f.name} (per 100 g: ${rnd(p.kcal)} kcal, P${rnd(p.protein)} C${rnd(p.carbs)} F${rnd(p.fat)})`:`${f.name} (${f.serving}: ${rnd(f.kcal)} kcal, P${rnd(f.protein)})`;});
@@ -61,7 +61,7 @@ function renderDtl(){
         if(i.grams){const k=100/i.grams;Object.assign(f,{serving:'100 g',kcal:rnd(i.kcal*k),protein:rnd(i.protein*k),carbs:rnd(i.carbs*k),fat:rnd(i.fat*k)});}
         await idbPut('foods',f);foodId=f.id;}
       await idbPut('log',{id:uid(),date,meal:s.meal,foodId,name:i.name,serving:i.grams?`${i.grams} g`:'1 serving',servings:1,kcal:i.kcal,protein:i.protein,carbs:i.carbs,fat:i.fat,ts:Date.now(),estimated:true});n++;}
-    dtlState=null;box.innerHTML='';$('#dtlInput').value='';if(window.dtlGrow)dtlGrow();buzz();toast(`Logged ${n} item${n>1?'s':''} to ${s.meal}`);renderToday();};
+    dtlState=null;box.innerHTML='';$('#dtlInput').value='';if(window.dtlGrow)dtlGrow();renderFood();buzz();toast(`Logged ${n} item${n>1?'s':''} to ${s.meal}`);renderToday();};
 }
 
 /* ---------- recipes ---------- */
