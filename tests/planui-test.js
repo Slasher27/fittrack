@@ -89,7 +89,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  ok((await p.textContent('#trainBody .hero2')).includes('Unfinished workout'),'an unfinished workout takes over the hero');
  await p.click('[data-resumedraft]');await p.waitForSelector('#view-session:not(.hidden) #woSave');
  ok(await p.$eval('#view-session .setrow input[aria-label="Set 1 weight, kg"]',i=>i.value==='40'),'Resume workout reopens it with what was typed');
- await p.click('#view-session [data-tickset]');await p.click('#woSave',{force:true});await wt(500);
+ await p.click('#view-session [data-tickset]');await p.$eval('#woSave',b=>b.click());await wt(500);
  ok((await p.textContent('#trainBody .hero2')).includes('Trained today')&&(await p.textContent('#trainBody .hero2')).includes('last workout'),'after training, the hero says so and names the last workout');
  ok(await p.$('#trainBody .hero2-warn'),'Train points at the kit problem in one line');
  await p.evaluate(()=>startSession(Object.keys(PROG.days)[1]));await p.waitForSelector('#view-session:not(.hidden) #woSave');

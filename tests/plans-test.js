@@ -110,18 +110,18 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('  â
   await p.evaluate(() => go('train')); await p.waitForSelector('#emptyStart'); await p.click('#emptyStart'); await p.waitForSelector('#pickQ');
   ok(await p.evaluate(() => SES.session.planId === 'free' && SES.session.exercises.length === 0), 'Start an empty workout opens the logger and goes straight to choosing an exercise');
   await p.fill('#pickQ', 'push-up'); await p.waitForSelector('#pickList [data-pick]'); await p.click('#pickList [data-pick]'); await p.waitForTimeout(300);
-  await p.fill('#view-session .setrow input[aria-label^="Set 1 reps"]', '12'); await p.click('#view-session [data-tickset]'); await p.click('#woSave', { force: true }); await p.waitForTimeout(500);
+  await p.fill('#view-session .setrow input[aria-label^="Set 1 reps"]', '12'); await p.click('#view-session [data-tickset]'); await p.$eval('#woSave',b=>b.click()); await p.waitForTimeout(500);
   ok((await p.textContent('#sesDone')).includes('Save as a new plan'), 'finishing an empty workout offers to save it as a plan');
   p.once('dialog', d => d.accept('Quick push')); await p.click('[data-sesdone="saveplan"]'); await p.waitForTimeout(500);
   ok(await p.evaluate(() => { const q = PLANS.find(x => x.name === 'Quick push'); return !!q && Object.values(q.days)[0].ex.length === 1 && !!Object.values(q.days)[0].ex[0].tgt; }), 'saved as a new plan with its exercise and a target');
   await p.evaluate(async () => { await idbDel('plans', PLANS.find(x => x.name === 'Quick push').id); await loadProgram(); SESDONE = null; await renderTrainStart(); });
-  await p.click('#emptyStart'); await p.waitForSelector('#pickQ'); await p.keyboard.press('Escape'); await p.click('#woSave', { force: true }); await p.waitForTimeout(400);
+  await p.click('#emptyStart'); await p.waitForSelector('#pickQ'); await p.keyboard.press('Escape'); await p.$eval('#woSave',b=>b.click()); await p.waitForTimeout(400);
   ok(await p.evaluate(() => curView === 'train' && idbGetAll('workouts').then(a => !a.some(w => w.planId === 'free' && !w.exercises.length))), 'an empty workout with nothing logged saves nothing');
 
   console.log('E. sessions record their plan');
   await p.evaluate(()=>startSession('Z')); await p.waitForSelector('#view-session:not(.hidden) #woSave');
   await p.fill('#view-session .setrow input[aria-label="Set 1 weight, kg"]', '80'); await p.fill('#view-session .setrow input[aria-label^="Set 1 reps"]', '5');
-  await p.click('#woSave', { force: true }); await p.waitForTimeout(300);
+  await p.$eval('#woSave',b=>b.click()); await p.waitForTimeout(300);
   ok(await p.evaluate(() => idbGetAll('workouts').then(a => { a = a.filter(w => w.dayKey === 'Z'); return a.length === 1 && a[0].planId === 'plan-legacy'; })), 'workout stored with planId');
 
   ok(!errs.length, 'no console errors ' + JSON.stringify(errs));

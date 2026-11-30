@@ -1,20 +1,20 @@
-/* ============================ SESSION LOGGER (v3 stage 3 — full screen) ============================
-   Replaces the bottom-sheet logger. A session is a VIEW (#view-session): the bottom nav
-   hides, the top bar carries ‹ Train · title · Finish, the rest timer is sticky, the
-   screen stays awake, and progress auto-saves to kv.woDraft on every input.
-   Each exercise block shows: target (with per leg/arm), rest, "Last" and "Best / e1RM"
-   from your history, rows in the exercise's own metric (kg × reps · work/rest s ·
-   circuit rounds), live beat-last highlighting and PB detection, and a tap-through to
-   the exercise's history screen. Finish computes the session's PRs and stores them. */
+/* ============================ WORKOUT RECORDER (rebuilt 2026-11-30) ============================
+   A session is a VIEW (#view-session): the app header and bottom nav hide, the top bar
+   carries back · title · Finish, the screen stays awake, and every change auto-saves to
+   kv.woDraft. ONE exercise is open at a time: its done sets are plain lines, the next set
+   has two large fields and one "Set N done" button, later sets are listed as planned.
+   Finished exercises and the ones coming up are single rows; tap one to open it.
+   The session object is the single source of truth (inputs write into it as you type);
+   renderSes() repaints from it. */
 let SES=null; // {session,lastMap,drafting,bests:{name→bests},workouts,flush(),act:{add,swap,remove,move}}
 let SESDONE=null; // summary of the session just finished, shown as a card on Train until closed
 let sesFrom='train';
 
-function exitSession(){clearInterval(restInt);const r=$('#restTimer');if(r){r.classList.add('hidden');r.textContent='';}wakeOff();document.body.classList.remove('session-mode');}
+function exitSession(){clearInterval(restInt);clearInterval(sesClock);const r=$('#restTimer');if(r)r.classList.add('hidden');wakeOff();document.body.classList.remove('session-mode');}
 
 async function drawSession(session,lastMap,drafting){
   wakeOn();SESDONE=null;lastMap=lastMap||{};
-  clearInterval(restInt);{const r=$('#restTimer');if(r){r.classList.add('hidden');r.textContent='';}} // a rest from an earlier session never shows on this one
+  clearInterval(restInt);{const r=$('#restTimer');if(r)r.classList.add('hidden');} // a rest from an earlier workout never shows on this one
   const workouts=await idbGetAll('workouts');
   // sessions saved before modes existed: pull mode/rest/items from today's program
   session.exercises.forEach(ex=>{const pe=progEx(ex.name);if(!ex.mode)ex.mode=pe?.mode||'reps';if(ex.rest==null&&pe)ex.rest=pe.rest;
@@ -22,112 +22,129 @@ async function drawSession(session,lastMap,drafting){
     if(!ex.items&&pe&&pe.items)ex.items=pe.items;if(pe&&pe.mode==='rounds'&&ex.mode!=='rounds'&&!ex.sets.some(s=>s.weight||s.reps))ex.mode='rounds';});
   const bests={};
   const bestsFor=name=>{if(!bests[name])bests[name]=exerciseBests(exerciseHistory(workouts,name,{before:session.date,excludeId:session.id,ts:session.ts}));return bests[name];};
-  SES={session,lastMap,drafting,bests,workouts,bestsFor};
+  SES={session,lastMap,drafting,bests,workouts,bestsFor,cur:0,edit:null};
+  SES.cur=sesFirstOpen();
   document.body.classList.add('session-mode');
-  $('#sesTitle').innerHTML=`<b>${esc(dayName(session.title))}</b><span class="xs muted">${esc(daySub(session.title))}</span>`;
   $('#sesFinish').textContent=drafting?'Finish':'Save';
-  $('#sesBody').innerHTML=`
-    <div class="row between" style="gap:10px;margin:2px 0 4px">
-      <label class="fl" style="margin:0" for="woDate">Date</label><input id="woDate" type="date" value="${session.date}" style="max-width:190px">
-    </div>
-    <p class="xs muted" style="margin:0 0 4px">Tick a set when done — it fills in "same as last time", starts the rest, and lights up when you beat it${drafting?' · auto-saves':''}.</p>
-    <div id="woBody">${sesBodyHtml()}</div>
-    <button type="button" class="btn ghost sesadd" id="woAddEx">+ Add exercise</button>
-    <label class="fl" for="woNotes">Session notes</label><textarea id="woNotes" placeholder="Energy, niggles, how it felt…">${esc(session.notes||'')}</textarea>
-    <button class="btn" style="margin-top:14px;width:100%" id="woSave">${drafting?'Finish session':'Save changes'}</button>`;
+  $('#sesBody').innerHTML=`<div id="woBody"></div>
+    <button type="button" class="btn-quiet sesadd" id="woAddEx">Add an exercise</button>
+    <details class="sesmore"><summary>Date and notes</summary>
+      <label class="fl" for="woDate">Date</label><input id="woDate" type="date" value="${esc(session.date)}">
+      <label class="fl" for="woNotes">Notes</label><textarea id="woNotes" placeholder="Energy, niggles, how it felt">${esc(session.notes||'')}</textarea></details>
+    <button type="button" class="btn-quiet" id="woSave">${drafting?'Finish workout':'Save changes'}</button>`;
   go('session');
-  wireSession();
+  wireSession();renderSes();
+  clearInterval(sesClock);sesClock=setInterval(()=>{const m=$('#sesMeta');if(m&&SES)m.textContent=sesMetaText();},30000); // keeps "· 14 min" current
 }
-function phFor(ex,si){
+let sesClock=null;
+function sesFirstOpen(){const xs=SES.session.exercises;const i=xs.findIndex(ex=>ex.sets.some(s=>!s.done));return i<0?Math.max(0,xs.length-1):i;}
+function sesActiveSet(ei){ // the set that has the input fields: the one being edited, else the first not done
+  const ex=SES.session.exercises[ei];if(!ex)return -1;
+  if(SES.edit&&SES.edit.ei===ei&&ex.sets[SES.edit.si])return SES.edit.si;
+  return ex.sets.findIndex(s=>!s.done);
+}
+function sesMetaText(){
+  const{session,drafting}=SES,n=session.exercises.length;
+  const mins=drafting&&session.ts&&session.date===todayStr()?Math.max(0,Math.round((Date.now()-session.ts)/60000)):null;
+  return (n?`Exercise ${Math.min(SES.cur+1,n)} of ${n}`:'No exercises yet')+(mins!=null&&mins<600?` · ${mins} min`:'');
+}
+function phFor(ex,si){ // what last time suggests for this set (shown as the plan; used when a field is left empty)
   const prev=((SES.lastMap&&SES.lastMap[ex.name])||[])[si]||{};
-  const n=v=>+v>0?+v:''; // placeholders are written into attributes: numbers only
+  const n=v=>+v>0?+v:''; // these go into attributes: numbers only
   if(ex.mode==='rounds')return{secs:n(prev.secs)};
   if(ex.mode==='time')return{secs:n(prev.secs)||+((String(ex.target).match(/(\d+)\s*s/)||[])[1])||'',rest:n(prev.rest)||n(ex.rest)};
   return{reps:n(prev.reps)};
 }
 function bestText(b,mode){
   if(!b)return '';
-  if(mode==='reps'){if(b.bestW)return `Best: ${b.bestW.w||'bw'} × ${b.bestW.r}${b.bestE?` · e1RM ${b.bestE.e1rm} kg`:''}`;return '';}
+  if(mode==='reps'){if(b.bestW)return `Best: ${b.bestW.w?b.bestW.w+' kg × ':''}${b.bestW.r}${b.bestW.w?'':' reps'}${b.bestE?` · est. 1RM ${b.bestE.e1rm} kg`:''}`;return '';}
   return b.bestSec?`Best: ${b.bestSec.secs} s`:'';
 }
-function sesBodyHtml(){
-  const{session,lastMap,bestsFor}=SES;
-  return session.exercises.map((ex,ei)=>{
-    const timed=ex.mode==='time',rounds=ex.mode==='rounds';
-    const lastAll=lastMap&&lastMap[ex.name];
-    const last=lastAll&&lastAll.filter(s=>+s.weight||+s.reps||+s.secs||s.done); // only sets actually done
-    let lastTxt='';
-    if(last&&last.length){
-      if(rounds){const done=last.filter(s=>s.secs||s.done);lastTxt=`Last: ${done.length} round${done.length===1?'':'s'}${done.some(s=>s.secs)?` (${done.map(s=>s.secs?s.secs+'s':'–').join(', ')})`:''}`;}
-      else if(timed){const w=[...new Set(last.map(s=>s.secs||'–'))],r=[...new Set(last.map(s=>s.rest||''))].filter(Boolean);
-        lastTxt=w.length===1&&r.length<=1?`Last: ${last.length} × ${w[0]}s work${r.length?` / ${r[0]}s rest`:''}`:`Last: ${last.map(s=>`${s.secs||'–'}s${s.rest?`/${s.rest}r`:''}`).join(', ')}`;}
-      else lastTxt=`Last: ${last.map(s=>`${s.weight||'–'}×${s.reps||'–'}`).join(', ')}`;
-    }
-    const b=bestsFor(ex.name);const bt=rounds?'':bestText(b,timed?'time':'reps');
-    const adv=last&&!rounds?(timed?timedAdvice(ex,last):progressionAdvice(ex.name,ex.target,last)):null;
-    const c=exFind(ex.name);
-    return `<div class="exblock" data-ex="${ei}">
-      <div class="exhead"><button type="button" class="en exlink" data-exhist="${esc(ex.name)}" aria-label="History for ${esc(ex.name)}">${esc(ex.name)}&nbsp;<span class="chev">›</span></button><button type="button" class="pillbtn exopts" data-exopts="${ei}" aria-label="Options for ${esc(ex.name)}">Options</button><span class="et">${ex.target?`${esc(exTargetText(ex))}`:''}${ex.rest?` · rest ${restLabel(ex.rest)}`:''}</span></div>
-      ${rounds&&ex.items&&ex.items.length?`<div class="lasthint">Each round: ${esc(itemsLabel(ex.items))}</div>`:''}
-      ${c&&c.cues&&!(last&&last.length)?`<div class="xs muted" style="margin:0 0 6px 34px">${esc(c.cues)}</div>`:''}
-      ${lastTxt||bt?`<div class="lasthint">${esc(lastTxt)}${lastTxt&&bt?' · ':''}${esc(bt)}${adv?` — <b>↑ ${esc(adv)}</b>`:''}</div>`:''}
-      <div class="setrow${timed?' time':rounds?' rounds':''} sethead"><span class="si">#</span>${timed?'<span>WORK S</span><span>REST S</span>':rounds?'<span>ROUND TIME S (optional)</span>':`<span>KG</span><span>REPS${ex.perSide?' / '+sideWord(ex.name).toUpperCase():''}</span>`}<span></span></div>
-      <div class="sets">${ex.sets.map((s,si)=>setRow(ei,si,s,ex,phFor(ex,si))).join('')}</div>
-      <div class="prline hidden" data-prline="${ei}"></div>
-      <button class="addset" data-addset="${ei}">+ ${timed?'interval':rounds?'round':'set'}</button></div>`;
+function setText(ex,s){ // a finished set, in words
+  if(ex.mode==='time')return `${+s.secs||0} s${+s.rest?` · rest ${+s.rest} s`:''}`;
+  if(ex.mode==='rounds')return +s.secs?`${+s.secs} s`:'done';
+  return +s.weight?`${+s.weight} kg × ${+s.reps||0}`:`${+s.reps||0} reps`;
+}
+function planText(ex,si){ // a set still to come
+  const ph=phFor(ex,si),s=ex.sets[si];
+  if(ex.mode==='time')return ph.secs?`${ph.secs} s planned`:'to do';
+  if(ex.mode==='rounds')return 'to do';
+  const w=+s.weight,r=+s.reps||+ph.reps;return w?`${w} kg${r?' × '+r:''} planned`:r?`${r} reps planned`:'to do';
+}
+function lastLine(ex){ // "Last time: 40 kg for 8, 7, 6"
+  const all=SES.lastMap&&SES.lastMap[ex.name];const last=all&&all.filter(s=>+s.weight||+s.reps||+s.secs||s.done);
+  if(!last||!last.length)return '';
+  if(ex.mode==='rounds'){const d=last.filter(s=>s.secs||s.done);return `Last time: ${d.length} round${d.length===1?'':'s'}${d.some(s=>s.secs)?` (${d.map(s=>s.secs?s.secs+' s':'–').join(', ')})`:''}`;}
+  if(ex.mode==='time'){const w=[...new Set(last.map(s=>+s.secs||0))];return w.length===1?`Last time: ${last.length} × ${w[0]} s`:`Last time: ${last.map(s=>(+s.secs||0)+' s').join(', ')}`;}
+  const ws=[...new Set(last.map(s=>+s.weight||0))];
+  return ws.length===1?`Last time: ${ws[0]?ws[0]+' kg for ':''}${last.map(s=>+s.reps||0).join(', ')}${ws[0]?'':' reps'}`:`Last time: ${last.map(s=>`${+s.weight||0}×${+s.reps||0}`).join(', ')}`;
+}
+const SES_CHECK='<svg class="ic-s sescheck" role="img" aria-label="Done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+function sesRowHtml(ex,ei,heading){ // an exercise that is not open: one line
+  const n=ex.sets.length,done=ex.sets.filter(s=>s.done).length,all=n>0&&done===n;
+  return `${heading?'<div class="seshead">Coming up</div>':''}<button type="button" class="rowitem sesrow exhead${all?' done':''}" data-ex="${ei}" data-sescur="${ei}">
+    ${all?SES_CHECK:''}<span class="rowmain"><span class="rowt en">${esc(ex.name)}</span></span><span class="rows">${all?`${done} set${done===1?'':'s'} done`:done?`${done} of ${n} done`:esc(exTargetText(ex))}</span></button>`;
+}
+function sesCardHtml(ex,ei){ // the open exercise
+  const timed=ex.mode==='time',rounds=ex.mode==='rounds',mode=timed?'time':'reps';
+  const b=SES.bestsFor(ex.name),act=sesActiveSet(ei),editing=!!(SES.edit&&SES.edit.ei===ei&&act===SES.edit.si);
+  const last=lastLine(ex),all=SES.lastMap&&SES.lastMap[ex.name],lastDone=all&&all.filter(s=>+s.weight||+s.reps||+s.secs||s.done);
+  const adv=lastDone&&lastDone.length&&!rounds?(timed?timedAdvice(ex,lastDone):progressionAdvice(ex.name,ex.target,lastDone)):null;
+  const c=exFind(ex.name),unit=rounds?'Round':timed?'Interval':'Set';
+  let topPR=null;
+  const rows=ex.sets.map((s,si)=>{
+    if(si===act){const ph=phFor(ex,si);
+      const f=(key,label,val,phv,mode2)=>`<label class="sesfield">${label}<input type="number" inputmode="${mode2}" data-f="${key}" value="${esc(val??'')}" placeholder="${phv||''}" aria-label="${unit} ${si+1} ${label.toLowerCase()}"></label>`;
+      const fields=rounds?f('secs','Round time in seconds (optional)',s.secs,ph.secs,'numeric')
+        :timed?f('secs','Work (seconds)',s.secs,ph.secs,'numeric')+f('rest','Rest (seconds)',s.rest,ph.rest,'numeric')
+        :`${c&&c.loadType==='bw'&&!+s.weight?'':`<label class="sesfield">Weight (kg)<input type="number" inputmode="decimal" data-f="weight" value="${esc(s.weight??'')}" placeholder="0" aria-label="Set ${si+1} weight, kg"></label>`}
+          <label class="sesfield">${ex.perSide?'Reps per '+sideWord(ex.name):'Reps'}<input type="number" inputmode="numeric" data-f="reps" value="${esc(s.reps??'')}" placeholder="${ph.reps||''}" aria-label="Set ${si+1} reps${ex.perSide?' per '+sideWord(ex.name):''}"></label>`;
+      return `<div class="setrow active" data-si="${si}"><span class="setn">${si+1}</span><div class="sesfields">${fields}</div>
+        <button type="button" class="btn sesdone" data-setdone data-tickset>${editing?`Save ${unit.toLowerCase()} ${si+1}`:`${unit} ${si+1} done`}</button>
+        <div class="sesacts">${editing?`<button type="button" class="btn-quiet sm" data-setundone>Not done yet</button>`:''}<button type="button" class="btn-quiet sm" data-delset>Remove this ${unit.toLowerCase()}</button></div></div>`;}
+    if(s.done){const k=rounds||!b.sessions?null:setPR(s,b,mode);const pr=!!k&&k!=='first';
+      if(pr){const rank={weight:3,e1rm:2,time:2,reps:1}[k]||0;if(!topPR||rank>topPR.rank)topPR={rank,k,s};}
+      return `<button type="button" class="setrow done${pr?' pr':''}" data-setedit="${si}" aria-label="${unit} ${si+1}: ${esc(setText(ex,s))}. Tap to change"><span class="setn">${si+1}</span><span class="setv">${esc(setText(ex,s))}</span>${pr?'<span class="badge">PB</span>':''}${SES_CHECK}</button>`;}
+    return `<div class="setrow plan"><span class="setn">${si+1}</span><span class="setv">${esc(planText(ex,si))}</span></div>`;
   }).join('');
+  const bt=rounds?'':bestText(b,mode);
+  return `<section class="sescard" data-ex="${ei}">
+    <div class="sescard-h exhead"><div class="sescard-t">
+        <button type="button" class="en exlink sesname" data-exhist="${esc(ex.name)}" aria-label="History for ${esc(ex.name)}">${esc(ex.name)}&nbsp;<span class="chev" aria-hidden="true">›</span></button>
+        <div class="sesmeta et">${ex.target?esc(exTargetText(ex)):''}${ex.rest?`${ex.target?' · ':''}rest ${restLabel(ex.rest)}`:''}</div>
+        ${rounds&&ex.items&&ex.items.length?`<div class="sesmeta">Each round: ${esc(itemsLabel(ex.items))}</div>`:''}
+        ${last?`<div class="sesmeta lasthint">${esc(last)}</div>`:c&&c.cues?`<div class="sesmeta">${esc(c.cues)}</div>`:''}
+        ${bt?`<div class="sesmeta">${esc(bt)}</div>`:''}
+        ${adv?`<div class="sesmeta sesadv">${esc(adv)}</div>`:''}
+      </div><button type="button" class="iconbtn" data-exopts="${ei}" aria-label="Swap, move or remove ${esc(ex.name)}" title="Swap, move or remove"><svg class="ic-s" aria-hidden="true"><use href="#i-more"/></svg></button></div>
+    <div class="sets">${rows}</div>
+    <div class="prline${topPR?'':' hidden'}" data-prline="${ei}">${topPR?'Personal best: '+esc(prLabel(topPR.k,topPR.s)):''}</div>
+    ${act<0&&ex.sets.length?`<p class="sesalldone">All ${unit.toLowerCase()}s done.</p>`:''}
+    <button type="button" class="btn-quiet sm" data-addset="${ei}">Add a ${unit.toLowerCase()}</button>
+  </section>`;
 }
-function setRow(ei,si,s,ex,ph){
-  const tick=`<button type="button" class="si${s.done?' on':''}" data-tickset aria-label="Mark set ${si+1} done (starts rest timer)">${si+1}</button>`;
-  if(ex&&ex.mode==='rounds')return `<div class="setrow rounds">${tick}<input type="number" inputmode="numeric" placeholder="${ph&&ph.secs?ph.secs:'time s'}" aria-label="Round ${si+1} time, seconds (optional)" value="${s.secs??''}"><button class="del" data-delset aria-label="Remove round ${si+1}">✕</button></div>`;
-  if(ex&&ex.mode==='time')return `<div class="setrow time">${tick}<input type="number" inputmode="numeric" placeholder="${ph&&ph.secs?ph.secs:'0'}" aria-label="Interval ${si+1}, work seconds" value="${s.secs??''}"><input type="number" inputmode="numeric" placeholder="${ph&&ph.rest?ph.rest:'0'}" aria-label="Interval ${si+1}, rest seconds" value="${s.rest??''}"><button class="del" data-delset aria-label="Remove interval ${si+1}">✕</button></div>`;
-  return `<div class="setrow">${tick}<input type="number" inputmode="decimal" placeholder="0" aria-label="Set ${si+1} weight, kg" value="${s.weight??''}"><input type="number" inputmode="numeric" placeholder="${ph&&ph.reps?ph.reps:'0'}" aria-label="Set ${si+1} reps${ex&&ex.perSide?' per '+sideWord(ex.name):''}" value="${s.reps??''}"><button class="del" data-delset aria-label="Remove set ${si+1}">✕</button></div>`;
-}
-/* PR check for one row against the exercise's pre-session bests; paints the row + the PR line. */
-function paintPR(row,ex,ei){
-  const ins=row.querySelectorAll('input');const mode=ex.mode||'reps';
-  const s=mode==='time'?{secs:ins[0].value,rest:ins[1].value}:mode==='rounds'?{secs:ins[0].value}:{weight:ins[0].value,reps:ins[1].value};
-  const b=SES.bestsFor(ex.name);
-  const k=mode==='rounds'||!b.sessions?null:setPR(s,b,mode==='time'?'time':'reps');
-  row.classList.toggle('pr',!!k&&k!=='first');
-  const line=$(`[data-prline="${ei}"]`);if(!line)return;
-  const prs=[...row.parentElement.querySelectorAll('.setrow.pr')];
-  if(prs.length){let best=null;for(const r of prs){const i2=r.querySelectorAll('input');const s2=mode==='time'?{secs:i2[0].value}:{weight:i2[0].value,reps:i2[1].value};const k2=setPR(s2,b,mode==='time'?'time':'reps');const rank={weight:3,e1rm:2,time:2,reps:1}[k2]||0;if(!best||rank>best.rank)best={rank,k:k2,s:s2};}
-    line.textContent='🏆 PB — '+prLabel(best.k,best.s);line.classList.remove('hidden');}
-  else line.classList.add('hidden');
+function renderSes(){
+  if(!SES)return;const xs=SES.session.exercises,root=$('#woBody');if(!root)return;
+  if(SES.cur>=xs.length)SES.cur=Math.max(0,xs.length-1);
+  $('#sesTitle').innerHTML=`<b>${esc(dayName(SES.session.title))}</b><span class="xs muted" id="sesMeta">${esc(sesMetaText())}</span>`;
+  root.innerHTML=xs.length?xs.map((ex,ei)=>ei===SES.cur?sesCardHtml(ex,ei):sesRowHtml(ex,ei,ei===SES.cur+1)).join('')
+    :`<p class="scr-empty">No exercises yet. Add the first one below.</p>`;
+  const allDone=xs.length>0&&xs.every(ex=>ex.sets.length>0&&ex.sets.every(s=>s.done));
+  const sv=$('#woSave');if(sv)sv.className=allDone?'btn':'btn-quiet'; // Finish becomes the main button once everything is done
 }
 function wireSession(){
   const{session,lastMap,drafting}=SES;
   const root=$('#woBody');
   const live=()=>SES&&SES.session===session;
-  const collect=()=>{ // DOM → session (single source of truth for save, draft, and redraws)
-    session.date=$('#woDate').value;session.notes=$('#woNotes').value.trim();
-    session.exercises.forEach((ex,ei)=>{const rows=$$(`[data-ex="${ei}"] .sets .setrow`,root);
-      ex.sets=rows.map(r=>{const ins=r.querySelectorAll('input');const done=r.querySelector('[data-tickset]').classList.contains('on');
-        return ex.mode==='time'?{secs:ins[0].value,rest:ins[1].value,done}:ex.mode==='rounds'?{secs:ins[0].value,done}:{weight:ins[0].value,reps:ins[1].value,done};});});
-  };
+  const collect=()=>{session.date=$('#woDate').value||session.date;session.notes=$('#woNotes').value.trim();}; // sets are written as you type
   let draftT=null,dirty=false;
-  const saveDraft=async()=>{if(!drafting||!live()||!document.body.contains(root))return;collect();dirty=false;await idbPut('kv',{k:'woDraft',v:session});};
+  const saveDraft=async()=>{if(!drafting||!live())return;collect();dirty=false;await idbPut('kv',{k:'woDraft',v:session});};
   const saveDraftSoon=()=>{if(!drafting)return;session.lastAct=Date.now();dirty=true;clearTimeout(draftT);draftT=setTimeout(saveDraft,400);};
-  // leaving the screen (‹ Train, tab hidden) must not lose the last 400 ms of typing
+  // leaving the screen (back, tab hidden) must not lose the last 400 ms of typing
   SES.flush=async()=>{clearTimeout(draftT);if(dirty)await saveDraft();};
-  const paintBeat=(row,ex)=>{ // beat-last-session highlight: volt row when this set beats last time's same set
-    const sets=row.parentElement;if(!sets.classList.contains('sets'))return;
-    const si=[...sets.children].indexOf(row);
-    const prev=((lastMap&&lastMap[ex.name])||[])[si];
-    const ins=row.querySelectorAll('input');
-    if(ex.mode==='time'){const sv=+ins[0].value||0,rv=+ins[1].value||0;
-      row.classList.toggle('beat',!!(prev&&sv&&(sv>+(prev.secs||0)||(sv===+(prev.secs||0)&&rv&&+(prev.rest||0)&&rv<+prev.rest))));return;}
-    if(ex.mode==='rounds')return;
-    const w=+ins[0].value||0,r=+ins[1].value||0;
-    row.classList.toggle('beat',!!(prev&&w&&r&&(w>+prev.weight||(w===+prev.weight&&r>+prev.reps))));
-  };
-  // structural changes (swap / remove / move / delete a set) go: collect → mutate session → redraw
-  const redraw=()=>{root.innerHTML=sesBodyHtml();
-    session.exercises.forEach((ex,ei)=>$$(`[data-ex="${ei}"] .sets .setrow`,root).forEach(row=>{if(row.querySelector('[data-tickset]').classList.contains('on')){paintBeat(row,ex);paintPR(row,ex,ei);}}));
-    saveDraftSoon();};
-  const showEx=i=>requestAnimationFrame(()=>{const el=root.querySelector(`[data-ex="${i}"]`);if(!el)return;el.scrollIntoView({block:'center',behavior:reducedMotion()?'auto':'smooth'});
-    const b=el.querySelector('[data-exopts]');if(b)b.focus({preventScroll:true});});
+  const redraw=()=>{renderSes();saveDraftSoon();};
+  const focusOn=sel=>requestAnimationFrame(()=>{const el=root.querySelector(sel);if(el)el.focus({preventScroll:true});});
+  const showCur=()=>requestAnimationFrame(()=>{const el=root.querySelector('.sescard');if(el)el.scrollIntoView({block:'start',behavior:reducedMotion()?'auto':'smooth'});});
   const lastSetsOf=name=>{const h=exerciseHistory(SES.workouts,name,{before:session.date,excludeId:session.id,ts:session.ts});return h.length?h[h.length-1].sets:null;};
   // a session exercise for `name`: from the plan if it is there, else from the catalog; a swap keeps the
   // target/rest/set count of the exercise it replaces; weights prefill from that exercise's own last session
@@ -145,44 +162,54 @@ function wireSession(){
       sets:Array.from({length:n},(_,i)=>mode==='time'?{secs:'',rest:''}:mode==='rounds'?{secs:''}:{weight:prev&&prev[i]?prev[i].weight:'',reps:''})};
   };
   SES.act={
-    add:name=>{collect();const ex=newEx(name);session.exercises.push(ex);redraw();toast(`${ex.name} added`);showEx(session.exercises.length-1);},
-    swap:(ei,name)=>{collect();const old=session.exercises[ei];if(!old)return;const ex=newEx(name,old);session.exercises[ei]=ex;redraw();showEx(ei);
-      toastAction(`Swapped to ${ex.name}`,'Undo',()=>{if(!live())return;collect();const i=session.exercises.indexOf(ex);if(i<0)return;session.exercises[i]=old;redraw();});},
-    remove:ei=>{collect();const old=session.exercises.splice(ei,1)[0];if(!old)return;redraw();
-      toastAction(`${old.name} removed`,'Undo',()=>{if(!live())return;collect();session.exercises.splice(Math.min(ei,session.exercises.length),0,old);redraw();showEx(Math.min(ei,session.exercises.length-1));});},
-    move:(ei,dir)=>{const j=ei+dir,a=session.exercises;if(j<0||j>=a.length)return;collect();[a[ei],a[j]]=[a[j],a[ei]];redraw();showEx(j);},
+    add:name=>{collect();const ex=newEx(name);session.exercises.push(ex);SES.cur=session.exercises.length-1;SES.edit=null;redraw();toast(`${ex.name} added`);showCur();},
+    swap:(ei,name)=>{collect();const old=session.exercises[ei];if(!old)return;const ex=newEx(name,old);session.exercises[ei]=ex;SES.cur=ei;SES.edit=null;redraw();focusOn('[data-exopts]');
+      toastAction(`Swapped to ${ex.name}`,'Undo',()=>{if(!live())return;const i=session.exercises.indexOf(ex);if(i<0)return;session.exercises[i]=old;SES.cur=i;SES.edit=null;redraw();});},
+    remove:ei=>{collect();const old=session.exercises.splice(ei,1)[0];if(!old)return;if(SES.cur>ei||SES.cur>=session.exercises.length)SES.cur=Math.max(0,SES.cur-1);SES.edit=null;redraw();focusOn('.sescard [data-exopts], #woAddEx');
+      toastAction(`${old.name} removed`,'Undo',()=>{if(!live())return;const i=Math.min(ei,session.exercises.length);session.exercises.splice(i,0,old);SES.cur=i;SES.edit=null;redraw();showCur();});},
+    move:(ei,dir)=>{const j=ei+dir,a=session.exercises;if(j<0||j>=a.length)return;collect();[a[ei],a[j]]=[a[j],a[ei]];if(SES.cur===ei)SES.cur=j;else if(SES.cur===j)SES.cur=ei;SES.edit=null;redraw();showCur();focusOn('[data-exopts]');},
+  };
+  const blank=ex=>ex.mode==='time'?{secs:'',rest:''}:ex.mode==='rounds'?{secs:''}:{weight:'',reps:''};
+  const markDone=()=>{
+    const ei=SES.cur,ex=session.exercises[ei],si=sesActiveSet(ei);if(!ex||si<0)return;
+    const s=ex.sets[si],ph=phFor(ex,si),wasEdit=!!(SES.edit&&SES.edit.ei===ei),unit=ex.mode==='rounds'?'Round':ex.mode==='time'?'Interval':'Set';
+    // an empty field takes what was planned (same as last time)
+    if(ex.mode==='time'){if(!+s.secs&&+ph.secs)s.secs=String(ph.secs);if(!+s.rest&&+ph.rest)s.rest=String(ph.rest);}
+    else if(ex.mode==='reps'&&!+s.reps&&+ph.reps)s.reps=String(ph.reps);
+    if(ex.mode==='reps'&&!+s.reps&&!wasEdit){toast('Enter the reps you did');focusOn('.setrow.active input[data-f="reps"]');return;}
+    s.done=true;SES.edit=null;
+    if(!wasEdit){
+      const nxt=ex.sets[si+1];if(nxt&&!nxt.done&&ex.mode==='reps'&&!+nxt.weight&&+s.weight)nxt.weight=s.weight; // the next set starts at the same weight
+      // timed exercises rest for THIS interval's rest value (so cutting 20 → 15 s takes effect at once)
+      const rsec=ex.mode==='time'?(+s.rest||ex.rest||30):ex.mode==='rounds'?(ex.rest||45):(ex.rest||90);
+      buzz();startRest(rsec);
+      const b=SES.bestsFor(ex.name),k=ex.mode==='rounds'||!b.sessions?null:setPR(s,b,ex.mode==='time'?'time':'reps');
+      if(k&&k!=='first')toast('Personal best: '+prLabel(k,s));
+      // every set of this exercise done → open the next exercise that still has sets to do
+      if(ex.sets.every(x=>x.done)){const n=session.exercises.findIndex((e,i)=>i>ei&&e.sets.some(x=>!x.done));if(n>=0)SES.cur=n;}
+    }
+    redraw();focusOn('[data-setdone], #woSave');
   };
   root.addEventListener('click',e=>{
-    const a=e.target.closest('[data-addset]');
-    if(a){const ei=+a.dataset.addset;const ex=session.exercises[ei];const setsDiv=root.querySelector(`[data-ex="${ei}"] .sets`);
-      const si=setsDiv.children.length;
-      setsDiv.insertAdjacentHTML('beforeend',setRow(ei,si,ex.mode==='time'?{secs:'',rest:''}:ex.mode==='rounds'?{secs:''}:{weight:'',reps:''},ex,phFor(ex,si)));
-      saveDraftSoon();return;}
-    const tk=e.target.closest('[data-tickset]');
-    if(tk){const on=tk.classList.toggle('on');
-      const row=tk.closest('.setrow');const ex=session.exercises[+tk.closest('[data-ex]').dataset.ex];
-      if(on){ // tick = "done as planned": materialize the greyed-in suggestion, then rest
-        row.querySelectorAll('input').forEach(inp=>{if(!inp.value&&+inp.placeholder)inp.value=inp.placeholder;});
-        // timed exercises rest for THIS interval's rest value (so cutting 20 → 15 s takes effect immediately)
-        const rsec=ex.mode==='time'?(+row.querySelectorAll('input')[1].value||ex.rest||30):ex.mode==='rounds'?(ex.rest||45):(ex.rest||90);
-        buzz();startRest(rsec);
-        paintBeat(row,ex);paintPR(row,ex,+tk.closest('[data-ex]').dataset.ex);}
-      saveDraftSoon();return;}
-    const d=e.target.closest('[data-delset]');
-    if(d){ // remove immediately, offer Undo (no confirm dialog)
-      const ei=+d.closest('[data-ex]').dataset.ex,si=[...d.closest('.sets').children].indexOf(d.closest('.setrow'));
-      collect();const ex=session.exercises[ei];const gone=ex.sets.splice(si,1)[0];redraw();
-      {const ab=root.querySelector(`[data-addset="${ei}"]`);if(ab)ab.focus({preventScroll:true});}
-      toastAction(`${ex.mode==='time'?'Interval':ex.mode==='rounds'?'Round':'Set'} ${si+1} removed`,'Undo',()=>{if(!live()||!session.exercises.includes(ex))return;collect();ex.sets.splice(Math.min(si,ex.sets.length),0,gone);redraw();});
+    const t=e.target;
+    if(t.closest('[data-setdone]')){markDone();return;}
+    const cur=t.closest('[data-sescur]');if(cur){SES.cur=+cur.dataset.sescur;SES.edit=null;renderSes();showCur();focusOn('.sesname');return;}
+    const ed=t.closest('[data-setedit]');if(ed){SES.edit={ei:SES.cur,si:+ed.dataset.setedit};renderSes();focusOn('.setrow.active input');return;}
+    if(t.closest('[data-setundone]')){const ex=session.exercises[SES.cur],si=sesActiveSet(SES.cur);if(ex&&si>=0){ex.sets[si].done=false;SES.edit=null;redraw();focusOn('[data-setdone]');}return;}
+    const a=t.closest('[data-addset]');
+    if(a){const ex=session.exercises[+a.dataset.addset];const lastS=ex.sets[ex.sets.length-1],ns=blank(ex);
+      if(ex.mode==='reps'&&lastS&&+lastS.weight)ns.weight=lastS.weight;ex.sets.push(ns);SES.edit=null;redraw();focusOn('[data-setdone]');return;}
+    if(t.closest('[data-delset]')){ // remove at once, offer Undo (no confirm dialog)
+      const ei=SES.cur,ex=session.exercises[ei],si=sesActiveSet(ei);if(!ex||si<0)return;
+      const gone=ex.sets.splice(si,1)[0],unit=ex.mode==='time'?'Interval':ex.mode==='rounds'?'Round':'Set';SES.edit=null;redraw();focusOn('[data-setdone], [data-addset]');
+      toastAction(`${unit} ${si+1} removed`,'Undo',()=>{if(!live()||!session.exercises.includes(ex))return;ex.sets.splice(Math.min(si,ex.sets.length),0,gone);SES.cur=session.exercises.indexOf(ex);SES.edit=null;redraw();});
       return;}
-    const o=e.target.closest('[data-exopts]');if(o){exOptionsModal(+o.dataset.exopts);return;}
+    const o=t.closest('[data-exopts]');if(o){exOptionsModal(+o.dataset.exopts);return;}
   });
-  root.addEventListener('input',e=>{
-    if(!e.target.matches('.setrow input'))return;
-    saveDraftSoon();
-    const exEl=e.target.closest('[data-ex]');if(!exEl)return;
-    const row=e.target.closest('.setrow');const ex=session.exercises[+exEl.dataset.ex];
-    paintBeat(row,ex);paintPR(row,ex,+exEl.dataset.ex);
+  root.addEventListener('input',e=>{ // typing writes straight into the session
+    const inp=e.target.closest('.setrow.active input[data-f]');if(!inp)return;
+    const ex=session.exercises[SES.cur],si=sesActiveSet(SES.cur);if(!ex||si<0)return;
+    ex.sets[si][inp.dataset.f]=inp.value;saveDraftSoon();
   });
   $('#woDate').addEventListener('change',saveDraftSoon);
   $('#woNotes').addEventListener('input',saveDraftSoon);
@@ -203,9 +230,8 @@ function wireSession(){
     SESDONE=sessionDoneInfo(session,prs,drafting); // summary card on Train (sets, load, PBs, plan changes)
     curDate=session.date;SES=null;go(drafting?'train':'history');renderToday();};
   $('#woSave').onclick=finish;$('#sesFinish').onclick=finish;
-  // NOTE: deliberately no saveDraft() here. Merely *opening* a day used to write a
-  // draft, so an accidental tap left a phantom "unfinished session" that nagged you.
-  // The draft is created by the first real input (keystroke, tick, added set).
+  // NOTE: deliberately no saveDraft() here. Merely opening a workout used to write a draft, so an
+  // accidental tap left a phantom "unfinished session". The draft is created by the first real input.
 }
 /* ---------- Exercise options + picker (bottom sheets opened from the logger) ---------- */
 function exOptionsModal(ei){
@@ -335,17 +361,17 @@ function planExFromSession(e){ // a plan exercise from what was just logged (tar
 function restLabel(sec){sec=Math.max(0,Math.round(+sec||0)); // always a number: this text goes into the page unescaped
   return sec>=60?`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`:`${sec} s`;}
 let restInt=null;
-function startRest(sec){
+function startRest(sec){ // the bar at the bottom: "Resting 1:32" + Skip rest
   clearInterval(restInt);const el=$('#restTimer');if(!el)return;
   const end=Date.now()+sec*1000; // timestamp-based: survives the phone freezing timers while locked
   const paint=()=>{
     const t=Math.max(0,Math.round((end-Date.now())/1000));
-    if(t<=0){clearInterval(restInt);el.classList.add('hidden');buzz();toast('Rest done — next set 💪');return;}
-    el.textContent=`⏱ Rest ${Math.floor(t/60)}:${String(t%60).padStart(2,'0')} — tap to skip`;
+    if(t<=0){clearInterval(restInt);el.classList.add('hidden');buzz();toast('Rest done. Next set.');return;}
+    $('#restClock').textContent=`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
   };
   el.classList.remove('hidden');paint();
   restInt=setInterval(paint,500);
-  el.onclick=()=>{clearInterval(restInt);el.classList.add('hidden');};
+  $('#restSkip').onclick=()=>{clearInterval(restInt);el.classList.add('hidden');};
 }
 async function openWorkout(id){const w=await idbGet('workouts',id);if(!w)return toast('That session no longer exists');if(isActivity(w))return activityModal(id);const all=(await idbGetAll('workouts')).filter(x=>!isActivity(x)&&x.dayKey===w.dayKey&&(!x.planId||!w.planId||x.planId===w.planId)&&x.date<w.date).sort((a,b)=>a.date<b.date?1:-1);const lastMap={};if(all[0])all[0].exercises.forEach(e=>lastMap[e.name]=e.sets);drawSession(w,lastMap,false);}
 // Screen wake lock: keep the phone awake while a session is open.

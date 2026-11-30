@@ -83,7 +83,7 @@ async function signIn(p, email, pass, up = false) {
     ok(await page.evaluate(() => idbGetAll('measurements').then(a => a.length === 1 && a[0].weight === 82.5)), 'measurement saved');
     await page.evaluate(() => go('train')); await page.locator('#view-train [data-startday]').first().dispatchEvent('click'); await page.waitForSelector('#view-session:not(.hidden)');
     await page.fill('#view-session .setrow input[aria-label="Set 1 weight, kg"]', '60'); await page.fill('#view-session .setrow input[aria-label^="Set 1 reps"]', '5');
-    await page.click('#woSave', { force: true }); await page.waitForTimeout(400);
+    await page.$eval('#woSave',b=>b.click()); await page.waitForTimeout(400);
     ok(await page.evaluate(() => idbGetAll('workouts').then(a => a.length === 1)), 'workout saved');
     await page.evaluate(() => syncNow()); await page.waitForTimeout(200);
     const cloudA = records.get('uid-a@x.com');

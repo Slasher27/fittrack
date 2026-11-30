@@ -31,8 +31,9 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  ok(await p.evaluate(()=>PROG.days.A.ex.find(e=>e.name==='Back Squat').target==='4 × 5'),'bilateral unchanged');
  ok(await p.evaluate(()=>sideWord('Concentration Curl')==='arm'&&sideWord('DB Row')==='arm'&&sideWord('Step-up')==='leg'&&sideWord('Side Plank')==='side'),'sideWord picks arm / leg / side');
  await p.evaluate(()=>go('train'));await p.evaluate(()=>startSession('A'));await p.waitForSelector('#view-session:not(.hidden) #woSave');
- const hdr=await p.textContent('#view-session [data-ex="4"]');
- ok(/3 × 10 per leg/.test(hdr)&&/REPS \/ LEG/.test(hdr),'logger header + column say per leg');
+ await p.click('[data-sescur="4"]');await p.waitForTimeout(200);
+ const hdr=await p.textContent('#view-session .sescard[data-ex="4"]');
+ ok(/3 × 10 per leg/.test(hdr)&&/Reps per leg/.test(hdr),'recorder target and field label say per leg');
  await p.evaluate(()=>go('train'));
  console.log('C. library view');
  await p.locator('#libBtn').first().dispatchEvent('click');await p.waitForSelector('#libQ');

@@ -756,3 +756,56 @@ body:has(#modalRoot .modal) .toast,body:has(#dialogRoot .dlg) .toast{top:calc(16
 /* history */
 .histmonth{flex-direction:column;align-items:flex-start;gap:2px}
 #trainWeek summary{min-height:44px;display:flex;align-items:center}
+
+/* ============================================================================
+   WORKOUT RECORDER (rebuilt): one exercise open, one "Set done" button.
+   ========================================================================== */
+body.session-mode .app-header{display:none}
+body.session-mode .scrbar{bottom:env(safe-area-inset-bottom)}
+#view-session{min-height:100dvh}
+#view-session .sesbar{top:0;padding:var(--sp-2) 0 var(--sp-3);margin-bottom:var(--sp-3)}
+#sesTitle{text-align:left}
+#woBody{display:flex;flex-direction:column}
+.seshead{margin:var(--sp-5) 0 0;font-size:var(--fs-caption);font-weight:600;color:var(--muted)}
+.sesrow{min-height:56px}
+.sesrow.done .rowt{color:var(--muted)}
+.sescheck{flex:none;color:var(--brand)}
+.sescard{display:flex;flex-direction:column;gap:var(--sp-4);margin:var(--sp-3) 0;padding:var(--sp-5);background:var(--card);border-radius:var(--r-lg);scroll-margin-top:84px}
+.sescard-h{display:flex;align-items:flex-start;gap:var(--sp-3);margin:0}
+.sescard-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-1)}
+.sesname{align-self:flex-start;padding:0;background:none;border:none;color:var(--ink);font-family:var(--font-display);font-size:var(--fs-2xl);font-weight:700;line-height:1.1;text-align:left;overflow-wrap:anywhere;cursor:pointer;min-height:44px}
+.sesmeta{margin:0;font-size:var(--fs-body);color:var(--muted);text-transform:none;letter-spacing:0;font-weight:400;line-height:1.4}
+.sesmeta.lasthint{color:var(--muted);font-weight:400;font-size:var(--fs-body)}
+.sesadv{color:var(--ink)}
+.sescard .sets{display:flex;flex-direction:column;gap:var(--sp-2)}
+.sescard .setrow{display:flex;align-items:center;gap:var(--sp-3);margin:0;width:100%;text-align:left;font:inherit;color:var(--ink)}
+.setn{flex:none;width:24px;font-family:var(--font-display);font-size:var(--fs-lg);font-weight:700;color:var(--muted)}
+.setv{flex:1;min-width:0}
+.sescard .setrow.done{min-height:52px;padding:0;background:none;border:none;cursor:pointer}
+.sescard .setrow.done .setv{font-family:var(--font-display);font-size:var(--fs-xl);font-weight:700}
+.sescard .setrow.plan{min-height:44px;color:var(--muted)}
+.sescard .setrow.active{flex-wrap:wrap;align-items:flex-end;padding:var(--sp-2) 0}
+.sescard .setrow.active .setn{color:var(--ink);padding-bottom:var(--sp-4)}
+.sesfields{flex:1;min-width:0;display:flex;gap:var(--sp-3)}
+.sesfield{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-1);font-size:var(--fs-caption);font-weight:600;color:var(--muted)}
+.sesfield input{width:100%;min-height:56px;padding:var(--sp-2);background:var(--bg);border:1px solid var(--line2);border-radius:var(--r-md);
+  font-family:var(--font-display);font-size:var(--fs-2xl);font-weight:700;text-align:center;color:var(--ink)}
+.sesdone{flex:1 0 100%;min-height:56px}
+.sesacts{flex:1 0 100%;display:flex;gap:var(--sp-2);justify-content:flex-end}
+.sescard .prline{margin:0;font-size:var(--fs-body);color:var(--brand)}
+.sesalldone{margin:0;font-size:var(--fs-body);color:var(--muted)}
+.sescard>.btn-quiet.sm{align-self:flex-start}
+#view-session .sesadd{margin-top:var(--sp-5)}
+.sesmore{margin:var(--sp-4) 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.sesmore summary{min-height:52px;display:flex;align-items:center;font-size:var(--fs-body);font-weight:600;cursor:pointer;list-style:none}
+.sesmore summary::-webkit-details-marker{display:none}
+.sesmore[open]{padding-bottom:var(--sp-4)}
+#view-session #woSave{margin-bottom:var(--sp-6)}
+.sesrest{display:flex;align-items:center;gap:var(--sp-3)}
+.sesrest.hidden{display:none}
+.sesrest-t{flex:1;display:flex;flex-direction:column;line-height:1.1;font-size:var(--fs-caption);color:var(--muted)}
+.sesrest-t b{font-family:var(--font-display);font-size:var(--fs-2xl);color:var(--ink)}
+.sesrow .en{font-family:var(--font-body);font-size:var(--fs-body);font-weight:600;letter-spacing:0}
+.sescard .sesmeta.et{text-transform:none;letter-spacing:0;font-size:var(--fs-body);font-weight:400;color:var(--muted)}
+.sesacts .btn-quiet{border-color:transparent;color:var(--muted);padding:0 var(--sp-2)}
+body.session-mode .toast{bottom:calc(104px + env(safe-area-inset-bottom))}

@@ -19,11 +19,12 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  ok(await p.evaluate(()=>idbGet('plans','plan-default').then(pl=>!pl.days.A.ex[0].tgt)),'migration did NOT write back to the store (LWW safety)');
  console.log('D. logger renders circuit rounds and saves them');
  await p.evaluate(()=>go('train'));await p.evaluate(()=>startSession('A'));await p.waitForSelector('#view-session:not(.hidden) #woSave');
- ok(await p.$$eval('#view-session [data-ex="2"] .sets .setrow.rounds',r=>r.length===3),'3 round rows for the circuit');
+ await p.click('[data-sescur="2"]');await p.waitForTimeout(200);
+ ok(await p.$$eval('#view-session .sescard[data-ex="2"] .sets .setrow',r=>r.length===3)&&(await p.textContent('#view-session [data-setdone]')).includes('Round 1 done'),'3 rounds for the circuit, logged as rounds');
  ok((await p.textContent('#view-session [data-ex="2"]')).includes('Each round: Plank 40 s · Dead Bug 10/side · Hanging Knee Raise 10'),'circuit items shown in the header');
- await p.click('#view-session [data-ex="2"] .sets .setrow:nth-child(1) [data-tickset]',{force:true});
+ await p.click('#view-session [data-tickset]');await p.waitForTimeout(200);await p.click('[data-sescur="0"]');await p.waitForTimeout(200);
  await p.fill('#view-session [data-ex="0"] .setrow input[aria-label="Set 1 weight, kg"]','100');await p.fill('#view-session [data-ex="0"] .setrow input[aria-label^="Set 1 reps"]','5');
- await p.click('#woSave',{force:true});await p.waitForTimeout(300);
+ await p.$eval('#woSave',b=>b.click());await p.waitForTimeout(300);
  const w=await p.evaluate(()=>idbGetAll('workouts').then(a=>a[0]));
  ok(w&&w.exercises[2].mode==='rounds'&&w.exercises[2].sets[0].done===true&&w.exercises[2].items.length===3,'saved session keeps rounds mode, done tick and items');
  ok(w.exercises[0].tgt&&w.exercises[0].tgt.sets===5,'saved session carries structured tgt');
