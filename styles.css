@@ -102,7 +102,7 @@ button{font-family:inherit;cursor:pointer}
 /* ---------- views ---------- */
 .view{padding:var(--sp-5) var(--sp-4) var(--sp-8);max-width:680px;margin:0 auto}
 h2.vt{
-  font-family:var(--font-display);font-size:var(--fs-2xl);font-weight:700;margin:2px 0 var(--sp-4);
+  font-family:var(--font-display);font-size:var(--fs-xl);font-weight:700;line-height:1.15;margin:2px 0 var(--sp-4);
   letter-spacing:.05em;text-transform:uppercase;
 }
 
@@ -560,3 +560,54 @@ body.session-mode .view{padding-bottom:var(--sp-10)}
 .waterbar i{display:block;height:100%;background:var(--f);border-radius:6px;transition:width .3s}
 .waterbtns{display:flex;gap:var(--sp-2);margin-top:var(--sp-3)}
 .waterbtns .pillbtn{flex:1}
+
+/* ---------- logger: options, picker, undo toast, finish summary ---------- */
+.exhead .en{flex:1;min-width:0}
+.exhead .et{flex-basis:100%}
+.exopts{flex:none}
+.sesadd{margin-top:var(--sp-4)}
+.btn:disabled{opacity:.45;cursor:default}
+.exlink{overflow-wrap:anywhere}
+.optlist{display:grid;gap:var(--sp-2);margin-top:var(--sp-3)}
+.picklist{margin-top:var(--sp-3)}
+.pickrow{min-height:56px}
+/* centred with gutters so long text gets the full width; only the Undo button takes taps */
+.toast{left:var(--sp-4);right:var(--sp-4);width:fit-content;max-width:calc(100% - 2 * var(--sp-4));margin:0 auto;transform:none}
+.toast.show{transform:translateY(-4px)}
+.toast.act{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4)}
+.toast.act .toastbtn{pointer-events:auto;flex:none}
+.toastbtn{min-height:44px;min-width:64px;padding:0 var(--sp-3);background:none;border:1px solid currentColor;border-radius:var(--r-sm);color:inherit;font-size:var(--fs-caption);font-weight:800}
+.sesdone{border-color:var(--volt)}
+.sesdone-t{font-family:var(--font-display);font-size:var(--fs-xl);letter-spacing:.03em;margin:0}
+.sesdone-s{margin:0 0 var(--sp-3)}
+.kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kpis.k4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:379px){.kpis.k4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sesdone-pb{list-style:none;margin:var(--sp-3) 0 0;padding:0;font-size:var(--fs-caption)}
+.sesdone-pb li{padding:var(--sp-1) 0}
+.sesdone-plan{margin-top:var(--sp-4);padding-top:var(--sp-3);border-top:1px solid var(--line)}
+.sesdone-plan p{margin:0 0 var(--sp-3)}
+.sesdone-plan .btn{width:100%}
+
+/* ---------- sub-screen header: icon back button · title · optional action, on one row ---------- */
+.subhead{display:flex;align-items:center;gap:var(--sp-3);margin-bottom:var(--sp-4)}
+.subhead .vt{flex:1;min-width:0;margin:0}
+.subhead .pillbtn{flex:none}
+.iconbtn{flex:none;width:44px;height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;
+  background:var(--soft);border:1px solid var(--line);border-radius:var(--r-md);color:var(--ink)}
+.iconbtn:hover{border-color:var(--line2);color:var(--brand)}
+
+/* ---------- header account menu (one button: Settings · About my plan · Invite) ---------- */
+.acct{position:relative}
+.acctmenu{position:absolute;right:0;top:calc(100% + var(--sp-2));z-index:40;min-width:230px;display:grid;gap:2px;
+  padding:var(--sp-1);background:var(--modal-bg);border:1px solid var(--line2);border-radius:var(--r-md)}
+.acctmenu button{display:flex;align-items:center;gap:var(--sp-3);min-height:48px;padding:0 var(--sp-3);
+  background:none;border:none;border-radius:var(--r-sm);color:var(--ink);font-size:var(--fs-body);font-weight:600;text-align:left}
+.acctmenu button:hover,.acctmenu button:focus-visible{background:var(--soft)}
+.acctmenu svg{color:var(--muted)}
+
+/* ---------- in-app confirm / prompt dialog (never the browser's) ---------- */
+.dlg-bg{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:var(--sp-5);background:rgba(4,6,5,.7)}
+.dlg{width:100%;max-width:400px;padding:var(--sp-5);background:var(--modal-bg);border:1px solid var(--line2);border-radius:var(--r-lg)}
+.dlg-msg{margin:0;font-size:var(--fs-body);font-weight:600;line-height:1.45;white-space:pre-line}
+.dlg .btnrow{margin-top:var(--sp-5)}

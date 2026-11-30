@@ -2,7 +2,7 @@ const {chromium}=require('playwright');const SB='https://mock.supabase.co';
 (async()=>{
  const b=await chromium.launch();let fails=0;
  for(const vp of [{width:320,height:700},{width:390,height:844},{width:1280,height:900}]){
-  const ctx=await b.newContext({viewport:vp,serviceWorkers:'block'});const p=await ctx.newPage();const errs=[];
+  const ctx=await b.newContext({viewport:vp,serviceWorkers:'block'});const p=await require('./dlg')(await ctx.newPage());const errs=[];
   p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errs.push(m.text());});
   await p.route('**/app/config.js',r=>r.fulfill({contentType:'application/javascript',body:`export const CONFIG={supabaseUrl:'${SB}',supabaseKey:'k'};`}));
   await p.route(SB+'/**',route=>{const req=route.request();const path=new URL(req.url()).pathname;const json=(s,b)=>route.fulfill({status:s,contentType:'application/json',body:JSON.stringify(b)});

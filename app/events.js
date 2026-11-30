@@ -25,8 +25,15 @@ function go(view){
 }
 
 /* ---------- global events ---------- */
+function acctMenu(open){const m=$('#acctMenu'),b=$('#acctBtn');if(!m||!b)return;
+  if(open){const inv=$('#acctInvite');if(inv)inv.classList.toggle('hidden',!(window.authSignedIn&&authSignedIn()));} // inviting needs an account
+  m.classList.toggle('hidden',!open);b.setAttribute('aria-expanded',open?'true':'false');}
 document.addEventListener('click',async e=>{
   const t=e.target;
+  // header account menu: the button toggles it; any other tap closes it (its items fall through to their own handlers)
+  if(t.closest('#acctBtn')){acctMenu($('#acctMenu').classList.contains('hidden'));return;}
+  if(!$('#acctMenu').classList.contains('hidden'))acctMenu(false);
+  if(t.closest('#acctInvite')){inviteModal();return;}
   const nav=t.closest('[data-nav]');if(nav){go(nav.dataset.nav);return;}
   const q=t.closest('[data-quick]');if(q){const k=q.dataset.quick;if(k==='food'){go('food');foodSeg='library';renderFood();}else if(k==='meal'){go('food');foodSeg='meals';renderFood();}else if(k==='weight')addMeasureModal();else if(k==='train')go('train');return;}
   const seg=t.closest('[data-fseg]');if(seg){foodSeg=seg.dataset.fseg;renderFood();return;}
@@ -34,8 +41,8 @@ document.addEventListener('click',async e=>{
   if(t.closest('#offBackBtn')){renderFood();return;}
   const oa=t.closest('[data-offadd]');if(oa){addOffFood(+oa.dataset.offadd);return;}
   // inner action buttons first — they live inside clickable [data-logfood]/[data-logmeal] rows
-  const df=t.closest('[data-delfood]');if(df){if(confirm('Delete this food?')){await idbDel('foods',df.dataset.delfood);renderFood();}return;}
-  const dm=t.closest('[data-delmeal]');if(dm){if(confirm('Delete this meal?')){await idbDel('meals',dm.dataset.delmeal);renderFood();}return;}
+  const df=t.closest('[data-delfood]');if(df){if(await uiConfirm('Delete this food?',{ok:'Delete',danger:true})){await idbDel('foods',df.dataset.delfood);renderFood();}return;}
+  const dm=t.closest('[data-delmeal]');if(dm){if(await uiConfirm('Delete this meal?',{ok:'Delete',danger:true})){await idbDel('meals',dm.dataset.delmeal);renderFood();}return;}
   const em=t.closest('[data-editmeal]');if(em){buildMealModal(em.dataset.editmeal);return;}
   const er=t.closest('[data-editrecipe]');if(er){recipeModal(er.dataset.editrecipe);return;}
   const lf=t.closest('[data-logfood]');if(lf){logFoodModal(lf.dataset.logfood);return;}
@@ -58,7 +65,7 @@ document.addEventListener('click',async e=>{
   const cr=t.closest('[data-crange]');if(cr){chartRange=+cr.dataset.crange;
     $$('[data-crange]').forEach(b=>b.classList.toggle('on',b===cr));renderBody();return;}
   const eme=t.closest('[data-editmeas]');if(eme){addMeasureModal(eme.dataset.editmeas);return;}
-  const dme=t.closest('[data-delmeas]');if(dme){if(confirm('Delete measurement?')){await idbDel('measurements',dme.dataset.delmeas);renderBody();}return;}
+  const dme=t.closest('[data-delmeas]');if(dme){if(await uiConfirm('Delete this measurement?',{ok:'Delete',danger:true})){await idbDel('measurements',dme.dataset.delmeas);renderBody();}return;}
   const ph=t.closest('[data-photo]');if(ph){viewPhotoModal(ph.dataset.photo);return;}
   const dp=t.closest('[data-delphoto]');if(dp){await idbDel('photos',dp.dataset.delphoto);deletePhotoRemote(dp.dataset.delphoto);closeModal();renderPhotos();return;}
   const edd=t.closest('[data-editday]');if(edd){editDayModal(edd.dataset.editday);return;}
@@ -68,7 +75,8 @@ document.addEventListener('click',async e=>{
   if(t.closest('#gymBack')){go('train');return;}
   if(t.closest('#libBtn')){go('library');return;}
   if(t.closest('#libBack')){go('train');return;}
-  if(t.closest('#sesBack')){go('train');return;}
+  if(t.closest('#sesBack')){if(SES&&SES.flush)await SES.flush();go('train');return;}
+  const sdn=t.closest('[data-sesdone]');if(sdn){sessionDoneAction(sdn.dataset.sesdone);return;}
   if(t.closest('#exhBack')){if(exhistFrom==='session'&&SES){go('session');}else go(exhistFrom&&exhistFrom!=='exhist'?exhistFrom:'train');return;}
   if(t.closest('[data-adaptapply]')){applyAdaptSwaps();return;}
   if(t.closest('[data-adaptcoach]')){askCoachAboutKit();return;}
@@ -112,7 +120,7 @@ document.addEventListener('click',async e=>{
       EQUIP[cat].push(v);}
     await saveEquip();toast('Added ✓');return;}
   if(t.closest('[data-discarddraft]')){
-    if(confirm('Discard the unfinished session? Nothing you logged in it is kept.')){await idbDel('kv','woDraft');renderTrainStart();toast('Discarded');}return;}
+    if(await uiConfirm('Discard the unfinished session? Nothing you logged in it is kept.',{ok:'Discard session',cancel:'Keep it',danger:true})){await idbDel('kv','woDraft');renderTrainStart();toast('Discarded');}return;}
   const sd=t.closest('[data-startday]');if(sd){startSession(sd.dataset.startday);return;}
   const ow=t.closest('[data-openwo]');if(ow){openWorkout(ow.dataset.openwo);return;}
   if(t.closest('#helpBtn')){go('plan');return;}
@@ -128,6 +136,7 @@ $('#foodSearch').addEventListener('input',()=>renderFood());
 $('#aiQ').addEventListener('keydown',e=>{if(e.key==='Enter')askPlan();});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&$('#modalRoot').children.length){closeModal();return;}
+  if(e.key==='Escape'&&!$('#acctMenu').classList.contains('hidden')){acctMenu(false);$('#acctBtn').focus();return;}
   // activate clickable rows (role="button" divs) with Enter/Space
   if((e.key==='Enter'||e.key===' ')&&e.target instanceof Element&&e.target.matches('div[role="button"]')){e.preventDefault();e.target.click();}
 });

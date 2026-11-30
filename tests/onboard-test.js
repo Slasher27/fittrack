@@ -8,7 +8,7 @@ const PLAN={planName:'Recomp 3-day',description:'Full body, Mon/Wed/Fri',targets
        {key:'C',title:'Day C — Full body (Fri)',exercises:[{name:'Front Squat',sets:3,repsMin:6,repsMax:8},{name:'Leg Press',sets:3,repsMin:12},{name:'Unicorn Press',sets:3,repsMin:8},{name:'Core circuit',rounds:3,items:[{name:'Dead Bug',reps:10,perSide:true},{name:'Plank',secs:40}]}]}],
  rationale:'Three full-body days fit your Mon/Wed/Fri. **Double progression** on the big lifts.',weeklyFocus:['Weigh in daily','3 L water']};
 (async()=>{
- const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});const p=await ctx.newPage();const errs=[];
+ const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});const p=await require('./dlg')(await ctx.newPage());const errs=[];
  p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errs.push(m.text());});
  await p.route('**/app/config.js',r=>r.fulfill({contentType:'application/javascript',body:`export const CONFIG={supabaseUrl:'${SB}',supabaseKey:'k'};`}));
  await p.route(SB+'/**',route=>{const req=route.request();const path=new URL(req.url()).pathname;const json=(s,b)=>route.fulfill({status:s,contentType:'application/json',body:JSON.stringify(b)});
@@ -71,7 +71,7 @@ const PLAN={planName:'Recomp 3-day',description:'Full body, Mon/Wed/Fri',targets
  for(let i=0;i<6;i++){await p.click('[data-obnext]');await wt(120);}
  await wt(300);ok(await p.evaluate(()=>curView==='coach'),'saving an edited profile returns to Coach');
  console.log('E. existing device with data is not forced through onboarding');
- const ctx2=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});const p2=await ctx2.newPage();
+ const ctx2=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});const p2=await require('./dlg')(await ctx2.newPage());
  await p2.route('**/app/config.js',r=>r.fulfill({contentType:'application/javascript',body:`export const CONFIG={supabaseUrl:'',supabaseKey:''};`}));
  await p2.goto(APP);await p2.waitForSelector('#view-auth:not(.hidden)');await p2.click('#authSkip');await p2.waitForSelector('body[data-ready="1"]');
  ok(await p2.evaluate(()=>curView==='onboard'),'offline-only fresh device also onboards');

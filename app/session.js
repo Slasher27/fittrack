@@ -6,13 +6,14 @@
    from your history, rows in the exercise's own metric (kg × reps · work/rest s ·
    circuit rounds), live beat-last highlighting and PB detection, and a tap-through to
    the exercise's history screen. Finish computes the session's PRs and stores them. */
-let SES=null; // {session,lastMap,drafting,bests:{name→bests},workouts}
+let SES=null; // {session,lastMap,drafting,bests:{name→bests},workouts,flush(),act:{add,swap,remove,move}}
+let SESDONE=null; // summary of the session just finished, shown as a card on Train until closed
 let sesFrom='train';
 
 function exitSession(){clearInterval(restInt);wakeOff();document.body.classList.remove('session-mode');}
 
 async function drawSession(session,lastMap,drafting){
-  wakeOn();
+  wakeOn();SESDONE=null;lastMap=lastMap||{};
   const workouts=await idbGetAll('workouts');
   // sessions saved before modes existed: pull mode/rest/items from today's program
   session.exercises.forEach(ex=>{const pe=progEx(ex.name);if(!ex.mode)ex.mode=pe?.mode||'reps';if(ex.rest==null&&pe)ex.rest=pe.rest;
@@ -30,8 +31,7 @@ async function drawSession(session,lastMap,drafting){
     </div>
     <p class="xs muted" style="margin:0 0 4px">Tick a set when done — it fills in "same as last time", starts the rest, and lights up when you beat it${drafting?' · auto-saves':''}.</p>
     <div id="woBody">${sesBodyHtml()}</div>
-    <div class="row" style="gap:6px;margin-top:14px"><input id="woNewEx" placeholder="Add an exercise (swap / extra)" style="flex:1" list="exNames2"><button class="btn sm sec" id="woAddEx" style="flex:none">Add</button></div>
-    <datalist id="exNames2">${Object.values(EXBYID).sort((x,y)=>x.name.localeCompare(y.name)).map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist>
+    <button type="button" class="btn ghost sesadd" id="woAddEx">+ Add exercise</button>
     <label class="fl" for="woNotes">Session notes</label><textarea id="woNotes" placeholder="Energy, niggles, how it felt…">${esc(session.notes||'')}</textarea>
     <button class="btn" style="margin-top:14px;width:100%" id="woSave">${drafting?'Finish session':'Save changes'}</button>`;
   go('session');
@@ -65,7 +65,7 @@ function sesBodyHtml(){
     const adv=last&&!rounds?(timed?timedAdvice(ex,last):progressionAdvice(ex.name,ex.target,last)):null;
     const c=exFind(ex.name);
     return `<div class="exblock" data-ex="${ei}">
-      <div class="exhead"><button type="button" class="en exlink" data-exhist="${esc(ex.name)}" aria-label="History for ${esc(ex.name)}">${esc(ex.name)} <span class="chev">›</span></button><span class="et">${ex.target?`${esc(exTargetText(ex))}`:''}${ex.rest?` · rest ${restLabel(ex.rest)}`:''}</span></div>
+      <div class="exhead"><button type="button" class="en exlink" data-exhist="${esc(ex.name)}" aria-label="History for ${esc(ex.name)}">${esc(ex.name)}&nbsp;<span class="chev">›</span></button><button type="button" class="pillbtn exopts" data-exopts="${ei}" aria-label="Options for ${esc(ex.name)}">Options</button><span class="et">${ex.target?`${esc(exTargetText(ex))}`:''}${ex.rest?` · rest ${restLabel(ex.rest)}`:''}</span></div>
       ${rounds&&ex.items&&ex.items.length?`<div class="lasthint">Each round: ${esc(itemsLabel(ex.items))}</div>`:''}
       ${c&&c.cues&&!(last&&last.length)?`<div class="xs muted" style="margin:0 0 6px 34px">${esc(c.cues)}</div>`:''}
       ${lastTxt||bt?`<div class="lasthint">${esc(lastTxt)}${lastTxt&&bt?' · ':''}${esc(bt)}${adv?` — <b>↑ ${esc(adv)}</b>`:''}</div>`:''}
@@ -97,15 +97,59 @@ function paintPR(row,ex,ei){
 function wireSession(){
   const{session,lastMap,drafting}=SES;
   const root=$('#woBody');
+  const live=()=>SES&&SES.session===session;
   const collect=()=>{ // DOM → session (single source of truth for save, draft, and redraws)
     session.date=$('#woDate').value;session.notes=$('#woNotes').value.trim();
     session.exercises.forEach((ex,ei)=>{const rows=$$(`[data-ex="${ei}"] .sets .setrow`,root);
       ex.sets=rows.map(r=>{const ins=r.querySelectorAll('input');const done=r.querySelector('[data-tickset]').classList.contains('on');
         return ex.mode==='time'?{secs:ins[0].value,rest:ins[1].value,done}:ex.mode==='rounds'?{secs:ins[0].value,done}:{weight:ins[0].value,reps:ins[1].value,done};});});
   };
-  let draftT=null;
-  const saveDraft=async()=>{if(!drafting||!document.body.contains(root))return;collect();await idbPut('kv',{k:'woDraft',v:session});};
-  const saveDraftSoon=()=>{if(!drafting)return;clearTimeout(draftT);draftT=setTimeout(saveDraft,400);};
+  let draftT=null,dirty=false;
+  const saveDraft=async()=>{if(!drafting||!live()||!document.body.contains(root))return;collect();dirty=false;await idbPut('kv',{k:'woDraft',v:session});};
+  const saveDraftSoon=()=>{if(!drafting)return;dirty=true;clearTimeout(draftT);draftT=setTimeout(saveDraft,400);};
+  // leaving the screen (‹ Train, tab hidden) must not lose the last 400 ms of typing
+  SES.flush=async()=>{clearTimeout(draftT);if(dirty)await saveDraft();};
+  const paintBeat=(row,ex)=>{ // beat-last-session highlight: volt row when this set beats last time's same set
+    const sets=row.parentElement;if(!sets.classList.contains('sets'))return;
+    const si=[...sets.children].indexOf(row);
+    const prev=((lastMap&&lastMap[ex.name])||[])[si];
+    const ins=row.querySelectorAll('input');
+    if(ex.mode==='time'){const sv=+ins[0].value||0,rv=+ins[1].value||0;
+      row.classList.toggle('beat',!!(prev&&sv&&(sv>+(prev.secs||0)||(sv===+(prev.secs||0)&&rv&&+(prev.rest||0)&&rv<+prev.rest))));return;}
+    if(ex.mode==='rounds')return;
+    const w=+ins[0].value||0,r=+ins[1].value||0;
+    row.classList.toggle('beat',!!(prev&&w&&r&&(w>+prev.weight||(w===+prev.weight&&r>+prev.reps))));
+  };
+  // structural changes (swap / remove / move / delete a set) go: collect → mutate session → redraw
+  const redraw=()=>{root.innerHTML=sesBodyHtml();
+    session.exercises.forEach((ex,ei)=>$$(`[data-ex="${ei}"] .sets .setrow`,root).forEach(row=>{if(row.querySelector('[data-tickset]').classList.contains('on')){paintBeat(row,ex);paintPR(row,ex,ei);}}));
+    saveDraftSoon();};
+  const showEx=i=>requestAnimationFrame(()=>{const el=root.querySelector(`[data-ex="${i}"]`);if(!el)return;el.scrollIntoView({block:'center',behavior:reducedMotion()?'auto':'smooth'});
+    const b=el.querySelector('[data-exopts]');if(b)b.focus({preventScroll:true});});
+  const lastSetsOf=name=>{const h=exerciseHistory(SES.workouts,name,{before:session.date,excludeId:session.id,ts:session.ts});return h.length?h[h.length-1].sets:null;};
+  // a session exercise for `name`: from the plan if it is there, else from the catalog; a swap keeps the
+  // target/rest/set count of the exercise it replaces; weights prefill from that exercise's own last session
+  const newEx=(name,like)=>{
+    const c=exFind(name);let pe=progEx(c?c.name:name);
+    if(!pe){const k=exKey(name);for(const d of Object.values(PROG.days))for(const e of d.ex)if(!pe&&exKey(e.name)===k)pe=e;}
+    const nm=pe?pe.name:c?c.name:name;
+    const mode=pe?.mode||(c&&c.metric==='time'?'time':'reps');
+    const perSide=pe?!!pe.perSide:isUnilateral(nm);
+    let tgt=pe?.tgt,target=pe?.target||'',rest=pe?.rest||(c?c.defaultRest:undefined);const items=pe?.items;
+    if(!pe&&like&&like.mode===mode&&mode!=='rounds'){tgt=like.tgt;rest=like.rest||rest;target=tgt?targetLabel(tgt,perSide&&mode==='reps'?sideWord(nm):false):(like.target||'');}
+    const prev=lastSetsOf(nm);if(prev&&!lastMap[nm])lastMap[nm]=prev;
+    const n=like?Math.max(1,like.sets.length):prev?prev.length:(tgt&&(tgt.rounds||tgt.sets))||3;
+    return{name:nm,target,tgt,items,mode,rest,perSide,
+      sets:Array.from({length:n},(_,i)=>mode==='time'?{secs:'',rest:''}:mode==='rounds'?{secs:''}:{weight:prev&&prev[i]?prev[i].weight:'',reps:''})};
+  };
+  SES.act={
+    add:name=>{collect();const ex=newEx(name);session.exercises.push(ex);redraw();toast(`${ex.name} added`);showEx(session.exercises.length-1);},
+    swap:(ei,name)=>{collect();const old=session.exercises[ei];if(!old)return;const ex=newEx(name,old);session.exercises[ei]=ex;redraw();showEx(ei);
+      toastAction(`Swapped to ${ex.name}`,'Undo',()=>{if(!live())return;collect();const i=session.exercises.indexOf(ex);if(i<0)return;session.exercises[i]=old;redraw();});},
+    remove:ei=>{collect();const old=session.exercises.splice(ei,1)[0];if(!old)return;redraw();
+      toastAction(`${old.name} removed`,'Undo',()=>{if(!live())return;collect();session.exercises.splice(Math.min(ei,session.exercises.length),0,old);redraw();showEx(Math.min(ei,session.exercises.length-1));});},
+    move:(ei,dir)=>{const j=ei+dir,a=session.exercises;if(j<0||j>=a.length)return;collect();[a[ei],a[j]]=[a[j],a[ei]];redraw();showEx(j);},
+  };
   root.addEventListener('click',e=>{
     const a=e.target.closest('[data-addset]');
     if(a){const ei=+a.dataset.addset;const ex=session.exercises[ei];const setsDiv=root.querySelector(`[data-ex="${ei}"] .sets`);
@@ -122,18 +166,15 @@ function wireSession(){
         buzz();startRest(rsec);
         paintBeat(row,ex);paintPR(row,ex,+tk.closest('[data-ex]').dataset.ex);}
       saveDraftSoon();return;}
-    const d=e.target.closest('[data-delset]');if(d){const ei=+d.closest('[data-ex]').dataset.ex;d.closest('.setrow').remove();const line=$(`[data-prline="${ei}"]`);if(line&&!root.querySelector(`[data-ex="${ei}"] .setrow.pr`))line.classList.add('hidden');saveDraftSoon();}});
-  const paintBeat=(row,ex)=>{ // beat-last-session highlight: volt row when this set beats last time's same set
-    const sets=row.parentElement;if(!sets.classList.contains('sets'))return;
-    const si=[...sets.children].indexOf(row);
-    const prev=((lastMap&&lastMap[ex.name])||[])[si];
-    const ins=row.querySelectorAll('input');
-    if(ex.mode==='time'){const sv=+ins[0].value||0,rv=+ins[1].value||0;
-      row.classList.toggle('beat',!!(prev&&sv&&(sv>+(prev.secs||0)||(sv===+(prev.secs||0)&&rv&&+(prev.rest||0)&&rv<+prev.rest))));return;}
-    if(ex.mode==='rounds')return;
-    const w=+ins[0].value||0,r=+ins[1].value||0;
-    row.classList.toggle('beat',!!(prev&&w&&r&&(w>+prev.weight||(w===+prev.weight&&r>+prev.reps))));
-  };
+    const d=e.target.closest('[data-delset]');
+    if(d){ // remove immediately, offer Undo (no confirm dialog)
+      const ei=+d.closest('[data-ex]').dataset.ex,si=[...d.closest('.sets').children].indexOf(d.closest('.setrow'));
+      collect();const ex=session.exercises[ei];const gone=ex.sets.splice(si,1)[0];redraw();
+      {const ab=root.querySelector(`[data-addset="${ei}"]`);if(ab)ab.focus({preventScroll:true});}
+      toastAction(`${ex.mode==='time'?'Interval':ex.mode==='rounds'?'Round':'Set'} ${si+1} removed`,'Undo',()=>{if(!live()||!session.exercises.includes(ex))return;collect();ex.sets.splice(Math.min(si,ex.sets.length),0,gone);redraw();});
+      return;}
+    const o=e.target.closest('[data-exopts]');if(o){exOptionsModal(+o.dataset.exopts);return;}
+  });
   root.addEventListener('input',e=>{
     if(!e.target.matches('.setrow input'))return;
     saveDraftSoon();
@@ -143,27 +184,126 @@ function wireSession(){
   });
   $('#woDate').addEventListener('change',saveDraftSoon);
   $('#woNotes').addEventListener('input',saveDraftSoon);
-  $('#woAddEx').onclick=()=>{
-    const name=$('#woNewEx').value.trim();if(!name)return;
-    collect();
-    const pe=progEx(name),c=exFind(name); // known exercise (from the plan or the catalog) brings its target/mode/rest along
-    session.exercises.push({name:c?c.name:name,target:pe?.target||'',tgt:pe?.tgt,items:pe?.items,mode:pe?.mode||(c&&c.metric==='time'?'time':'reps'),rest:pe?.rest||(c?c.defaultRest:undefined),perSide:pe?pe.perSide:isUnilateral(name),
-      sets:[pe?.mode==='time'||(!pe&&c&&c.metric==='time')?{secs:'',rest:''}:pe?.mode==='rounds'?{secs:''}:{weight:'',reps:''}]});
-    root.innerHTML=sesBodyHtml();$('#woNewEx').value='';
-    saveDraftSoon();toast(`${name} added to this session`);};
+  $('#woAddEx').onclick=()=>exPickModal({title:'Add exercise',onPick:name=>{if(live())SES.act.add(name);}});
   const finish=async()=>{
+    clearTimeout(draftT);dirty=false; // a pending draft save must not resurrect the draft after Finish
     collect();
     const prs=sessionPRs(session,SES.workouts);session.prs=prs;
     await idbPut('workouts',session);
     if(drafting)await idbDel('kv','woDraft');
-    buzz();
+    buzz();toastClear();
     toast(prs.length?`Session saved · ${prs.length} PB${prs.length>1?'s':''} 🏆`:'Session saved 💪');
-    curDate=session.date;SES=null;go('train');renderToday();
-    if(prs.length)setTimeout(()=>toast(prs.map(p=>`${p.name}: ${p.text}`).join(' · ')),1900);};
+    SESDONE=sessionDoneInfo(session,prs,drafting); // summary card on Train (sets, load, PBs, plan changes)
+    curDate=session.date;SES=null;go('train');renderToday();};
   $('#woSave').onclick=finish;$('#sesFinish').onclick=finish;
   // NOTE: deliberately no saveDraft() here. Merely *opening* a day used to write a
   // draft, so an accidental tap left a phantom "unfinished session" that nagged you.
   // The draft is created by the first real input (keystroke, tick, added set).
+}
+/* ---------- Exercise options + picker (bottom sheets opened from the logger) ---------- */
+function exOptionsModal(ei){
+  const ex=SES&&SES.session.exercises[ei];if(!ex)return;const n=SES.session.exercises.length;
+  openModal(`<div class="mh"><h3>${esc(ex.name)}</h3><button class="x" onclick="closeModal()">✕</button></div>
+    <div class="optlist">
+      <button type="button" class="btn ghost" data-opt="swap">Swap for another exercise</button>
+      <button type="button" class="btn ghost" data-opt="up"${ei===0?' disabled':''}>Move up</button>
+      <button type="button" class="btn ghost" data-opt="down"${ei===n-1?' disabled':''}>Move down</button>
+      <button type="button" class="btn danger" data-opt="remove">Remove from this session</button>
+    </div>`);
+  $('#modalRoot .modal').addEventListener('click',e=>{
+    const b=e.target.closest('[data-opt]');if(!b||!SES)return;const o=b.dataset.opt;
+    if(o==='swap'){exPickModal({title:`Swap ${ex.name}`,forEx:ex,onPick:name=>{if(SES)SES.act.swap(SES.session.exercises.indexOf(ex),name);}});return;}
+    closeModal();
+    if(o==='up')SES.act.move(ei,-1);else if(o==='down')SES.act.move(ei,1);else if(o==='remove')SES.act.remove(ei);
+  });
+}
+/* Search the catalog (name, aliases, muscles); what your gym can do comes first. With `forEx`
+   and an empty search it lists close alternatives (same pattern + muscle). */
+function exPickModal({title,forEx,onPick}){
+  const c0=forEx?exFind(forEx.name):null;
+  const inSes=new Set(SES?SES.session.exercises.map(e=>exIdOf(e.name)):[]);
+  const pool=Object.values(EXBYID).slice(); // catalog + exercises that exist only in the plan (e.g. a circuit)
+  for(const d of Object.values((PROG&&PROG.days)||{}))for(const e of d.ex)if(!exFind(e.name)&&!pool.some(c=>exKey(c.name)===exKey(e.name)))pool.push({id:'name:'+exKey(e.name),name:e.name,primary:[],aliases:[],equipment:[],fromPlan:true});
+  const row=c=>{const miss=exMissing(c);return `<button type="button" class="entry pickrow" data-pick="${esc(c.name)}"><div><div class="n">${esc(c.name)}</div><div class="s">${c.fromPlan?'from your plan':esc((c.primary||[]).join(', '))}${miss.length?` · <span class="warnx">needs ${esc(miss.join(', '))}</span>`:''}</div></div><span class="chev" aria-hidden="true">›</span></button>`;};
+  const list=q=>{
+    q=exKey(q);
+    if(!q){
+      if(c0){const alts=exAlternatives(c0,8).filter(c=>!inSes.has(c.id));
+        return alts.length?`<div class="grp">Suggested swaps</div>${alts.map(row).join('')}`:`<p class="sm muted">No close alternatives found. Search for any exercise above.</p>`;}
+      return `<p class="sm muted">Type to search ${Object.keys(EXBYID).length} exercises by name or muscle.</p>`;
+    }
+    const toks=q.split(' ');
+    const hits=pool.filter(c=>{if(inSes.has(c.id))return false;const hay=exKey(c.name+' '+(c.aliases||[]).join(' ')+' '+(c.primary||[]).join(' '));return toks.every(t=>hay.includes(t));})
+      .sort((a,b)=>(exAvailable(b)-exAvailable(a))||(exKey(b.name).startsWith(q)-exKey(a.name).startsWith(q))||a.name.localeCompare(b.name)).slice(0,30);
+    const exact=pool.some(c=>exKey(c.name)===q);
+    return (hits.length?hits.map(row).join(''):`<p class="sm muted">Nothing in the library matches.</p>`)
+      +(exact?'':`<button type="button" class="entry pickrow" data-pickraw><div><div class="n">Use “<span id="pickRawName"></span>”</div><div class="s">Add it under your own name</div></div><span class="chev" aria-hidden="true">›</span></button>`);
+  };
+  openModal(`<div class="mh"><h3>${esc(title)}</h3><button class="x" onclick="closeModal()">✕</button></div>
+    <label class="fl" for="pickQ">Search exercises</label><input id="pickQ" type="search" autocomplete="off" placeholder="e.g. row, squat, biceps">
+    <div id="pickList" class="picklist"></div>`);
+  const m=$('#modalRoot .modal'),inp=$('#pickQ'),box=$('#pickList');
+  const paint=()=>{box.innerHTML=list(inp.value);const r=$('#pickRawName');if(r)r.textContent=inp.value.trim();};
+  inp.addEventListener('input',paint);paint();
+  m.addEventListener('click',e=>{
+    const p=e.target.closest('[data-pick]'),raw=e.target.closest('[data-pickraw]');
+    if(!p&&!raw)return;const name=p?p.dataset.pick:inp.value.trim();if(!name)return;
+    closeModal();onPick(name);
+  });
+}
+/* ---------- Finish summary (card on Train) + "save today's changes to my plan?" ---------- */
+function sessionDoneInfo(session,prs,drafting){
+  const sum=sessionSummary(session);
+  const mins=drafting&&session.date===todayStr()&&session.ts?Math.round((Date.now()-session.ts)/60000):0;
+  const day=drafting&&PROG&&session.planId===PROG.id&&PROG.days[session.dayKey];
+  let diff=null;
+  if(day){
+    const plan=day.ex.map(e=>exIdOf(e.name)),ses=session.exercises.map(e=>exIdOf(e.name));
+    const added=session.exercises.filter(e=>!plan.includes(exIdOf(e.name))).map(e=>e.name);
+    const removed=day.ex.filter(e=>!ses.includes(exIdOf(e.name))).map(e=>e.name);
+    const reordered=!added.length&&!removed.length&&plan.join('|')!==ses.join('|');
+    if(session.exercises.length&&(added.length||removed.length||reordered))diff={added,removed,reordered};
+  }
+  return{title:session.title,planId:session.planId,dayKey:session.dayKey,exercises:session.exercises,sets:sum.sets,tonnage:sum.tonnage,prs,mins:mins>0&&mins<360?mins:0,diff};
+}
+function sesDonePlanDay(d){return d&&PROG&&d.planId&&PROG.id===d.planId&&PROG.days[d.dayKey]||null;} // the plan day a finished session belongs to
+function sessionDoneCard(){
+  const d=SESDONE;if(!d)return '';
+  const k=(v,l)=>`<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+  const kp=[k(d.sets,d.sets===1?'set':'sets'),k(d.tonnage?fmtKg(d.tonnage):'–','lifted'),k(d.prs.length,d.prs.length===1?'PB':'PBs')];if(d.mins)kp.push(k(d.mins,'min'));
+  const df=sesDonePlanDay(d)?d.diff:null; // only while that plan is still the active one
+  const parts=df?[df.added.length?`added ${df.added.map(esc).join(', ')}`:'',df.removed.length?`left out ${df.removed.map(esc).join(', ')}`:'',df.reordered?'changed the order':''].filter(Boolean).join('; '):'';
+  return `<div class="card sesdone" id="sesDone">
+    <div class="row between"><h3 class="sesdone-t">Session saved</h3><button type="button" class="pillbtn" data-sesdone="close">Close</button></div>
+    <p class="sm muted sesdone-s">${esc(d.title)}</p>
+    <div class="kpis k${kp.length}">${kp.join('')}</div>
+    ${d.prs.length?`<ul class="sesdone-pb">${d.prs.map(p=>`<li>🏆 <b>${esc(p.name)}</b> · ${esc(p.text)}</li>`).join('')}</ul>`:''}
+    ${df?`<div class="sesdone-plan"><p class="sm"><b>Save today's changes to your plan?</b> You ${parts}.</p><div class="btnrow"><button type="button" class="btn sm" data-sesdone="update">Update my plan</button><button type="button" class="btn ghost sm" data-sesdone="keep">Keep plan as is</button></div></div>`:''}
+  </div>`;
+}
+async function sessionDoneAction(act){
+  const d=SESDONE;if(!d)return;
+  if(act==='update'&&d.diff&&sesDonePlanDay(d)){
+    const day=sesDonePlanDay(d);const have={};day.ex.forEach(e=>have[exIdOf(e.name)]=e);
+    day.ex=d.exercises.map(e=>have[exIdOf(e.name)]||planExFromSession(e)); // kept exercises keep their plan target
+    await saveProgram();d.diff=null;toast('Plan updated');
+  }else if(act==='keep')d.diff=null;
+  else if(act==='close')SESDONE=null;
+  renderTrainStart();
+}
+function planExFromSession(e){ // a plan exercise from what was just logged (target carried over, or derived from the done sets)
+  const c=exFind(e.name);const mode=e.mode||'reps';const done=doneSets(e.sets);const n=Math.max(1,e.sets.length);
+  let tgt=e.tgt;
+  if(!tgt){
+    if(mode==='rounds')tgt={rounds:n};
+    else if(mode==='time')tgt={sets:n,secs:+(done[0]||{}).secs||30};
+    else{const r=done.map(s=>+s.reps).filter(Boolean);tgt={sets:n,reps:{min:r.length?Math.min(...r):8,max:r.length?Math.max(...r):10}};}
+  }
+  const perSide=mode==='reps'&&!!e.perSide;const eq=c?c.equipment:[];
+  const type=c?(eq.includes('barbell')?(c.region==='lower'?'barbell-lower':'barbell-upper'):eq.includes('dumbbell')?'dumbbell':eq.includes('kettlebell')?'kettlebell':eq.includes('band')?'band':c.loadType==='bw'||c.loadType==='bw+'?'bodyweight':'other'):'other';
+  const out={name:e.name,tgt,mode,perSide,items:e.items,type,target:targetLabel(tgt,perSide?sideWord(e.name):false)};
+  out.rest=e.rest||(c?c.defaultRest:defaultRest(out));
+  return out;
 }
 function restLabel(sec){return sec>=90?`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')} min`:`${sec}s`;}
 let restInt=null;
@@ -186,6 +326,7 @@ let wakeLock=null,wantWake=false;
 async function wakeOn(){wantWake=true;if(!('wakeLock'in navigator)||wakeLock)return;try{wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null;});}catch(e){wakeLock=null;}}
 function wakeOff(){wantWake=false;try{if(wakeLock)wakeLock.release();}catch(e){}wakeLock=null;}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&wantWake)wakeOn();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&SES&&SES.flush)SES.flush();}); // phones freeze timers when locked
 
 /* ---------- Exercise history screen (#view-exhist) ---------- */
 let exhistName=null,exhistFrom='train';
@@ -204,7 +345,7 @@ async function renderExHist(name){
   const rows=hist.slice().reverse().slice(0,12).map(h=>`<div class="entry" role="button" tabindex="0" data-openwo="${esc(h.woId)}"><div><div class="n">${niceDate(h.date)}</div><div class="s">${h.sets.map(fmtSet).join(' · ')}${h.tonnage?` · ${fmtKg(h.tonnage)}`:''}</div></div><span class="pillbtn">${h.top?(h.top.e1rm!=null?`e1RM ${h.top.e1rm}`:h.top.secs!=null?`${h.top.secs}s`:'✓'):''}</span></div>`).join('');
   $('#exhBody').innerHTML=`
     ${c?`<p class="sm muted" style="margin:0 0 10px">${(c.primary||[]).join(', ')}${c.equipment.filter(t=>t!=='none').length?' · '+c.equipment.join(', '):''}${c.unilateral?` · reps per ${sideWord(c)}`:''}${c.cues?`<br>${esc(c.cues)}`:''}</p>`:''}
-    <div class="kpis" style="grid-template-columns:repeat(${stats.length},1fr)">${stats.join('')}</div>
+    <div class="kpis k${stats.length}">${stats.join('')}</div>
     ${hist.length>1?`<div class="card" style="margin-top:12px"><div class="row between"><b>${mode==='reps'?'Estimated 1RM':'Longest interval'} over time</b><span class="xs muted">${hist.length} sessions</span></div><canvas id="exhChart" height="150" style="width:100%;margin-top:6px"></canvas></div>`:''}
     <h3 style="font-size:var(--fs-body);margin:16px 0 6px">Sessions</h3>
     ${rows||'<div class="empty">Not logged yet — it will show up here after your first session.</div>'}`;

@@ -72,7 +72,7 @@ function offerSharedPlan(r){
     $('#shAdd').onclick=async()=>{const plan={id:'plan-'+uid(),name:p.name||'Shared plan',description:p.description||'',days:p.days||{},schedule:p.schedule||{},source:'shared',sharedFrom:{email:r.from_email,shareId:r.id,planId:p.sourcePlanId,at:Date.now()},createdAt:Date.now()};
       for(const d of Object.values(plan.days))for(const e of d.ex||[])normalizeTarget(e);
       await idbPut('plans',plan);await loadProgram();
-      const makeActive=confirm(`Added “${plan.name}” to your plans. Make it your active plan now?`);
+      const makeActive=await uiConfirm(`Added “${plan.name}” to your plans. Make it your active plan now?`,{ok:'Make it active',cancel:'Not now'});
       if(makeActive)await setActivePlan(plan.id);
       await done('accepted');toast(makeActive?'Now following '+plan.name:'Saved to your plan library');if(typeof renderTrainStart==='function')renderTrainStart();};
     $('#shNo').onclick=()=>done('declined');

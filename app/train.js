@@ -19,7 +19,7 @@ async function renderTrainStart(){
   }
   const days=Object.entries(PROG.days).map(([k,v])=>
     `<div class="row" style="gap:8px"><button class="btn sec" style="flex:1;text-align:left" data-startday="${k}">▶︎ ${esc(v.title)}</button><button class="pillbtn" data-editday="${k}" aria-label="Edit ${esc(v.title)}" style="align-self:stretch">✎</button></div>`).join('');
-  $('#dayBtns').innerHTML=resume+hero
+  $('#dayBtns').innerHTML=sessionDoneCard()+resume+hero
     +`<button class="entry planpick" data-planlib style="width:100%;text-align:left;margin-bottom:8px"><div><div class="xs muted" style="letter-spacing:.06em;text-transform:uppercase">Active plan</div><div class="n">${esc(PROG.name||'My program')}</div></div><span class="pillbtn">${PLANS.length>1?PLANS.length+' plans ›':'Plans ›'}</span></button>`
     +(nd?'':`<p class="sm muted">This plan has no training days yet — add one below.</p>`)
     +days
@@ -55,12 +55,12 @@ function planLibraryModal(){
   draw();
   $('#plList').onclick=async e=>{
     const shp=e.target.closest('[data-planshare]');if(shp){closeModal();sharePlanModal(shp.dataset.planshare);return;}
-    const ren=e.target.closest('[data-planren]');if(ren){const p=PLANS.find(x=>x.id===ren.dataset.planren);const n=prompt('Plan name',p.name);if(n&&n.trim()){p.name=n.trim();await idbPut('plans',p);draw();renderTrainStart();}return;}
+    const ren=e.target.closest('[data-planren]');if(ren){const p=PLANS.find(x=>x.id===ren.dataset.planren);const n=await uiPrompt('Rename this plan',p.name,{label:'Plan name',ok:'Rename'});if(n&&n.trim()){p.name=n.trim();await idbPut('plans',p);draw();renderTrainStart();}return;}
     const dup=e.target.closest('[data-plandup]');if(dup){const p=PLANS.find(x=>x.id===dup.dataset.plandup);const c=JSON.parse(JSON.stringify(p));c.id='plan-'+uid();c.name=p.name+' (copy)';c.source='custom';c.createdAt=Date.now();delete c.up;delete c.sharedFrom;await idbPut('plans',c);await loadProgram();draw();toast('Plan duplicated');return;}
-    const del=e.target.closest('[data-plandel]');if(del){if(!confirm('Delete this plan? Logged sessions are kept.'))return;await idbDel('plans',del.dataset.plandel);await loadProgram();draw();renderTrainStart();return;}
+    const del=e.target.closest('[data-plandel]');if(del){if(!await uiConfirm('Delete this plan? Logged sessions are kept.',{ok:'Delete plan',danger:true}))return;await idbDel('plans',del.dataset.plandel);await loadProgram();draw();renderTrainStart();return;}
     const row=e.target.closest('[data-plan]');if(row){await setActivePlan(row.dataset.plan);closeModal();renderTrainStart();renderToday();toast('Active plan: '+PROG.name);}
   };
-  $('#plNew').onclick=async()=>{const n=prompt('Name your plan','New plan');if(!n)return;
+  $('#plNew').onclick=async()=>{const n=await uiPrompt('New plan','New plan',{label:'Plan name',ok:'Create plan'});if(!n)return;
     const p={id:'plan-'+uid(),name:n.trim(),days:{},schedule:{},source:'custom',createdAt:Date.now()};
     await idbPut('plans',p);await setActivePlan(p.id);closeModal();renderTrainStart();toast('Plan created — add a day to start');};
 }
@@ -127,7 +127,7 @@ function editDayModal(key){
     day.ex.push(ne);
     ['pdName','pdSets','pdMin','pdMax','pdRest','pdItems'].forEach(i=>$('#'+i).value='');$('#pdSide').checked=false;$('#pdAmrap').checked=false;draw();};
   const del=$('#pdDelete');if(del)del.onclick=async()=>{
-    if(!confirm('Delete this training day? Past logged sessions are kept.'))return;
+    if(!await uiConfirm('Delete this training day? Past logged sessions are kept.',{ok:'Delete day',danger:true}))return;
     delete PROG.days[k];
     for(const a of Object.keys(PROG.schedule))if(PROG.schedule[a]===k)delete PROG.schedule[a];
     await saveProgram();closeModal();renderTrainStart();renderToday();toast('Day deleted');};
@@ -187,7 +187,7 @@ async function startSession(dayKey,existing){
   // in-progress draft? Same day resumes it; different day asks before discarding.
   const draft=existing?null:(await idbGet('kv','woDraft'))?.v;
   if(draft&&draft.dayKey!==dayKey){
-    if(confirm(`You have an unfinished "${draft.title.split('—')[0].trim()}" session. Discard it and start ${prog.title.split('—')[0].trim()}?`))await idbDel('kv','woDraft');
+    if(await uiConfirm(`You have an unfinished "${draft.title.split('—')[0].trim()}" session. Discard it and start ${prog.title.split('—')[0].trim()}?`,{ok:'Discard and start',cancel:'Resume it',danger:true}))await idbDel('kv','woDraft');
     else return startSession(draft.dayKey);
   }
   // find last session of this day for prefill

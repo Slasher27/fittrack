@@ -13,7 +13,7 @@ function mock(email){return async route=>{const req=route.request();const u=new 
     if(req.method()==='DELETE'){storage.delete(key);return json(200,[]);}}
   if(path==='/functions/v1/coach'){coachReqs.push(req.postDataJSON());return json(200,coachScript.length?coachScript.shift():{content:[{type:'text',text:'ok'}],stop_reason:'end_turn'});}
   return json(404,{});};}
-async function fresh(b){const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});const p=await ctx.newPage();const errs=[];
+async function fresh(b){const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});const p=await require('./dlg')(await ctx.newPage());const errs=[];
   p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errs.push(m.text());});
   await p.route('**/app/config.js',r=>r.fulfill({contentType:'application/javascript',body:`export const CONFIG={supabaseUrl:'${SB}',supabaseKey:'k'};`}));
   await p.route(SB+'/**',mock('a@x.com'));

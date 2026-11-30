@@ -320,7 +320,7 @@ async function coachArchiveView(id){
   openModal(`<div class="row between" style="align-items:center"><h3 style="margin:0">${esc(a.title)}</h3><button class="pillbtn" data-arcback>‹ Back</button></div><div class="xs muted" style="margin-top:2px">${niceDate(dstr(new Date(a.at)))} · read-only</div><div class="chat" style="margin-top:10px">${a.chat.map(m=>chatBubble(m,true)).join('')}</div>`);
 }
 async function coachArchiveDelete(id){
-  if(!confirm('Delete this archived chat? This can’t be undone.'))return;
+  if(!await uiConfirm('Delete this archived chat? This can’t be undone.',{ok:'Delete',danger:true}))return;
   const arc=(await idbGet('kv','coachArchive'))?.v||[];
   await idbPut('kv',{k:'coachArchive',v:arc.filter(x=>x.id!==id)});
   coachArchiveModal();

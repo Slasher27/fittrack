@@ -113,7 +113,7 @@ function renderAdaptCard(targetSel){
 async function applyAdaptSwaps(){
   const aff=planAffected().filter(a=>a.alt);if(!aff.length)return;
   const lines=aff.map(a=>`${a.ex.name} → ${a.alt.name}`);
-  if(!confirm(`Swap ${aff.length} exercise${aff.length>1?'s':''} for what your gym can do?\n\n${lines.join('\n')}\n\nSets, reps and rest are kept.`))return;
+  if(!await uiConfirm(`Swap ${aff.length} exercise${aff.length>1?'s':''} for what your gym can do?\n\n${lines.join('\n')}\n\nSets, reps and rest are kept.`,{ok:'Swap exercises'}))return;
   for(const a of aff){const e=PROG.days[a.dayKey].ex[a.idx];e.name=a.alt.name;e.perSide=a.alt.unilateral;if(a.alt.metric==='time'&&e.mode==='reps'){e.mode='time';e.tgt={sets:e.tgt?.sets||8,secs:40};}e.target=targetLabel(e.tgt,e.perSide?sideWord(a.alt):false);}
   await saveProgram();toast('Plan adapted to your kit');
   renderAdaptCard('#gymAdapt');renderAdaptCard('#trainAdapt');if(typeof renderTrainStart==='function')renderTrainStart();

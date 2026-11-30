@@ -66,7 +66,7 @@ function settingsModal(){
     catch(err){$('#sbStatus').textContent='Sync failed';toast('Sync failed: '+err.message);}
   };
   if($('#sbInvite'))$('#sbInvite').onclick=()=>{closeModal();inviteModal();};
-  if($('#sbSignOut'))$('#sbSignOut').onclick=async()=>{if(!confirm('Sign out and remove the copy of your data on this device? Your account keeps everything.'))return;toast('Signing out…');await appSignOut();};
+  if($('#sbSignOut'))$('#sbSignOut').onclick=async()=>{if(!await uiConfirm('Sign out and remove the copy of your data on this device? Your account keeps everything.',{ok:'Sign out',danger:true}))return;toast('Signing out…');await appSignOut();};
   $('#stSave').onclick=async()=>{SET.targets={kcal:+$('#stK').value||0,protein:+$('#stP').value||0,carbs:+$('#stC').value||0,fat:+$('#stF').value||0,kcalTrain:+$('#stKT').value||null};SET.startWeight=+$('#stSW').value||83;SET.goalWeight=+$('#stGW').value||76.5;
     const aiIn=$('#stAI').value.trim();
     if(clearAI)SET.aiKey='';else if(aiIn)SET.aiKey=aiIn; // blank = keep the stored key
@@ -74,7 +74,7 @@ function settingsModal(){
   $('#stExport').onclick=exportData;
   $('#stImport').onclick=()=>$('#stFile').click();
   $('#stFile').onchange=importData;
-  $('#stClear').onclick=async()=>{if(!confirm('Erase ALL data on this device? This cannot be undone here — but your account keeps a copy, and signing in again restores it.'))return;await appEraseDevice();};
+  $('#stClear').onclick=async()=>{if(!await uiConfirm('Erase ALL data on this device? This cannot be undone here — but your account keeps a copy, and signing in again restores it.',{ok:'Erase this device',danger:true}))return;await appEraseDevice();};
 }
 async function exportData(){
   const data={version:1,exportedAt:new Date().toISOString(),
@@ -92,7 +92,7 @@ async function exportData(){
 function blobToB64(blob){return new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(blob);});}
 function b64ToBlob(d){const[meta,b]=d.split(',');const mime=meta.match(/:(.*?);/)[1];const bin=atob(b);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:mime});}
 async function importData(e){const file=e.target.files[0];if(!file)return;try{const d=JSON.parse(await file.text());
-  if(!confirm('Restore this backup? It merges into your current data.'))return;
+  if(!await uiConfirm('Restore this backup? It merges into your current data.',{ok:'Restore backup'}))return;
   for(const r of d.kv||[]){
     if(['session','sbproject','syncState','tombstones'].includes(r.k))continue; // device-local, never from a backup
     if(r.k==='settings'){ // keep on-device secrets through a restore

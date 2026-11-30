@@ -14,8 +14,13 @@
 >    floor, 16 px body) and one spacing scale (`--sp-*`, 4 px base) in
 >    `styles.css`; every font size and spacing value in the stylesheet now uses
 >    them. Water card restacked with labelled buttons.
-> 3. [ ] Logger: swap / remove / reorder an exercise mid-session, undo on
->    delete, finish summary, "save today's changes to my plan?".
+> 3. [x] Logger (SW cache `fittrack-v29`): Options sheet per exercise (swap /
+>    move / remove), searchable exercise picker (also "+ Add exercise"), Undo
+>    instead of confirm on deletes, draft flushed on leaving, finish summary
+>    card on Train with "Save today's changes to your plan?". Also: one compact
+>    sub-screen header (icon back button · title · action), header account menu
+>    (Settings · About my plan · Invite someone), and in-app confirm/prompt
+>    dialogs replacing every browser `confirm()` / `prompt()`.
 > 4. [ ] Food: open on search + recents, multi-add, bigger seed, ranked search.
 > 5. [ ] Program editing: edit an exercise in place, pick from the library,
 >    new plan from a template instead of a `prompt()`.
@@ -24,6 +29,14 @@
 > 7. [ ] Partner / family: one-link invite that links accounts and shares a plan.
 > 8. [ ] Meals: rotation + swaps, and remove oats / separated egg whites from
 >    the seed (owner's constraints).
+>
+> **Owner requests on 2026-11-30 still to design/build** (they reshape stages
+> 5 and 7): tapping a plan should open it (view, edit, add exercises from the
+> library) with "make active" as an explicit action; workouts must not be tied
+> to weekdays (golf on Wednesday moves Day 2 to Thursday; mobility instead);
+> off-plan sessions (mobility, kettlebell, walk, run) need to be loggable with
+> calories burnt; train on the same plan as another registered user (Lisa), so
+> she sees the same exercises that day while keeping her own plans and loads.
 >
 > Known gaps against [`UI-DESIGN.md`](UI-DESIGN.md), to close as each screen
 > is rebuilt: ~230 inline `style=""` attributes in the templates; literal
@@ -54,6 +67,21 @@ Older batches and the session log up to 2026-08-21 are in
 - New interactive elements use the delegated `data-*` click-handler pattern.
 - Class names are a contract with the tests: restyle, don't rename casually.
 
+## Conventions added 2026-11-30
+
+- **No browser dialogs.** Use `await uiConfirm(msg,{ok,cancel,danger})` and
+  `await uiPrompt(msg,value,{label,ok})` (`app/util.js`); labels are specific
+  verbs ("Delete plan"), never "OK". Tests answer them through `tests/dlg.js`
+  with the usual `page.on('dialog', …)`.
+- **Undo over confirm** for reversible deletes: `toastAction(msg,'Undo',fn)`.
+  A plain `toast()` never replaces a live Undo.
+- **Icons are Lucide** (lucide.dev, ISC licence), copied one by one into the
+  SVG sprite in `index.html` as `#i-name`. No emoji as icons in new UI.
+- **Sub-screens** start with `.subhead`: `.iconbtn` back button (`#i-back`),
+  `h2.vt` title, optional action. Icon-only buttons carry `aria-label` + `title`.
+- Sheets (`openModal`) return focus to the button that opened them; closing a
+  sheet no longer touches the session's rest timer or wake lock.
+
 ## Explicitly rejected (don't revisit without new reasons)
 
 - Swipeable tab gestures — conflicts with scroll and the browser/PWA
@@ -65,4 +93,5 @@ Older batches and the session log up to 2026-08-21 are in
 
 | Date | Session summary |
 |---|---|
+| 2026-11-30 (cont.) | **Logger stage + header + dialogs.** `session.js`: Options sheet, picker (`exPickModal`, catalog + plan-only exercises, gym-available first, already-in-session excluded), `SES.act` add/swap/remove/move via collect → mutate → redraw, swap keeps target/rest/set count and prefills weights from that exercise's own last session, `SES.flush()` on back and on tab hide (fixes the long-red "draft offered for resume" check), `sessionDoneInfo/Card/Action` + `planExFromSession`. An independent review agent found six defects, all fixed before commit: plan update could write into a different active plan (now tied to `planId`); Undo wiped by the "Rest done" toast; hidden Undo button still operable; Undo toast swallowing taps and wrapping at 320 px; plan targets derived from ticked sets only; four-KPI rows overflowing at 320 px (also on exercise history). train3-test → 56 checks; all suites green. SW → `fittrack-v29`. |
 | 2026-11-30 | **Usability overhaul started.** Owner feedback recorded in the status block. Stage 1: sizing pass (tap targets 44–52 px, larger text, 52 px set tick and inputs in the logger, quiet delete, labelled plan-library actions; plans-test taps the plan name). Stage 2: type and spacing scales as tokens, all 86 font sizes and 162 spacing declarations in `styles.css` moved onto them, inline template font sizes too; Home water card restacked (it overflowed at 320 px) with "+250 ml / +500 ml / Undo". Docs: `UI-DESIGN.md` adopted as the rulebook, history split into `UI-UX-HISTORY.md`. All suites green except the earlier train3 "draft offered for resume". SW → `fittrack-v28`. |

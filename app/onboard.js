@@ -149,7 +149,7 @@ async function finishOnboarding(){
     return;}
   renderGenerate();
 }
-function confirmAsync(msg){return Promise.resolve(confirm(msg));}
+function confirmAsync(msg){return uiConfirm(msg,{ok:'Ask the coach',cancel:'Not now'});}
 
 /* ---------- plan generation (one forced tool call, validated) ---------- */
 const CREATE_PLAN_TOOL={name:'create_plan',description:'Create the user\'s complete training plan and nutrition targets from their profile. Use ONLY exercise names from the AVAILABLE EXERCISES list.',input_schema:{type:'object',properties:{

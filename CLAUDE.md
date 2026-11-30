@@ -523,6 +523,17 @@ narrow phone screen.
 
 ## 8. Gotchas / conventions (learned the hard way)
 
+- **Never use the browser's `confirm()` / `prompt()` / `alert()`.** Use
+  `await uiConfirm(...)` / `await uiPrompt(...)` from `app/util.js` (in-app
+  dialog above any sheet), or `toastAction(msg,'Undo',fn)` for reversible
+  deletes. Suites answer them via `tests/dlg.js` (wrap every `newPage()`).
+- **Header**: one account button (`#acctBtn`) opens `#acctMenu` holding
+  `#gearBtn` (Settings), `#helpBtn` (About my plan) and `#acctInvite`.
+  Sub-screens use `.subhead` with an `.iconbtn` back button. Icons are Lucide
+  symbols in the `index.html` sprite (`#i-*`).
+- **`closeModal()` no longer stops the rest timer or wake lock** (sheets open
+  inside a session now); only `exitSession()` does.
+
 - **Read DOM input values BEFORE calling `closeModal()`.** `closeModal()` wipes
   `#modalRoot`, so reading `$('#someInput').value` after it throws
   "Cannot read properties of null". Capture values into locals first, then close.

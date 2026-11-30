@@ -88,7 +88,9 @@ async function addOffFood(i){
 }
 
 /* ---------- Log food modal ---------- */
+let modalBack=null; // what had focus before the sheet opened
 function openModal(html){const r=$('#modalRoot');
+  if(!r.children.length)modalBack=document.activeElement;
   r.innerHTML=`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`;
   r.querySelector('.modal-bg').addEventListener('click',e=>{if(e.target.classList.contains('modal-bg'))closeModal();});
   r.querySelectorAll('.x').forEach(b=>b.setAttribute('aria-label','Close'));
@@ -104,7 +106,8 @@ function openModal(html){const r=$('#modalRoot');
     else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
   });
 }
-function closeModal(){clearInterval(restInt);wakeOff();$('#modalRoot').innerHTML='';document.body.style.overflow='';}
+function closeModal(){const b=modalBack;modalBack=null;$('#modalRoot').innerHTML='';document.body.style.overflow='';
+  try{if(b&&b.tagName==='BUTTON'&&document.contains(b))b.focus({preventScroll:true});}catch(e){}} // sheets opened inside a session must not stop its rest timer / wake lock
 
 async function logFoodModal(foodId){
   const f=await idbGet('foods',foodId);if(!f)return;

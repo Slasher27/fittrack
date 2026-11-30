@@ -5,7 +5,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('  â
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
-  const p = await ctx.newPage(); const errs = [];
+  const p = await require('./dlg')(await ctx.newPage()); const errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   const ready = () => p.waitForSelector('body[data-ready="1"]', { timeout: 15000 });
   await p.goto(APP); await p.waitForSelector('#view-auth:not(.hidden)'); await p.click('#authSkip'); await ready();

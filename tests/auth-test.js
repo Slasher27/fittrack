@@ -33,7 +33,7 @@ async function mock(route) {
 }
 async function newPage(browser, { configured = true } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }); // SW install fetches bypass page.route and would cache the real (empty) config.js
-  const page = await ctx.newPage(); const errs = [];
+  const page = await require('./dlg')(await ctx.newPage()); const errs = [];
   page.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack||'').split(String.fromCharCode(10)).slice(0,3).join(' | '))); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   await page.route('**/app/config.js', r => r.fulfill({ contentType: 'application/javascript', body: `export const CONFIG={supabaseUrl:${JSON.stringify(configured ? SB : '')},supabaseKey:${JSON.stringify(configured ? 'anon-key' : '')}};` }));
   await page.route(SB + '/**', mock);

@@ -12,7 +12,7 @@ function mockFor(email){return route=>{const req=route.request();const u=new URL
   if(path.startsWith('/rest/v1/records'))return json(req.method()==='POST'?201:200,[]);
   if(path==='/functions/v1/coach')return json(200,{content:[{type:'text',text:'ok'}],stop_reason:'end_turn'});
   return json(404,{});};}
-async function fresh(b,email){const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});const p=await ctx.newPage();const errs=[];
+async function fresh(b,email){const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});const p=await require('./dlg')(await ctx.newPage());const errs=[];
   p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errs.push(m.text());});
   await p.route('**/app/config.js',r=>r.fulfill({contentType:'application/javascript',body:`export const CONFIG={supabaseUrl:'${SB}',supabaseKey:'k'};`}));
   await p.route(SB+'/**',mockFor(email));return{p,errs,ctx};}
