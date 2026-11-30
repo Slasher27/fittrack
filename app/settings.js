@@ -51,7 +51,7 @@ async function loadProgram(){
   // migrate pre-mode programs: interval-style exercises log seconds, not kg × reps.
   // In-memory only — never idbPut here, or a mere page load would out-stamp a
   // genuinely newer program from another device (LWW).
-  for(const d of Object.values(PROG.days))for(const e of d.ex){
+  for(const pl of PLANS)for(const d of Object.values(pl.days||{}))for(const e of d.ex){
     // unilateral work: reps are PER SIDE. Without this the app can't tell you
     // whether "3 × 10" means 10 per leg or 5 — the #1 logging ambiguity.
     if(e.perSide==null)e.perSide=isUnilateral(e.name)||/\/\s*(leg|side|arm)|per (leg|side|arm)/i.test(e.target||'');

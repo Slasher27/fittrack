@@ -13,13 +13,13 @@ function dayName(t){return dayTitle(t).split('—')[0].trim();}
 function daySub(t){return (dayTitle(t).split('—')[1]||'').trim();}
 function planById(id){return PLANS.find(p=>p.id===id)||null;}
 function isActivity(w){return !!w&&w.kind==='activity';}
-function nextDayKeyFor(p){for(const c of 'ABCDEFGHIJKLMNOP')if(!p.days[c])return c;return 'W'+(Object.keys(p.days).length+1);}
+function nextDayKeyFor(p){let k;do{k='W'+uid();}while(p.days[k]);return k;} // never reuse a deleted workout's key: its history must not attach to a new workout
 
 /* The next workout in a plan's sequence: the one after the last workout of that plan you
    actually did (at least one done set). Off-plan sessions and activities don't move it. */
 function nextWorkout(workouts,plan){
   plan=plan||PROG;const keys=Object.keys((plan&&plan.days)||{});if(!keys.length)return null;
-  const mine=sortedWorkouts((workouts||[]).filter(w=>!isActivity(w)&&keys.includes(w.dayKey)&&(!w.planId||w.planId===plan.id)
+  const mine=sortedWorkouts((workouts||[]).filter(w=>!isActivity(w)&&keys.includes(w.dayKey)&&(w.planId?w.planId===plan.id:(plan.id==='plan-default'||plan.id==='plan-legacy')) // sessions from before plans existed belong to the original plan
     &&doneSets((w.exercises||[]).flatMap(e=>e.sets||[])).length));
   const last=mine[mine.length-1]||null;
   return{key:last?keys[(keys.indexOf(last.dayKey)+1)%keys.length]:keys[0],last};
@@ -53,7 +53,7 @@ function planLibraryModal(){
 
 /* ---- plan screen (#view-planview) ---- */
 let PV=null; // id of the plan on screen
-function openPlanView(id){PV=id;closeModal();go('planview');}
+function openPlanView(id){PV=id;closeModal();go('planview');const h=$('#pvTitle');if(h)h.focus({preventScroll:true});}
 function renderPlanView(){
   const p=planById(PV);if(!p){go('train');return;}
   const main=p.id===PROG.id;const keys=Object.keys(p.days||{});
@@ -81,7 +81,7 @@ function openDayEdit(planId,key){
   const isNew=!key||!p.days[key];
   DE={planId:p.id,key:isNew?nextDayKeyFor(p):key,isNew,from:curView==='planview'?'planview':'train',
     day:isNew?{title:'Workout '+(Object.keys(p.days).length+1),ex:[]}:JSON.parse(JSON.stringify(p.days[key]))};
-  closeModal();go('dayedit');
+  closeModal();go('dayedit');const h=$('#deTitle');if(h)h.focus({preventScroll:true});
 }
 function deRowHtml(e,i,n){
   return `<div class="card derow"><div class="n">${esc(e.name)}</div>
@@ -99,7 +99,8 @@ function renderDayEdit(){
     <div id="deList">${day.ex.length?day.ex.map((e,i)=>deRowHtml(e,i,day.ex.length)).join(''):`<div class="empty">No exercises yet. Add some from the library.</div>`}</div>
     <button type="button" class="btn sec deadd" id="deAdd">+ Add exercise</button>
     ${!DE.isNew&&Object.keys(p.days).length>1?`<button type="button" class="btn danger dedel" id="deDelete">Delete this workout</button>`:''}`;
-  $('#deName').onchange=()=>{const v=$('#deName').value.trim();if(v){day.title=v;deSave();}};
+  $('#deName').oninput=()=>{const v=$('#deName').value.trim();if(v)day.title=v;}; // kept even if the field never blurs or the list re-renders
+  $('#deName').onchange=()=>{deSave();};
 }
 // A workout is stored once it has at least one exercise (an empty one is never written).
 async function deSave(){
@@ -116,19 +117,25 @@ async function deAdd(name){
   toast(`${e.name} added · ${exTargetText(e)}`);
 }
 async function deMove(i,dir){const a=DE.day.ex,j=i+dir;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];await deSave();renderDayEdit();
-  const b=$(`[data-de${dir<0?'up':'down'}="${j}"]`);if(b&&!b.disabled)b.focus({preventScroll:true});}
+  let b=$(`[data-de${dir<0?'up':'down'}="${j}"]`);if(!b||b.disabled)b=$(`[data-de${dir<0?'down':'up'}="${j}"]`);if(b)b.focus({preventScroll:true});}
 async function deRemove(i){
-  const a=DE.day.ex;if(a.length===1&&!DE.isNew){toast('A workout needs at least one exercise. Add another first, or delete the workout.');return;}
-  const gone=a.splice(i,1)[0],de=DE;await deSave();renderDayEdit();
-  toastAction(`${gone.name} removed`,'Undo',async()=>{if(DE!==de)return;a.splice(Math.min(i,a.length),0,gone);await deSave();renderDayEdit();});
+  const a=DE.day.ex;if(a.length===1&&!DE.isNew){toastClear();toast('A workout needs at least one exercise. Add another first, or delete the workout.');return;}
+  const gone=a.splice(i,1)[0],pid=DE.planId,key=DE.key;await deSave();renderDayEdit();
+  {const f=$('#deAdd');if(f)f.focus({preventScroll:true});}
+  toastAction(`${gone.name} removed`,'Undo',async()=>{ // works even after leaving this screen: it restores into the stored workout
+    const p=planById(pid),open=DE&&DE.planId===pid&&DE.key===key;
+    const list=open?DE.day.ex:(p&&p.days[key]?p.days[key].ex:null);if(!list)return;
+    list.splice(Math.min(i,list.length),0,gone);
+    if(open){await deSave();renderDayEdit();}else{await idbPut('plans',p);planRefresh();}
+    toast(`${gone.name} is back`);});
 }
 async function deDelete(){
   const p=DE&&planById(DE.planId);if(!p)return;
   if(!await uiConfirm(`Delete “${dayTitle(DE.day.title)}” from this plan? Sessions you logged with it are kept.`,{ok:'Delete workout',danger:true}))return;
   delete p.days[DE.key];for(const a of Object.keys(p.schedule||{}))if(p.schedule[a]===DE.key)delete p.schedule[a];
-  await idbPut('plans',p);toast('Workout deleted');deBack();
+  await idbPut('plans',p);toast('Workout deleted');DE.day={title:'',ex:[]};deBack();
 }
-function deBack(){const from=DE&&DE.from;const pid=DE&&DE.planId;DE=null;if(from==='planview'&&planById(pid)){PV=pid;go('planview');}else go('train');}
+async function deBack(){await deSave();const from=DE&&DE.from;const pid=DE&&DE.planId;DE=null;if(from==='planview'&&planById(pid)){PV=pid;go('planview');}else go('train');}
 /* sets / reps / rest for one exercise of the workout being edited */
 function deEditModal(i){
   const e=DE&&DE.day.ex[i];if(!e)return;const t=e.tgt||{},mode=e.mode||'reps';
@@ -138,23 +145,25 @@ function deEditModal(i){
     ${mode==='rounds'?`${num('exRounds','Rounds',t.rounds||3)}
         <label class="fl" for="exItems">Each round (one exercise per line)</label><textarea id="exItems" rows="4" placeholder="Plank 40s&#10;Dead bug 10 per side">${esc(itemsText)}</textarea>`
      :mode==='time'?`<div class="in2">${num('exSets','Sets',t.sets||3)}${num('exSecs','Seconds each',t.secs||30)}</div>`
-     :`<div class="in3">${num('exSets','Sets',t.sets||3)}${num('exMin','Reps from',t.reps&&t.reps!=='amrap'?t.reps.min:'','8')}${num('exMax','Reps to',t.reps&&t.reps!=='amrap'?t.reps.max:'','10')}</div>
+     :`<div class="in3">${num('exSets','Sets',t.sets||3)}${num('exMin','Reps',t.reps&&t.reps!=='amrap'?t.reps.min:'','8')}${num('exMax','Up to',t.reps&&t.reps!=='amrap'?t.reps.max:'','10')}</div>
        <label class="checkrow"><input type="checkbox" id="exAmrap"${t.reps==='amrap'?' checked':''}>As many reps as possible (AMRAP)</label>
        <label class="checkrow"><input type="checkbox" id="exSide"${e.perSide?' checked':''}>Reps are per side (single leg / arm)</label>`}
-    ${num('exRest','Rest between sets (seconds)',e.rest||'')}
+    ${num('exRest',mode==='rounds'?'Rest between rounds (seconds)':'Rest between sets (seconds)',e.rest||'')}
     <button type="button" class="btn exsave" id="exSave">Save</button>`);
+  {const am=$('#exAmrap');if(am){const sync=()=>{$('#exMin').disabled=$('#exMax').disabled=am.checked;};am.onchange=sync;sync();}} // AMRAP has no rep range
   $('#exSave').onclick=async()=>{
-    const v=id=>{const el=$('#'+id);return el?+el.value||0:0;};
+    const v=(id,max)=>{const el=$('#'+id);return el?Math.min(max||999,Math.max(0,Math.round(+el.value||0))):0;}; // whole, non-negative, bounded
     let tgt,items=e.items,perSide=false;
-    if(mode==='rounds'){tgt={rounds:v('exRounds')||3};items=parseItems($('#exItems').value);if(!items.length){toast('List the exercises in the circuit, one per line');return;}}
-    else if(mode==='time')tgt={sets:v('exSets')||3,secs:v('exSecs')||30};
+    if(mode==='rounds'){tgt={rounds:v('exRounds',30)||3};items=parseItems($('#exItems').value);if(!items.length){toast('List the exercises in the circuit, one per line');return;}}
+    else if(mode==='time')tgt={sets:v('exSets',20)||3,secs:v('exSecs',3600)||30};
     else{perSide=$('#exSide').checked;
-      if($('#exAmrap').checked)tgt={sets:v('exSets')||3,reps:'amrap'};
-      else{const mn=v('exMin')||v('exMax')||8,mx=Math.max(v('exMax')||mn,mn);tgt={sets:v('exSets')||3,reps:{min:mn,max:mx}};}}
-    const rest=v('exRest');
+      if($('#exAmrap').checked)tgt={sets:v('exSets',20)||3,reps:'amrap'};
+      else{const mn=v('exMin',200)||v('exMax',200)||8,mx=Math.max(v('exMax',200)||mn,mn);tgt={sets:v('exSets',20)||3,reps:{min:mn,max:mx}};}}
+    const rest=v('exRest',900);
     e.tgt=tgt;e.items=items;e.perSide=perSide;e.target=targetLabel(tgt,perSide?sideWord(e.name):false);
     e.rest=rest||e.rest||defaultRest(e);
     closeModal();await deSave();renderDayEdit();
+    {const b=$(`[data-deedit="${i}"]`);if(b)b.focus({preventScroll:true});}
   };
 }
 
@@ -208,16 +217,18 @@ async function activityModal(id,type){
     <label class="fl" for="acNotes">Note (optional)</label><input id="acNotes" value="${esc(ex?ex.notes||'':'')}" autocomplete="off">
     <button type="button" class="btn exsave" id="acSave">${ex?'Save changes':'Save activity'}</button>
     ${ex?`<button type="button" class="btn danger dedel" id="acDel">Delete this activity</button>`:''}`);
-  let touched=!!ex; // once the person types their own number, stop overwriting it
+  let touched=!!ex&&!ex.kcalAuto; // a number typed by hand is kept; an estimate keeps following minutes / effort
   const est=()=>{if(touched)return;const a=ACTIVITIES.find(x=>x.id===$('#acType').value),m=+$('#acMins').value||0;$('#acKcal').value=m?kcalEst(a.met,kg,m,$('#acEffort').value):'';};
   ['acType','acMins','acEffort'].forEach(i=>$('#'+i).addEventListener('input',est));
   $('#acKcal').addEventListener('input',()=>{touched=true;});
   $('#acSave').onclick=async()=>{
-    const a=ACTIVITIES.find(x=>x.id===$('#acType').value),mins=+$('#acMins').value||0;
+    const a=ACTIVITIES.find(x=>x.id===$('#acType').value),mins=Math.min(1440,Math.max(0,Math.round(+$('#acMins').value||0)));
+    const typed=Math.min(20000,Math.max(0,Math.round(+$('#acKcal').value||0)));
     if(!mins){toast('Enter how many minutes');$('#acMins').focus();return;}
     const rec={id:ex?ex.id:uid(),kind:'activity',activity:a.id,title:a.label,date:$('#acDate').value||todayStr(),ts:ex?ex.ts:Date.now(),
-      mins,effort:$('#acEffort').value,kcal:+$('#acKcal').value||kcalEst(a.met,kg,mins,$('#acEffort').value),notes:$('#acNotes').value.trim(),exercises:[]};
+      mins,effort:$('#acEffort').value,kcal:touched&&typed?typed:kcalEst(a.met,kg,mins,$('#acEffort').value),kcalAuto:!(touched&&typed),notes:$('#acNotes').value.trim(),exercises:[]};
     closeModal();await idbPut('workouts',rec);toast(`${a.label} saved · ≈${rec.kcal} kcal`);activityRefresh();
+    {const f=$('[data-otherday]');if(f&&curView==='train')f.focus({preventScroll:true});}
   };
   const del=$('#acDel');if(del)del.onclick=async()=>{closeModal();await idbDel('workouts',ex.id);
     toastAction('Activity deleted','Undo',async()=>{await idbPut('workouts',ex);activityRefresh();});activityRefresh();};

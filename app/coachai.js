@@ -47,7 +47,7 @@ async function coachContext(){
   const workouts=await idbGetAll('workouts');
   const wk=weeklyVolume(workouts,2);const thisWk=wk[wk.length-1],lastWk=wk[0];
   const recent=sortedWorkouts(workouts).slice(-3).map(w=>({date:w.date,day:w.title.split('—')[0].trim(),sets:sessionSummary(w).sets,prs:(w.prs||[]).map(p=>p.name+': '+p.text)}));
-  const plan={name:PROG.name,schedule:PROG.schedule,days:Object.fromEntries(Object.entries(PROG.days).map(([k,d])=>[k,{title:d.title,exercises:d.ex.map(e=>({name:e.name,target:exTargetText(e),rest:e.rest,mode:e.mode,items:e.items?itemsLabel(e.items):undefined}))}]))};
+  const plan={name:PROG.name,order:Object.keys(PROG.days),note:'Workouts are done in this order whenever the person trains; there are no fixed weekdays.',days:Object.fromEntries(Object.entries(PROG.days).map(([k,d])=>[k,{title:d.title,exercises:d.ex.map(e=>({name:e.name,target:exTargetText(e),rest:e.rest,mode:e.mode,items:e.items?itemsLabel(e.items):undefined}))}]))};
   const eq={bars:(EQUIP.bars||[]).map(b=>`${b.name} ${b.kg}kg`),plates:(EQUIP.plates||[]).map(p=>`${p.n}×${p.kg}`),dumbbells:EQUIP.dumbbells,kettlebells:EQUIP.kettlebells,bands:EQUIP.bands,gear:EQUIP.gear};
   const mealsAll=await idbGetAll('meals');const fmapAll=foodMap(await idbGetAll('foods'));
   const mealPlan={};for(const m of mealsAll){if(!m.day||!m.slot)continue;const t=await mealMacros(m,fmapAll);(mealPlan[m.day]=mealPlan[m.day]||[]).push(`${m.slot}: ${m.name} (${rnd(t.kcal)} kcal, P${rnd(t.protein)})`);}
@@ -274,7 +274,7 @@ async function renderCoachTab(){
       <span class="pill">⚖ ${st.lastWeigh?st.lastWeigh.weight+' kg':'no weigh-in'}${st.trend!=null?` · ${st.trend>0?'+':''}${st.trend.toFixed(1)} kg/wk`:''}</span>
       <span class="pill">🏋️ ${wk.sessions}${plannedPerWeek()?'/'+plannedPerWeek():''} this week · ${wk.sets} sets${wk.prs?` · ${wk.prs} PB`:''}</span>
       <span class="pill">🍽 ${st.kcal7!=null?rnd(st.kcal7)+' kcal avg':'no food logged'}</span></div>
-    <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="pillbtn" data-nav="body">Weight &amp; photos ›</button><button class="pillbtn" data-nav="train">Training ›</button><button class="pillbtn" data-nav="food">Food ›</button></div></div>`;
+    <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="pillbtn" data-nav="body">Weight ›</button><button class="pillbtn" data-nav="train">Training ›</button><button class="pillbtn" data-nav="food">Food ›</button></div></div>`;
   $('#coachTop').innerHTML=reviewCard+progress+`<div class="card" style="margin-bottom:10px"><div class="xs muted" style="letter-spacing:.06em;text-transform:uppercase">Today</div>
     <div class="sm" style="margin-top:2px">${dk&&PROG.days[dk]?`Next workout: <b>${esc(dayName(PROG.days[dk].title))}</b>${daySub(PROG.days[dk].title)?' — '+esc(daySub(PROG.days[dk].title)):''}`:'No workouts in your plan yet.'}</div>
     ${fired.length?`<div style="margin-top:8px">${fired.slice(0,3).map(f=>`<div class="insight ${f.sev}"><div><div class="n">${f.t}</div><div class="s">${f.b}</div></div></div>`).join('')}</div>`:'<div class="sm muted" style="margin-top:6px">Nothing to flag right now — keep going.</div>'}

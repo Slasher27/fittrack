@@ -8,7 +8,7 @@ async function renderToday(){
   const dayAbbrT=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][parseD(curDate).getDay()];
   const wos=await idbByDate('workouts',curDate);
   const strengthToday=wos.filter(w=>!isActivity(w));
-  const isTrainDay=!!PROG.days[PROG.schedule[dayAbbrT]]||strengthToday.length>0;
+  const isTrainDay=strengthToday.length>0; // a training day is a day you trained (no fixed weekdays)
   const T={...SET.targets};
   if(isTrainDay&&SET.targets.kcalTrain)T.kcal=SET.targets.kcalTrain;
   $('#tgtMode').textContent=(isTrainDay&&SET.targets.kcalTrain)?'(training day)':'';
@@ -74,7 +74,7 @@ async function renderToday(){
       </div>
       ${woPending?`<div class="nu-alt" role="button" tabindex="0" data-startday="${woKey}">
         <div><div class="nu-n2">${esc(daySub(PROG.days[woKey].title)||dayName(PROG.days[woKey].title))}</div>
-          <div class="nu-s">Training day — sets pre-filled from last time</div></div>
+          <div class="nu-s">Next workout · sets pre-filled from last time</div></div>
         <button class="btn sec sm" data-startday="${woKey}">Start</button></div>`:''}
       ${left>1?`<details class="nu-rest"><summary>${left-1} more meal${left>2?'s':''} today</summary>${
         mealState.filter(x=>x!==next).map(x=>`<div class="entry planrow${x.done?' done':''}" role="button" tabindex="0" data-logmeal="${x.m.id}"><div><div class="n">${x.done?'✓ ':''}${esc(x.m.name)}</div><div class="s">${esc(x.m.slot)} · ${rnd(x.t.kcal)} kcal · ${rnd(x.t.protein)}P</div></div>${x.done?'':`<button class="pillbtn" data-logmeal="${x.m.id}">Log</button>`}</div>`).join('')
@@ -95,7 +95,7 @@ async function renderToday(){
     hero=`<div class="card nextup done">
       <div class="nu-h"><span>Today</span><span class="nu-day">${DAY_FULL[dayAbbr]}</span></div>
       <div class="nu-main"><div class="nu-txt"><div class="nu-n">✓ All done</div>
-        <div class="nu-s">${rnd(tot.kcal)} kcal · ${rnd(tot.protein)} g protein${wos.length?' · session logged':''}</div></div></div>
+        <div class="nu-s">${rnd(tot.kcal)} kcal · ${rnd(tot.protein)} g protein${strengthToday.length?' · session logged':''}</div></div></div>
       <div class="nu-more"><button class="btn ghost sm" data-quick="food">+ Something else</button><button class="btn ghost sm" data-quick="weight">⚖️ Weigh in</button></div>
     </div>`;
   }
@@ -113,7 +113,7 @@ async function renderToday(){
     const avgK=loggedDays.length?loggedDays.reduce((s,d)=>s+byDay[d].kcal,0)/loggedDays.length:null;
     const avgP=loggedDays.length?loggedDays.reduce((s,d)=>s+byDay[d].protein,0)/loggedDays.length:null;
     const sessions=allWos.filter(w=>!isActivity(w)&&weekDates.includes(w.date)).length;
-    const scheduled=Object.keys(PROG.schedule||{}).length;
+    const scheduled=plannedPerWeek();
     const wWeek=allMeas.filter(m=>m.weight!=null&&weekDates.includes(m.date));
     const prevDates=[];for(let i=monOff+7;i>monOff;i--)prevDates.push(dOff(i));
     const wPrev=allMeas.filter(m=>m.weight!=null&&prevDates.includes(m.date));
@@ -139,7 +139,7 @@ async function renderToday(){
       <b>1.</b> Eat what's on today's plan below — tap <b>Log next</b> as you go.<br>
       <b>2.</b> Weigh in each morning (<b>Weigh-in</b> button). One number, done.<br>
       <b>3.</b> Tap <b>+250</b> when you drink water.<br>
-      <b>4.</b> Mon / Wed / Fri: <b>Start</b> your workout — sets are pre-filled, and it tells you when to add weight.<br>
+      <b>4.</b> On training days: <b>Start</b> the next workout — sets are pre-filled, and it tells you when to add weight.<br>
       That's the whole job (~60 seconds a day). The 🧠 Coach watches your data and tells you what to change — you never have to analyse anything.
     </div>
     <button class="btn sec sm" data-dismisshow style="margin-top:10px">Got it — don't show again</button>

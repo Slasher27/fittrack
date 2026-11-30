@@ -523,6 +523,20 @@ narrow phone screen.
 
 ## 8. Gotchas / conventions (learned the hard way)
 
+- **Plans and workouts (2026-11-30, `app/plans.js`).** A plan's workouts are
+  a **sequence, not weekdays**: `nextWorkout(workouts, plan)` is the workout
+  after the last one done in that plan and drives Train, Home and the Coach
+  note. `schedule` is still stored but nothing on screen reads it. Show titles
+  through `dayTitle()` / `dayName()` / `daySub()` (they strip "(Mon)").
+  Tapping a plan opens `#view-planview`; workouts are edited in
+  `#view-dayedit` (`openDayEdit(planId, key)`), never a sheet. New workout keys
+  come from `nextDayKeyFor()` and are never reused. `startSession(dayKey,
+  existing, planId)` works for any plan; sessions and the draft carry `planId`.
+- **Activities** are `workouts` records with `kind:'activity'` (`exercises:[]`,
+  no `dayKey`): guard with `isActivity(w)` wherever workouts are treated as
+  training sessions. Calories burnt are estimates (`kcalEst`, `burntOn`) and
+  never change the calorie target.
+
 - **Never use the browser's `confirm()` / `prompt()` / `alert()`.** Use
   `await uiConfirm(...)` / `await uiPrompt(...)` from `app/util.js` (in-app
   dialog above any sheet), or `toastAction(msg,'Undo',fn)` for reversible

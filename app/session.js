@@ -106,7 +106,7 @@ function wireSession(){
   };
   let draftT=null,dirty=false;
   const saveDraft=async()=>{if(!drafting||!live()||!document.body.contains(root))return;collect();dirty=false;await idbPut('kv',{k:'woDraft',v:session});};
-  const saveDraftSoon=()=>{if(!drafting)return;dirty=true;clearTimeout(draftT);draftT=setTimeout(saveDraft,400);};
+  const saveDraftSoon=()=>{if(!drafting)return;session.lastAct=Date.now();dirty=true;clearTimeout(draftT);draftT=setTimeout(saveDraft,400);};
   // leaving the screen (‹ Train, tab hidden) must not lose the last 400 ms of typing
   SES.flush=async()=>{clearTimeout(draftT);if(dirty)await saveDraft();};
   const paintBeat=(row,ex)=>{ // beat-last-session highlight: volt row when this set beats last time's same set
@@ -189,7 +189,9 @@ function wireSession(){
     clearTimeout(draftT);dirty=false; // a pending draft save must not resurrect the draft after Finish
     collect();
     const prs=sessionPRs(session,SES.workouts);session.prs=prs;
-    if(drafting&&session.date===todayStr()&&session.ts){const m=Math.round((Date.now()-session.ts)/60000);if(m>0&&m<360)session.mins=m;} // length, for the calorie estimate
+    // length (for the calorie estimate) = start → the last set you logged, so a session left open overnight doesn't count as hours of training
+    if(drafting&&session.ts&&session.lastAct&&doneSets(session.exercises.flatMap(e=>e.sets||[])).length){const m=Math.round((session.lastAct-session.ts)/60000);if(m>0)session.mins=Math.min(m,180);}
+    delete session.lastAct;
     await idbPut('workouts',session);
     if(drafting)await idbDel('kv','woDraft');
     buzz();toastClear();

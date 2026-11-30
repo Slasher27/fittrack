@@ -21,22 +21,34 @@
 >    sub-screen header (icon back button · title · action), header account menu
 >    (Settings · About my plan · Invite someone), and in-app confirm/prompt
 >    dialogs replacing every browser `confirm()` / `prompt()`.
-> 4. [ ] Food: open on search + recents, multi-add, bigger seed, ranked search.
-> 5. [ ] Program editing: edit an exercise in place, pick from the library,
->    new plan from a template instead of a `prompt()`.
+> 4. [x] Plans and flexible days (SW cache `fittrack-v31`, `app/plans.js`):
+>    tapping a plan opens a plan screen (workouts, Start / Edit, add workout,
+>    rename / copy / share / delete, explicit "Make this my main plan"); a
+>    full-screen workout editor (library picker, edit sets/reps/rest in place,
+>    Up / Down / Remove with Undo, autosave, any plan); workouts are a
+>    SEQUENCE, not weekdays (`nextWorkout()` drives Train, Home, the Coach
+>    note); "Do something else today" starts any plan's workout or logs an
+>    activity; activities (`workouts` records with `kind:'activity'`) carry
+>    minutes, effort and an editable calorie estimate; Home shows "≈ burnt".
+>    Home food box is a growing full-width text area.
+> 5. [ ] Food: open on search + recents, multi-add, bigger seed, ranked search.
 > 6. [ ] Exercise library: pictures, missing cues and aliases, create-your-own
 >    exercise.
 > 7. [ ] Partner / family: one-link invite that links accounts and shares a plan.
 > 8. [ ] Meals: rotation + swaps, and remove oats / separated egg whites from
 >    the seed (owner's constraints).
 >
-> **Owner requests on 2026-11-30 still to design/build** (they reshape stages
-> 5 and 7): tapping a plan should open it (view, edit, add exercises from the
-> library) with "make active" as an explicit action; workouts must not be tied
-> to weekdays (golf on Wednesday moves Day 2 to Thursday; mobility instead);
-> off-plan sessions (mobility, kettlebell, walk, run) need to be loggable with
-> calories burnt; train on the same plan as another registered user (Lisa), so
-> she sees the same exercises that day while keeping her own plans and loads.
+> **Owner request still to build** (stage 7): train on the same workout as
+> another registered user (Lisa): she sees the same exercises that day on her
+> app, with her own weights and history, and keeps her own plans otherwise.
+> Needs a server table (owner must re-run the schema).
+>
+> **Weekday leftovers, deliberately kept as hidden data:** plans still store
+> `schedule` (the Coach's `update_schedule` tool and onboarding write it, old
+> sessions/titles contain "(Mon)"), but no screen reads it any more. The
+> separate training-day calorie target (`kcalTrain`) now applies on days a
+> strength session is logged. The Coach's system prompt may still talk about
+> weekdays; fix when the coach prompts are next revised.
 >
 > Known gaps against [`UI-DESIGN.md`](UI-DESIGN.md), to close as each screen
 > is rebuilt: ~230 inline `style=""` attributes in the templates; literal
@@ -93,5 +105,6 @@ Older batches and the session log up to 2026-08-21 are in
 
 | Date | Session summary |
 |---|---|
+| 2026-11-30 (cont. 2) | **Plan redesign** (owner: tapping a plan switched it; a new plan could not be filled; days must not be weekdays; off-plan days and calories burnt). New `app/plans.js`: plan screen `#view-planview`, workout editor `#view-dayedit` (replaces `editDayModal`), `nextWorkout()`, `dayTitle/dayName/daySub` (strip weekday suffixes for display), `otherDayModal`, activities + `kcalEst` ((MET × effort − 1) × kg × hours, MET from the Compendium of Physical Activities) and `burntOn`. `startSession(dayKey, existing, planId)` starts any plan's workout; `resumeDraft()` resumes the self-contained draft even if its plan was deleted; sessions store `mins` (start → last logged set, capped 180). Second independent review: 13 defects fixed before deploy (endless "Resume it" dialog after deleting a draft's plan; weekday logic still driving week cards, kcal target, a "missed session" insight and the SW reminder; reused workout keys inheriting history, now unique `W…` keys; rename lost without blur; sessions left open inflating burn; activity edits not re-estimating; Undo after leaving the editor; negative numbers; non-main plans not normalised; activities counted as training by the insights engine). Home food box → growing textarea; chevrons and mic are drawn icons. Tests: plans 42, targets 26, train3 56; all suites green. SW → `fittrack-v31`. |
 | 2026-11-30 (cont.) | **Logger stage + header + dialogs.** `session.js`: Options sheet, picker (`exPickModal`, catalog + plan-only exercises, gym-available first, already-in-session excluded), `SES.act` add/swap/remove/move via collect → mutate → redraw, swap keeps target/rest/set count and prefills weights from that exercise's own last session, `SES.flush()` on back and on tab hide (fixes the long-red "draft offered for resume" check), `sessionDoneInfo/Card/Action` + `planExFromSession`. An independent review agent found six defects, all fixed before commit: plan update could write into a different active plan (now tied to `planId`); Undo wiped by the "Rest done" toast; hidden Undo button still operable; Undo toast swallowing taps and wrapping at 320 px; plan targets derived from ticked sets only; four-KPI rows overflowing at 320 px (also on exercise history). train3-test → 56 checks; all suites green. SW → `fittrack-v29`. |
 | 2026-11-30 | **Usability overhaul started.** Owner feedback recorded in the status block. Stage 1: sizing pass (tap targets 44–52 px, larger text, 52 px set tick and inputs in the logger, quiet delete, labelled plan-library actions; plans-test taps the plan name). Stage 2: type and spacing scales as tokens, all 86 font sizes and 162 spacing declarations in `styles.css` moved onto them, inline template font sizes too; Home water card restacked (it overflowed at 320 px) with "+250 ml / +500 ml / Undo". Docs: `UI-DESIGN.md` adopted as the rulebook, history split into `UI-UX-HISTORY.md`. All suites green except the earlier train3 "draft offered for resume". SW → `fittrack-v28`. |

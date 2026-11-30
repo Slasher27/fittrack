@@ -71,7 +71,7 @@ async function computeStats(){
   const lastWeigh=w[w.length-1]||null;
   const since=ds=>ds?Math.round((parseD(todayStr())-parseD(ds))/864e5):null;
   const lastPhoto=photos.map(p=>p.date).sort().pop()||null;
-  const sorted=wos.slice().sort((a,b)=>a.date<b.date?-1:1);
+  const sorted=wos.filter(w=>!isActivity(w)).sort((a,b)=>a.date<b.date?-1:1); // walks, runs etc. are activities, not training sessions
   const perLift={};
   sorted.forEach(wo=>wo.exercises.forEach(ex=>{const done=ex.sets.filter(s=>+s.reps>0);if(!done.length)return;
     (perLift[ex.name]=perLift[ex.name]||[]).push({date:wo.date,target:ex.target,sets:done,max:Math.max(...done.map(s=>+s.weight||0))});}));
@@ -80,11 +80,7 @@ async function computeStats(){
   const today=parseD(todayStr());const monOff=(today.getDay()+6)%7;
   const doneDates=new Set(sorted.map(wo=>wo.date));
   const offs={Mon:0,Tue:1,Wed:2,Thu:3,Fri:4,Sat:5,Sun:6};
-  const missed=[];
-  for(const[abbr,dk]of Object.entries(PROG.schedule||{})){
-    const off=offs[abbr];if(off==null||!PROG.days[dk])continue;
-    if(off<monOff){const d=new Date(today);d.setDate(d.getDate()-monOff+off);if(!doneDates.has(dstr(d)))missed.push(DAY_FULL[abbr]);}
-  }
+  const missed=[]; // workouts are a sequence now, not weekdays: a moved day is not a missed day
   return{days7,kcal7,protLow,trend,lastWeigh,sinceWeigh:since(lastWeigh&&lastWeigh.date),lastPhoto,sincePhoto:since(lastPhoto),
     perLift,trainingWeeks,missed,hasWorkouts:sorted.length>0,hasLogs:logs.length>0,
     waterMl:waterToday.reduce((s,w)=>s+w.ml,0)};

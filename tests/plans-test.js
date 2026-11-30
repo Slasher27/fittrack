@@ -40,7 +40,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('  �
   ok(await p.evaluate(() => PROG.name === 'Beginner plan' && Object.keys(PROG.days).length === 0), 'Make this my main plan switches explicitly');
   ok(await p.evaluate(() => idbGet('kv', 'activePlan').then(a => a.v === PROG.id && a.up > 0)), 'explicit active choice is stamped (syncs)');
   await p.click('#pvBack'); await p.waitForTimeout(200);
-  ok((await p.textContent('#dayBtns')).includes('no training days yet'), 'empty-plan hint shown');
+  ok((await p.textContent('#dayBtns')).includes('no workouts yet'), 'empty-plan hint shown');
   await p.locator('[data-planlib]').first().dispatchEvent('click'); await p.waitForSelector('#plList');
   await p.click('[data-plan="plan-legacy"]'); await p.waitForSelector('#view-planview:not(.hidden)'); await p.waitForTimeout(200);
   ok(await p.evaluate(() => PROG.name === 'Beginner plan' && PV === 'plan-legacy' && !document.querySelector('#modalRoot').children.length), 'tapping a plan opens it without switching');
@@ -75,11 +75,40 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('  �
   ok(await p.evaluate(() => curView === 'train' && !/\((Mon|Wed|Fri)\)/.test(document.querySelector('#dayBtns').textContent)), 'Train shows workouts without weekday labels');
   ok(await p.evaluate(() => { const ws = [{ id: 'a', date: '2026-01-05', ts: 1, dayKey: 'Z', planId: PROG.id, exercises: [{ sets: [{ weight: 1, reps: 1 }] }] }]; const k = Object.keys(PROG.days); return nextWorkout([]).key === k[0] && nextWorkout(ws).key === k[(k.indexOf('Z') + 1) % k.length] && nextWorkout([{ ...ws[0], kind: 'activity' }]).key === k[0] && nextWorkout([{ ...ws[0], planId: 'other' }]).key === k[0]; }), 'next workout follows the last one done; activities and other plans do not move it');
 
+  console.log('D3. review fixes: keys, rename, bounds, activities, orphaned draft');
+  ok(await p.evaluate(() => { const pl = { days: { A: {}, C: {} } }; const k = nextDayKeyFor(pl); return !'ABC'.includes(k) && k !== nextDayKeyFor(pl) && k.length > 2; }), "a new workout never reuses a deleted workout's key");
+  await p.locator('#view-train [data-addday]').first().dispatchEvent('click'); await p.waitForSelector('#view-dayedit:not(.hidden) #deAdd');
+  await p.click('#deAdd'); await p.fill('#pickQ', 'push-up'); await p.waitForSelector('#pickList [data-pick]'); await p.click('#pickList [data-pick]'); await p.waitForTimeout(300);
+  await p.evaluate(() => { const i = document.querySelector('#deName'); i.value = 'Typed not blurred'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  await p.click('#deAdd'); await p.fill('#pickQ', 'plank'); await p.waitForSelector('#pickList [data-pick]'); await p.click('#pickList [data-pick]'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => document.querySelector('#deName').value === 'Typed not blurred' && Object.values(PROG.days).some(d => d.title === 'Typed not blurred')), 'a typed workout name survives a re-render without the field blurring, and is saved');
+  await p.click('[data-deedit="0"]'); await p.waitForSelector('#exSave'); await p.fill('#exSets', '-2'); await p.fill('#exRest', '-30'); await p.click('#exSave'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => { const e = DE.day.ex[0]; return e.tgt.sets >= 1 && e.rest > 0 && !/-/.test(e.target.replace('–', '')); }), 'negative sets / rest are not accepted');
+  await p.click('[data-derm="0"]'); await p.waitForTimeout(200); await p.click('#deBack'); await p.waitForTimeout(300);
+  await p.click('#toast .toastbtn'); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => Object.values(PROG.days).find(d => d.title === 'Typed not blurred').ex.length === 2), 'Undo still restores the exercise after leaving the editor');
+  ok(await p.evaluate(async () => { const kg = await bodyKg(); return kcalEst(3.5, 80, 60, 'moderate') === 200 && kcalEst(3.5, 80, 60, 'hard') > 200 && kcalEst(1, 80, 60, 'easy') === 0 && kg > 0; }), 'calorie estimate: (MET × effort − 1) × kg × hours, never negative');
+  await p.evaluate(() => activityModal(null, 'walk')); await p.waitForSelector('#acSave'); await p.fill('#acMins', '30'); await p.waitForTimeout(100);
+  const k30 = +(await p.inputValue('#acKcal')); await p.click('#acSave'); await p.waitForTimeout(400);
+  const actId = await p.evaluate(() => idbGetAll('workouts').then(a => a.find(w => w.kind === 'activity').id));
+  ok(await p.evaluate(id => idbGet('workouts', id).then(w => w.kcalAuto === true && w.mins === 30 && Array.isArray(w.exercises)), actId) && k30 > 0, 'activity saved as an estimate (' + k30 + ' kcal)');
+  await p.evaluate(id => activityModal(id), actId); await p.waitForSelector('#acSave'); await p.fill('#acMins', '90'); await p.waitForTimeout(100);
+  ok(+(await p.inputValue('#acKcal')) > k30 * 2, 'editing the minutes of an estimated activity re-estimates the calories');
+  await p.fill('#acKcal', '-500'); await p.click('#acSave'); await p.waitForTimeout(400);
+  ok(await p.evaluate(id => idbGet('workouts', id).then(w => w.kcal > 0), actId), 'a negative calorie number is not stored');
+  ok(await p.evaluate(() => nextWorkout([{ id: 'x', kind: 'activity', date: todayStr(), exercises: [] }]).key === Object.keys(PROG.days)[0]), 'an activity does not move the sequence');
+  await p.evaluate(async () => { await idbPut('kv', { k: 'woDraft', v: { id: 'orph', date: todayStr(), dayKey: 'GONE', planId: 'deleted-plan', title: 'Orphan — test', ts: Date.now(), notes: '', exercises: [{ name: 'Back Squat', mode: 'reps', sets: [{ weight: '60', reps: '5', done: true }] }] } }); await renderTrainStart(); });
+  ok((await p.textContent('#dayBtns')).includes('Resume Orphan'), 'a draft whose plan was deleted is still offered for resume');
+  let asked = 0; const cnt = () => { asked++; }; p.on('dialog', cnt);
+  await p.evaluate(() => startSession(Object.keys(PROG.days)[0])); await p.waitForSelector('#view-session:not(.hidden) #woSave');
+  ok(asked <= 1, 'starting another workout asks once, no loop (' + asked + ')');
+  await p.click('#sesBack'); await p.waitForTimeout(300); await p.evaluate(async () => { await idbDel('kv', 'woDraft'); await renderTrainStart(); });
+
   console.log('E. sessions record their plan');
   await p.locator('#view-train [data-startday="Z"]').first().dispatchEvent('click'); await p.waitForSelector('#view-session:not(.hidden) #woSave');
   await p.fill('#view-session .setrow input[aria-label="Set 1 weight, kg"]', '80'); await p.fill('#view-session .setrow input[aria-label^="Set 1 reps"]', '5');
   await p.click('#woSave', { force: true }); await p.waitForTimeout(300);
-  ok(await p.evaluate(() => idbGetAll('workouts').then(a => a.length === 1 && a[0].planId === 'plan-legacy')), 'workout stored with planId');
+  ok(await p.evaluate(() => idbGetAll('workouts').then(a => { a = a.filter(w => w.kind !== 'activity'); return a.length === 1 && a[0].planId === 'plan-legacy'; })), 'workout stored with planId');
 
   ok(!errs.length, 'no console errors ' + JSON.stringify(errs));
   await b.close(); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

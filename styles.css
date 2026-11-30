@@ -468,7 +468,7 @@ button.entry{font:inherit;color:inherit;cursor:pointer;background:none;border:no
 .entry.on{border-color:var(--volt)}
 .entry .badge{margin-left:var(--sp-2)}
 /* plan library rows: name on top, labelled actions underneath (no cramped icon cluster) */
-#plList .entry{flex-wrap:wrap;padding:var(--sp-4) 2px;cursor:pointer}
+#plList .entry{cursor:pointer}
 .planacts{display:flex;gap:var(--sp-2);width:100%}
 .planacts .pillbtn{flex:1;padding:var(--sp-2) var(--sp-2)}
 
@@ -657,3 +657,7 @@ body.session-mode .view{padding-bottom:var(--sp-10)}
 .dtlbtns .btn{flex:1}
 .dtlbtns .micbtn{width:48px;height:48px;min-height:48px;padding:0}
 .dtllinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2);margin-top:var(--sp-3)}
+
+/* rows with a chevron: the text block shrinks, the chevron never wraps */
+.pickrow>div{flex:1;min-width:0}
+.vt:focus{outline:none}

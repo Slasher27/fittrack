@@ -1,5 +1,5 @@
 /* FitTrack service worker — offline app shell */
-const CACHE = 'fittrack-v30';
+const CACHE = 'fittrack-v31';
 const ASSETS = [
   './',
   './index.html',
@@ -78,23 +78,8 @@ async function dailyNudge() {
     const pad = n => (n < 10 ? '0' + n : '' + n);
     const d = new Date();
     const today = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-    const abbr = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
     const hour = d.getHours();
-    // active plan (v3 `plans` store) with a fallback to the legacy kv `program`
-    let plan = null;
-    try { const act = await get('kv', 'activePlan'); if (act && act.v) plan = await get('plans', act.v); } catch (e) {}
-    if (!plan) { const prog = (await get('kv', 'program')) || {}; plan = prog.v || null; }
-    const dayKey = plan && plan.schedule ? plan.schedule[abbr] : null;
-    if (dayKey && plan.days && plan.days[dayKey] && hour >= 15) {
-      const done = await byDate('workouts', today);
-      if (!done.length) {
-        await self.registration.showNotification('🏋️ Training day', {
-          body: (plan.days[dayKey].title || 'Workout') + ' is on the plan today — sets are prefilled from last time.',
-          tag: 'fittrack-train', icon: './icon-192.png', badge: './icon-192.png',
-        });
-        return;
-      }
-    }
+    // (the weekday "training day" reminder is gone: workouts are a sequence now, not fixed weekdays)
     if (hour >= 19) {
       const logs = await byDate('log', today);
       if (!logs.length) {

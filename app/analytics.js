@@ -111,6 +111,6 @@ function weeklyVolume(workouts,weeks=4,today){
   return out;
 }
 /* Sessions the active plan schedules per week (for "2 of 3 done"). */
-function plannedPerWeek(){return Object.values((PROG&&PROG.schedule)||{}).filter(Boolean).length;}
+function plannedPerWeek(){return Object.keys((PROG&&PROG.days)||{}).length;} // one pass through the plan's workouts per week
 function fmtSet(s){const w=+s.weight||0,r=+s.reps||0,sec=+s.secs||0;if(r)return `${w||'bw'}×${r}`;if(sec)return `${sec}s`;return s.done?'✓':'–';}
 function fmtKg(n){n=+n||0;return n>=1000?(n/1000).toFixed(1).replace(/\.0$/,'')+' t':rnd(n)+' kg';}

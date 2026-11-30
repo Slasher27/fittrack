@@ -5,8 +5,7 @@ async function renderTrainStart(){
   const today=todayStr();
   const doneToday=workouts.some(w=>w.date===today&&!isActivity(w)&&doneSets((w.exercises||[]).flatMap(e=>e.sets||[])).length);
   const keys=Object.keys(PROG.days),nd=keys.length;
-  const dPlan=draft&&planById(draft.planId||PROG.id);
-  const resume=draft&&dPlan&&dPlan.days[draft.dayKey]?`<div class="row resumerow"><button class="btn" data-startday="${draft.dayKey}" data-startplan="${esc(dPlan.id)}">Resume ${esc(dayName(draft.title))} · unfinished session</button><button class="pillbtn" data-discarddraft>Discard</button></div>`:'';
+  const resume=draft?`<div class="row resumerow"><button class="btn" data-resumedraft>Resume ${esc(dayName(draft.title))} · unfinished session</button><button class="pillbtn" data-discarddraft>Discard</button></div>`:'';
   // the hero is the NEXT workout in the plan's sequence (not a weekday): a moved or missed day simply waits
   const nx=nextWorkout(workouts);
   let hero='';
@@ -19,7 +18,7 @@ async function renderTrainStart(){
   $('#dayBtns').innerHTML=sessionDoneCard()+resume+hero
     +`<button class="btn ghost otherbtn" data-otherday>Do something else today</button>`
     +`<button class="entry planpick" data-planlib><div><div class="xs muted planlab">Main plan</div><div class="n">${esc(PROG.name||'My program')}</div></div><span class="pillbtn">${PLANS.length>1?PLANS.length+' plans':'Plans'}</span></button>`
-    +(nd?`<div class="grp">All workouts in this plan</div>`:`<p class="sm muted">This plan has no training days yet — add a workout below.</p>`)
+    +(nd?`<div class="grp">All workouts in this plan</div>`:`<p class="sm muted">This plan has no workouts yet. Add one below.</p>`)
     +days
     +`<div class="btnrow trainlinks"><button class="btn ghost sm" data-addday>Add workout</button><button class="btn ghost sm" id="gymBtn">My gym</button><button class="btn ghost sm" id="libBtn">Exercises</button></div>`;
   renderWeekCard(workouts);renderAdaptCard('#trainAdapt');
@@ -39,7 +38,6 @@ function renderWeekCard(workouts){
     ${table?`<details style="margin-top:8px"><summary class="sm" style="cursor:pointer">By muscle · last 4 weeks</summary><div style="overflow-x:auto;margin-top:6px">${table}</div></details>`:''}
   </div>`;
 }
-function nextDayKey(){for(const c of 'ABCDEFGH')if(!PROG.days[c])return c;return 'D'+(Object.keys(PROG.days).length+1);}
 async function saveProgram(){await idbPut('plans',PROG);}
 async function setActivePlan(id){await idbPut('kv',{k:'activePlan',v:id});await loadProgram();}
 /* My Gym is a page (not a modal): browse + manage the full inventory, auto-saved & synced. */
@@ -84,23 +82,27 @@ async function renderWorkoutHistory(){
     if(isActivity(w))return `<div class="card sessioncard actcard" role="button" tabindex="0" data-openact="${w.id}"><div class="row between"><div><b>${esc(w.title)}</b><div class="sm muted">${niceDate(w.date)} · ${+w.mins||0} min · ≈${+w.kcal||0} kcal</div></div><span class="pillbtn">Edit</span></div></div>`;
     return `<div class="card sessioncard" role="button" tabindex="0" data-openwo="${w.id}"><div class="row between"><div><b>${esc(dayName(w.title))}</b>${prs?` <span class="badge">🏆 ${prs} PB${prs>1?'s':''}</span>`:''}<div class="sm muted">${niceDate(w.date)} · ${s.sets} sets${s.tonnage?` · ${fmtKg(s.tonnage)}`:''}${w.mins?` · ${w.mins} min`:''}</div></div><span class="pillbtn">View</span></div></div>`;}).join(''):`<div class="empty"><span class="ic">🏋️</span>No sessions logged yet.</div>`;
 }
+function lastSetsMap(workouts,dayKey,planId,exceptId){ // exercise → sets from the last session of this workout (for prefill)
+  const last=workouts.filter(w=>!isActivity(w)&&w.dayKey===dayKey&&(!w.planId||!planId||w.planId===planId)&&w.id!==exceptId).sort((a,b)=>a.date<b.date?1:-1)[0];
+  const m={};if(last)last.exercises.forEach(e=>m[e.name]=e.sets);return m;}
+// The unfinished session is self-contained (it carries its own exercises), so it can be resumed even if its plan or workout was deleted since.
+async function resumeDraft(){
+  const draft=(await idbGet('kv','woDraft'))?.v;if(!draft){renderTrainStart();return;}
+  toast('Resumed your unfinished session');drawSession(draft,lastSetsMap(await idbGetAll('workouts'),draft.dayKey,draft.planId,draft.id),true);}
 async function startSession(dayKey,existing,planId){
   const plan=planById(planId||(existing&&existing.planId))||PROG; // any plan's workout can be started, not only the main plan's
   const prog=plan.days[dayKey];if(!prog)return toast('That workout no longer exists');
-  // in-progress draft? The same workout resumes it; a different one asks before discarding.
+  // an unfinished session? The same workout resumes it; a different one asks before discarding.
   const draft=existing?null:(await idbGet('kv','woDraft'))?.v;
-  const same=!!draft&&draft.dayKey===dayKey&&(draft.planId||PROG.id)===plan.id;
-  if(draft&&!same){
-    if(await uiConfirm(`You have an unfinished "${dayName(draft.title)}" session. Discard it and start ${dayName(prog.title)}?`,{ok:'Discard and start',cancel:'Resume it',danger:true}))await idbDel('kv','woDraft');
-    else{const dp=planById(draft.planId)||PROG;if(dp.days[draft.dayKey])return startSession(draft.dayKey,null,dp.id);await idbDel('kv','woDraft');}
+  if(draft){
+    const same=draft.dayKey===dayKey&&(draft.planId||PROG.id)===plan.id;
+    if(same)return resumeDraft();
+    if(!await uiConfirm(`You have an unfinished "${dayName(draft.title)}" session. Discard it and start ${dayName(prog.title)}?`,{ok:'Discard and start',cancel:'Resume it',danger:true}))return resumeDraft();
+    await idbDel('kv','woDraft');
   }
   // last session of this workout, for prefill
-  const all=(await idbGetAll('workouts')).filter(w=>!isActivity(w)&&w.dayKey===dayKey&&(!w.planId||w.planId===plan.id)&&(!existing||w.id!==existing.id)).sort((a,b)=>a.date<b.date?1:-1);
-  const last=all[0];
-  const lastMap={};if(last)last.exercises.forEach(e=>lastMap[e.name]=e.sets);
-  let session;
-  if(same){session=draft;toast('Resumed your unfinished session');}
-  else session=existing||{id:uid(),date:todayStr(),dayKey,title:dayTitle(prog.title),notes:'',ts:Date.now(),
+  const lastMap=lastSetsMap(await idbGetAll('workouts'),dayKey,plan.id,existing&&existing.id);
+  const session=existing||{id:uid(),date:todayStr(),dayKey,title:dayTitle(prog.title),notes:'',ts:Date.now(),
     planId:plan.id,
     exercises:prog.ex.map(e=>{const prev=lastMap[e.name];const n=prev?prev.length:(e.tgt&&(e.tgt.rounds||e.tgt.sets))||parseInt(e.target)||3;
       return{name:e.name,target:e.target,tgt:e.tgt,items:e.items,mode:e.mode||'reps',rest:e.rest,perSide:!!e.perSide,

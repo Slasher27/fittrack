@@ -89,6 +89,7 @@ document.addEventListener('click',async e=>{
   const deu=t.closest('[data-deup]');if(deu){deMove(+deu.dataset.deup,-1);return;}
   const ded=t.closest('[data-dedown]');if(ded){deMove(+ded.dataset.dedown,1);return;}
   const der=t.closest('[data-derm]');if(der){deRemove(+der.dataset.derm);return;}
+  if(t.closest('[data-resumedraft]')){resumeDraft();return;}
   if(t.closest('[data-otherday]')){otherDayModal();return;}
   const acn=t.closest('[data-actnew]');if(acn){activityModal(null,acn.dataset.actnew);return;}
   const aco=t.closest('[data-openact]');if(aco){activityModal(aco.dataset.openact);return;}
