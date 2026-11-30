@@ -76,7 +76,7 @@ function libRow(c){
   return `<div class="foodrow libx${libOpen===c.id?' open':''}" role="button" tabindex="0" data-libex="${esc(c.id)}">
     <div><div class="n">${esc(c.name)}${c.unilateral?` <span class="xs muted">· per ${sideWord(c)}</span>`:''}</div>
     <div class="s">${(c.primary||[]).join(', ')}${c.equipment.filter(t=>t!=='none').length?' · '+c.equipment.join(', '):' · no kit'}${avail?'':' · <span class="warnx">missing kit</span>'}</div></div>
-    <span class="pillbtn">${libOpen===c.id?'▾':'›'}</span></div>
+    <span class="chev${libOpen===c.id?' down':''}" aria-hidden="true">›</span></div>
     <div class="libdetail${libOpen===c.id?'':' hidden'}" data-libdetail="${esc(c.id)}"></div>`;
 }
 async function paintLibDetail(id){

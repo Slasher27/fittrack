@@ -81,7 +81,7 @@ async function signIn(p, email, pass, up = false) {
     ok(await page.evaluate(() => idbGetAll('log').then(a => a.length === 1)), 'food logged');
     await page.evaluate(() => addMeasureModal()); await page.fill('#msW', '82.5'); await page.click('#msSave'); await page.waitForTimeout(300);
     ok(await page.evaluate(() => idbGetAll('measurements').then(a => a.length === 1 && a[0].weight === 82.5)), 'measurement saved');
-    await page.evaluate(() => go('train')); await page.click('#view-train [data-startday]', { force: true }); await page.waitForSelector('#view-session:not(.hidden)');
+    await page.evaluate(() => go('train')); await page.locator('#view-train [data-startday]').first().dispatchEvent('click'); await page.waitForSelector('#view-session:not(.hidden)');
     await page.fill('#view-session .setrow input[aria-label="Set 1 weight, kg"]', '60'); await page.fill('#view-session .setrow input[aria-label^="Set 1 reps"]', '5');
     await page.click('#woSave', { force: true }); await page.waitForTimeout(400);
     ok(await page.evaluate(() => idbGetAll('workouts').then(a => a.length === 1)), 'workout saved');

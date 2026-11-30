@@ -17,6 +17,8 @@ function go(view){
   if(view==='photos')renderPhotos();
   if(view==='train'){renderTrainStart();renderWorkoutHistory();}
   if(view==='plan')renderPlan();
+  if(view==='planview')renderPlanView();
+  if(view==='dayedit')renderDayEdit();
   if(view==='gym'){renderGym();renderAdaptCard('#gymAdapt');}
   if(view==='library')renderLibrary();
   if(view==='exhist')renderExHist();
@@ -68,9 +70,28 @@ document.addEventListener('click',async e=>{
   const dme=t.closest('[data-delmeas]');if(dme){if(await uiConfirm('Delete this measurement?',{ok:'Delete',danger:true})){await idbDel('measurements',dme.dataset.delmeas);renderBody();}return;}
   const ph=t.closest('[data-photo]');if(ph){viewPhotoModal(ph.dataset.photo);return;}
   const dp=t.closest('[data-delphoto]');if(dp){await idbDel('photos',dp.dataset.delphoto);deletePhotoRemote(dp.dataset.delphoto);closeModal();renderPhotos();return;}
-  const edd=t.closest('[data-editday]');if(edd){editDayModal(edd.dataset.editday);return;}
-  if(t.closest('[data-addday]')){editDayModal(null);return;}
+  const edd=t.closest('[data-editday]');if(edd){openDayEdit(edd.dataset.editplan,edd.dataset.editday);return;}
+  const add=t.closest('[data-addday]');if(add){openDayEdit(add.dataset.editplan,null);return;}
   if(t.closest('[data-planlib]')){planLibraryModal();return;}
+  // plans: open one, act on it, edit its workouts (app/plans.js)
+  const pm=t.closest('[data-planmain]');if(pm){planMakeMain(pm.dataset.planmain);return;}
+  const prn=t.closest('[data-planren]');if(prn){planRename(prn.dataset.planren);return;}
+  const pdu=t.closest('[data-plandup]');if(pdu){planCopy(pdu.dataset.plandup);return;}
+  const pde=t.closest('[data-plandel]');if(pde){planDelete(pde.dataset.plandel);return;}
+  const psh=t.closest('[data-planshare]');if(psh){sharePlanModal(psh.dataset.planshare);return;}
+  const pop=t.closest('[data-plan]');if(pop){openPlanView(pop.dataset.plan);return;}
+  if(t.closest('#plNew')){planNew();return;}
+  if(t.closest('#pvBack')){go('train');return;}
+  if(t.closest('#deBack')){deBack();return;}
+  if(t.closest('#deAdd')){exPickModal({title:'Add exercise',exclude:DE.day.ex.map(e=>exIdOf(e.name)),onPick:deAdd});return;}
+  if(t.closest('#deDelete')){deDelete();return;}
+  const dee=t.closest('[data-deedit]');if(dee){deEditModal(+dee.dataset.deedit);return;}
+  const deu=t.closest('[data-deup]');if(deu){deMove(+deu.dataset.deup,-1);return;}
+  const ded=t.closest('[data-dedown]');if(ded){deMove(+ded.dataset.dedown,1);return;}
+  const der=t.closest('[data-derm]');if(der){deRemove(+der.dataset.derm);return;}
+  if(t.closest('[data-otherday]')){otherDayModal();return;}
+  const acn=t.closest('[data-actnew]');if(acn){activityModal(null,acn.dataset.actnew);return;}
+  const aco=t.closest('[data-openact]');if(aco){activityModal(aco.dataset.openact);return;}
   if(t.closest('#gymBtn')){go('gym');return;}
   if(t.closest('#gymBack')){go('train');return;}
   if(t.closest('#libBtn')){go('library');return;}
@@ -121,7 +142,7 @@ document.addEventListener('click',async e=>{
     await saveEquip();toast('Added ✓');return;}
   if(t.closest('[data-discarddraft]')){
     if(await uiConfirm('Discard the unfinished session? Nothing you logged in it is kept.',{ok:'Discard session',cancel:'Keep it',danger:true})){await idbDel('kv','woDraft');renderTrainStart();toast('Discarded');}return;}
-  const sd=t.closest('[data-startday]');if(sd){startSession(sd.dataset.startday);return;}
+  const sd=t.closest('[data-startday]');if(sd){closeModal();startSession(sd.dataset.startday,null,sd.dataset.startplan);return;}
   const ow=t.closest('[data-openwo]');if(ow){openWorkout(ow.dataset.openwo);return;}
   if(t.closest('#helpBtn')){go('plan');return;}
   if(t.closest('#aiAsk')){askPlan();return;}
@@ -156,20 +177,25 @@ $('#nextDay').onclick=()=>{const d=parseD(curDate);d.setDate(d.getDate()+1);curD
 window.closeModal=closeModal;
 $('#coachForm').addEventListener('submit',e=>{e.preventDefault();coachSend($('#coachInput').value);});
 $('#dtlForm').addEventListener('submit',e=>{e.preventDefault();describeToLog($('#dtlInput').value);});
+/* The Home food box grows with what you type, so a long description stays fully visible. Enter sends, Shift+Enter is a new line. */
+(function(){const ta=$('#dtlInput');const grow=()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight+2,260)+'px';};
+  ta.addEventListener('input',grow);ta.addEventListener('focus',grow);window.dtlGrow=grow;
+  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#dtlForm').requestSubmit();}});})();
 /* Voice input: Web Speech API where the browser has it (Chrome/Android, Safari 17+); buttons stay hidden elsewhere. */
 (function(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
+  const MIC='<svg class="ic-s" aria-hidden="true"><use href="#i-mic"/></svg>';
   const wire=(btnId,inputId,onDone)=>{const btn=$('#'+btnId);if(!btn)return;btn.classList.remove('hidden');
     let rec=null;
     btn.onclick=()=>{
       if(rec){try{rec.stop();}catch{}return;}
       rec=new SR();rec.lang=navigator.language||'en-ZA';rec.interimResults=true;
       const input=$('#'+inputId);const base=input.value?input.value+' ':'';
-      btn.classList.add('rec');btn.textContent='◼';
-      rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;input.value=base+t;};
+      btn.classList.add('rec');btn.textContent='◼';btn.setAttribute('aria-label','Stop dictating');
+      rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;input.value=base+t;input.dispatchEvent(new Event('input'));};
       rec.onerror=()=>{};
-      rec.onend=()=>{btn.classList.remove('rec');btn.textContent='🎙';rec=null;if(onDone&&input.value.trim())onDone(input.value);};
-      try{rec.start();}catch{rec=null;btn.classList.remove('rec');btn.textContent='🎙';}
+      rec.onend=()=>{btn.classList.remove('rec');btn.innerHTML=MIC;btn.setAttribute('aria-label','Dictate');rec=null;if(onDone&&input.value.trim())onDone(input.value);};
+      try{rec.start();}catch{rec=null;btn.classList.remove('rec');btn.innerHTML=MIC;}
     };};
   wire('coachMic','coachInput',null);
   wire('dtlMic','dtlInput',null);

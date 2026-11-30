@@ -32,8 +32,8 @@ async function fresh(b,email){const ctx=await b.newContext({viewport:{width:390,
  ok(await p.$eval('#invQr',c=>c.width>0),'QR drawn on the canvas');
  await p.evaluate(()=>closeModal());
  console.log('B. owner shares the active plan by email');
- await p.evaluate(()=>go('train'));await p.waitForTimeout(300);await p.click('[data-planlib]',{force:true});await p.waitForSelector('#plList');
- await p.click('[data-planshare="plan-default"]',{force:true});await p.waitForSelector('#shSend');
+ await p.evaluate(()=>go('train'));await p.waitForTimeout(300);await p.locator('[data-planlib]').first().dispatchEvent('click');await p.waitForSelector('#plList');
+ await p.click('[data-plan="plan-default"]');await p.waitForSelector('#view-planview:not(.hidden)');await p.click('[data-planshare="plan-default"]');await p.waitForSelector('#shSend');
  await p.fill('#shEmail','Her@X.com');await p.click('#shSend');await p.waitForTimeout(300);
  ok(shares.length===1&&shares[0].to_email==='her@x.com'&&shares[0].from_email==='owner@x.com'&&shares[0].plan.days.A&&shares[0].plan.sourcePlanId==='plan-default','share row posted with snapshot (email lower-cased)');
  console.log('C. invitee: link prefills sign-up, code passed as metadata, onboarding starts');

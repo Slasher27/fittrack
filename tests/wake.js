@@ -5,7 +5,7 @@ const {chromium}=require('playwright');
  await p.addInitScript(()=>{window.__wl=[];const rel=[];Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request:async t=>{window.__wl.push('req:'+t);return{release:async()=>{window.__wl.push('rel');},addEventListener(){}};}}});});
  await p.goto('http://localhost:8099/index.html');await p.waitForSelector('#view-auth:not(.hidden)');await p.click('#authSkip');await p.waitForSelector('body[data-ready="1"]');
  await p.evaluate(()=>go('train'));await p.waitForTimeout(300);
- await p.click('#view-train [data-startday]',{force:true});await p.waitForTimeout(500);
+ await p.locator('#view-train [data-startday]').first().dispatchEvent('click');await p.waitForTimeout(500);
  const a=await p.evaluate(()=>window.__wl.slice());
  await p.evaluate(()=>go('train'));await p.waitForTimeout(200);
  const c=await p.evaluate(()=>window.__wl.slice());

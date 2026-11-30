@@ -265,7 +265,7 @@ function coachDecide(id,decision){if(coachPending&&coachPending.id===id)coachPen
 async function renderCoachTab(){
   if(!CHAT.length){const saved=(await idbGet('kv','coachChat'))?.v;if(saved){CHAT=saved.chat||[];CHAT_API=saved.api||[];}}
   const{fired}=await firedInsights();
-  const wd=DAY_ORDER[(parseD(todayStr()).getDay()+6)%7];const dk=PROG.schedule[wd];
+  const nxw=nextWorkout(await idbGetAll('workouts'));const dk=nxw?nxw.key:null; // next workout in sequence, not a weekday
   const due=await reviewDue();const{stats:st}=await firedInsights();
   const wk=weeklyVolume(await idbGetAll('workouts'),1)[0];
   const reviewCard=due?`<div class="card" style="margin-bottom:10px;border-color:var(--volt)"><div class="row between" style="gap:10px"><div><b>📋 Your weekly review is ready</b><div class="xs muted">Adherence, weight trend, food, training, and what to change next week. ${coachAvailable()?'':'Needs the coach online.'}</div></div><button class="btn sm" data-review ${coachAvailable()?'':'disabled'}>Run review</button></div></div>`:'';
@@ -275,8 +275,8 @@ async function renderCoachTab(){
       <span class="pill">🏋️ ${wk.sessions}${plannedPerWeek()?'/'+plannedPerWeek():''} this week · ${wk.sets} sets${wk.prs?` · ${wk.prs} PB`:''}</span>
       <span class="pill">🍽 ${st.kcal7!=null?rnd(st.kcal7)+' kcal avg':'no food logged'}</span></div>
     <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="pillbtn" data-nav="body">Weight &amp; photos ›</button><button class="pillbtn" data-nav="train">Training ›</button><button class="pillbtn" data-nav="food">Food ›</button></div></div>`;
-  $('#coachTop').innerHTML=reviewCard+progress+`<div class="card" style="margin-bottom:10px"><div class="xs muted" style="letter-spacing:.06em;text-transform:uppercase">Today · ${wd}</div>
-    <div class="sm" style="margin-top:2px">${dk&&PROG.days[dk]?`Training day: <b>${esc(PROG.days[dk].title.split('—')[0].trim())}</b> — ${esc((PROG.days[dk].title.split('—')[1]||'').trim())}`:'Rest day — eat to target, walk, sleep.'}</div>
+  $('#coachTop').innerHTML=reviewCard+progress+`<div class="card" style="margin-bottom:10px"><div class="xs muted" style="letter-spacing:.06em;text-transform:uppercase">Today</div>
+    <div class="sm" style="margin-top:2px">${dk&&PROG.days[dk]?`Next workout: <b>${esc(dayName(PROG.days[dk].title))}</b>${daySub(PROG.days[dk].title)?' — '+esc(daySub(PROG.days[dk].title)):''}`:'No workouts in your plan yet.'}</div>
     ${fired.length?`<div style="margin-top:8px">${fired.slice(0,3).map(f=>`<div class="insight ${f.sev}"><div><div class="n">${f.t}</div><div class="s">${f.b}</div></div></div>`).join('')}</div>`:'<div class="sm muted" style="margin-top:6px">Nothing to flag right now — keep going.</div>'}
     ${PROFILE?'':`<div class="row between" style="margin-top:10px;gap:10px"><div class="sm"><b>Tell the coach about you</b><div class="xs muted">Age, goal, kit, food — 2 minutes; then it can build and adapt your plan.</div></div><button class="btn sm" data-obstart>Set up</button></div>`}
     <div class="xs muted" style="margin-top:8px">${coachAvailable()?'Ask the coach anything below — it sees your data and can change your plan (you approve every change).':navigator.onLine?'Sign in (Settings → Account) or add an API key to chat with the coach.':'Offline — chat unavailable; everything else works.'}</div></div>`;

@@ -11,9 +11,9 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  ok(await p.evaluate(()=>exIdOf('Squat')==='back-squat'&&exIdOf('barbell squat')==='back-squat'&&exIdOf('Weird Thing')==='name:weird thing'),'exIdOf resolves aliases, falls back to name');
  console.log('B. session is a full-screen view');
  await p.evaluate(()=>go('train'));await wt(200);
- ok((await p.textContent('#dayBtns')).includes('Active plan'),'train shows plan row');
+ ok((await p.textContent('#dayBtns')).includes('Main plan'),'train shows plan row');
  ok(await p.$('#trainWeek .card'),'week card rendered');
- await p.click('#view-train [data-startday="A"]',{force:true});await p.waitForSelector('#view-session:not(.hidden) #woSave');
+ await p.locator('#view-train [data-startday="A"]').first().dispatchEvent('click');await p.waitForSelector('#view-session:not(.hidden) #woSave');
  ok(await p.evaluate(()=>curView==='session'&&document.body.classList.contains('session-mode')&&getComputedStyle(document.querySelector('.nav')).display==='none'),'session view open, nav hidden');
  ok(await p.evaluate(()=>!document.querySelector('#modalRoot').children.length),'no modal used');
  ok(await p.evaluate(()=>window.__wl.includes('req')),'wake lock requested');
@@ -25,14 +25,14 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  ok(await p.evaluate(()=>curView==='train'&&!document.body.classList.contains('session-mode')),'back returns to Train, nav restored');
  ok(await p.evaluate(()=>window.__wl.includes('rel')),'wake lock released on leave');
  ok((await p.textContent('#dayBtns')).includes('Resume'),'draft offered for resume');
- await p.click('#view-train [data-startday="A"]',{force:true});await p.waitForSelector('#view-session:not(.hidden) #woSave');
+ await p.locator('#view-train [data-startday="A"]').first().dispatchEvent('click');await p.waitForSelector('#view-session:not(.hidden) #woSave');
  ok(await p.$eval('#view-session [data-ex="0"] .setrow input[aria-label="Set 1 weight, kg"]',i=>i.value==='60'),'draft resumed with values');
  await p.click('#woSave',{force:true});await wt(500);
  ok(await p.evaluate(()=>idbGetAll('workouts').then(a=>a.length===1&&Array.isArray(a[0].prs)&&a[0].prs.length===0)),'first session saved, no PRs');
  console.log('C. second session: last/best shown, PB detected live and stored');
  await p.evaluate(async()=>{const w=(await idbGetAll('workouts'))[0];w.date='2026-08-11';await idbPut('workouts',w);});
  await p.evaluate(()=>go('train'));await wt(200);
- await p.click('#view-train [data-startday="A"]',{force:true});await p.waitForSelector('#view-session:not(.hidden) #woSave');
+ await p.locator('#view-train [data-startday="A"]').first().dispatchEvent('click');await p.waitForSelector('#view-session:not(.hidden) #woSave');
  const hint=await p.textContent('#view-session [data-ex="0"] .lasthint');
  ok(/Last: 60×5, 60×5/.test(hint)&&/Best: 60 × 5/.test(hint)&&/e1RM 70 kg/.test(hint),'Last + Best + e1RM line: '+hint.trim());
  await p.fill('#view-session [data-ex="0"] .setrow input[aria-label="Set 1 weight, kg"]','65');await p.fill('#view-session [data-ex="0"] .setrow input[aria-label^="Set 1 reps"]','5');
@@ -51,7 +51,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  ok((await p.textContent('#trainWeek')).includes('Lower'),'week card: region bars');
  await p.click('#trainWeek details summary');ok((await p.textContent('#trainWeek table')).includes('quads'),'by-muscle table shows quads');
  console.log('D. exercise history screen');
- await p.click('#view-train [data-openwo]',{force:true});await p.waitForSelector('#view-session:not(.hidden)');
+ await p.locator('#view-train [data-openwo]').first().dispatchEvent('click');await p.waitForSelector('#view-session:not(.hidden)');
  await p.click('#view-session [data-exhist="Back Squat"]',{force:true});await wt(400);
  ok(await p.evaluate(()=>curView==='exhist'),'exhist view opens from the logger');
  const eh=await p.textContent('#exhBody');
@@ -64,7 +64,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  console.log('F. options: move / swap / remove with undo, set undo, picker, finish summary + plan update');
  await p.evaluate(async()=>{await idbDel('kv','woDraft');});
  await p.evaluate(()=>go('train'));await wt(200);
- await p.click('#view-train [data-startday="A"]',{force:true});await p.waitForSelector('#view-session:not(.hidden) #woSave');
+ await p.locator('#view-train [data-startday="A"]').first().dispatchEvent('click');await p.waitForSelector('#view-session:not(.hidden) #woSave');
  const names=()=>p.$$eval('#woBody .exhead .en',els=>els.map(e=>e.textContent.replace('›','').trim()));
  const n0=await names();
  ok(await p.$('#woBody [data-ex="0"] [data-exopts="0"]'),'each exercise has an Options button');

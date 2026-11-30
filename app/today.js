@@ -7,7 +7,8 @@ async function renderToday(){
   // training days can carry their own calorie target (Settings → "Training-day kcal")
   const dayAbbrT=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][parseD(curDate).getDay()];
   const wos=await idbByDate('workouts',curDate);
-  const isTrainDay=!!PROG.days[PROG.schedule[dayAbbrT]]||wos.length>0;
+  const strengthToday=wos.filter(w=>!isActivity(w));
+  const isTrainDay=!!PROG.days[PROG.schedule[dayAbbrT]]||strengthToday.length>0;
   const T={...SET.targets};
   if(isTrainDay&&SET.targets.kcalTrain)T.kcal=SET.targets.kcalTrain;
   $('#tgtMode').textContent=(isTrainDay&&SET.targets.kcalTrain)?'(training day)':'';
@@ -15,6 +16,7 @@ async function renderToday(){
   countUp($('#calRemain'),remain);
   $('#calRemain').style.color=remain<0?'var(--danger)':'var(--ink)';
   $('#calEaten').textContent=rnd(tot.kcal);
+  {const b=await burntOn(curDate,wos);$('#calBurnt').textContent=rnd(b);$('#burntWrap').classList.toggle('hidden',!b);} // ≈ extra kcal from today's sessions/activities (information only)
   $('#calTarget').textContent=T.kcal;
   const C=326.7, pct=Math.min(1,tot.kcal/T.kcal);
   $('#calRing').style.strokeDashoffset=C*(1-pct);
@@ -51,8 +53,9 @@ async function renderToday(){
   const dayAbbr=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][parseD(curDate).getDay()];
   const planMeals=(await idbGetAll('meals')).filter(m=>!m.custom&&m.day===dayAbbr)
     .sort((a,b)=>(SLOT_ORDER[a.slot]??9)-(SLOT_ORDER[b.slot]??9));
-  const woKey=PROG.days[PROG.schedule[dayAbbr]]?PROG.schedule[dayAbbr]:null;
-  const woPending=woKey&&!wos.length;
+  const nxw=curDate===todayStr()?nextWorkout(await idbGetAll('workouts')):null; // the next workout in the plan's sequence, whatever the weekday
+  const woKey=nxw?nxw.key:null;
+  const woPending=woKey&&!strengthToday.length;
   const fmap=foodMap(await idbGetAll('foods'));
   const mealState=[];
   for(const m of planMeals)
@@ -63,14 +66,14 @@ async function renderToday(){
   let hero='';
   if(next){
     hero=`<div class="card nextup">
-      <div class="nu-h"><span>Next up</span><span class="nu-day">${DAY_FULL[dayAbbr]}${woKey?` · 🏋️ Day ${woKey}`:' · rest day'}</span></div>
+      <div class="nu-h"><span>Next up</span><span class="nu-day">${DAY_FULL[dayAbbr]}${woPending?' · workout next':''}</span></div>
       <div class="nu-main" role="button" tabindex="0" data-logmeal="${next.m.id}">
         <div class="nu-txt"><div class="nu-n">${esc(next.m.name)}</div>
           <div class="nu-s">${esc(next.m.slot)} · ${rnd(next.t.kcal)} kcal · ${rnd(next.t.protein)} g protein</div></div>
         <button class="btn" data-logmeal="${next.m.id}">Log it</button>
       </div>
       ${woPending?`<div class="nu-alt" role="button" tabindex="0" data-startday="${woKey}">
-        <div><div class="nu-n2">🏋️ ${esc(PROG.days[woKey].title.split('—')[1]?.trim()||PROG.days[woKey].title)}</div>
+        <div><div class="nu-n2">${esc(daySub(PROG.days[woKey].title)||dayName(PROG.days[woKey].title))}</div>
           <div class="nu-s">Training day — sets pre-filled from last time</div></div>
         <button class="btn sec sm" data-startday="${woKey}">Start</button></div>`:''}
       ${left>1?`<details class="nu-rest"><summary>${left-1} more meal${left>2?'s':''} today</summary>${
@@ -80,9 +83,9 @@ async function renderToday(){
     </div>`;
   }else if(woPending){
     hero=`<div class="card nextup">
-      <div class="nu-h"><span>Next up</span><span class="nu-day">${DAY_FULL[dayAbbr]} · 🏋️ Day ${woKey}</span></div>
+      <div class="nu-h"><span>Next up</span><span class="nu-day">${DAY_FULL[dayAbbr]} · workout next</span></div>
       <div class="nu-main" role="button" tabindex="0" data-startday="${woKey}">
-        <div class="nu-txt"><div class="nu-n">${esc(PROG.days[woKey].title.split('—')[1]?.trim()||PROG.days[woKey].title)}</div>
+        <div class="nu-txt"><div class="nu-n">${esc(daySub(PROG.days[woKey].title)||dayName(PROG.days[woKey].title))}</div>
           <div class="nu-s">Food's all logged — sets pre-filled from last time</div></div>
         <button class="btn" data-startday="${woKey}">Start</button>
       </div>
@@ -109,7 +112,7 @@ async function renderToday(){
     const loggedDays=Object.keys(byDay).filter(d=>d!==todayStr()||byDay[d].kcal>800); // averages skip a barely-started today
     const avgK=loggedDays.length?loggedDays.reduce((s,d)=>s+byDay[d].kcal,0)/loggedDays.length:null;
     const avgP=loggedDays.length?loggedDays.reduce((s,d)=>s+byDay[d].protein,0)/loggedDays.length:null;
-    const sessions=allWos.filter(w=>weekDates.includes(w.date)).length;
+    const sessions=allWos.filter(w=>!isActivity(w)&&weekDates.includes(w.date)).length;
     const scheduled=Object.keys(PROG.schedule||{}).length;
     const wWeek=allMeas.filter(m=>m.weight!=null&&weekDates.includes(m.date));
     const prevDates=[];for(let i=monOff+7;i>monOff;i--)prevDates.push(dOff(i));

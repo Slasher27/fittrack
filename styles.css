@@ -611,3 +611,49 @@ body.session-mode .view{padding-bottom:var(--sp-10)}
 .dlg{width:100%;max-width:400px;padding:var(--sp-5);background:var(--modal-bg);border:1px solid var(--line2);border-radius:var(--r-lg)}
 .dlg-msg{margin:0;font-size:var(--fs-body);font-weight:600;line-height:1.45;white-space:pre-line}
 .dlg .btnrow{margin-top:var(--sp-5)}
+
+/* ---------- Train: next-up hero, plan row, workout list ---------- */
+.herolab,.planlab{letter-spacing:.06em;text-transform:uppercase}
+.herorow{gap:var(--sp-3);margin-top:var(--sp-1)}
+.herorow .btn{width:auto;flex:none}
+.herolist{margin-top:var(--sp-2)}
+.herolast{margin-top:var(--sp-2)}
+.resumerow,.dayrow{gap:var(--sp-2)}
+.resumerow .btn,.dayrow .btn{flex:1;text-align:left}
+.planpick{width:100%;text-align:left}
+.trainlinks{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:var(--sp-2)}
+.trainlinks .btn{width:100%;padding-left:var(--sp-2);padding-right:var(--sp-2)}
+
+/* ---------- plan screen + workout editor ---------- */
+.plnote,.pvnote,.denote,.acnote{margin:0 0 var(--sp-3)}
+.plnew,.pvadd,.deadd{margin-top:var(--sp-3)}
+.dedel,.exsave{margin-top:var(--sp-4)}
+.pvhead .planacts{margin-top:var(--sp-3)}
+.pvday-t{font-family:var(--font-display);font-size:var(--fs-lg);font-weight:700;letter-spacing:.02em}
+.pvex{list-style:none;margin:var(--sp-2) 0 var(--sp-3);padding:0;font-size:var(--fs-caption)}
+.pvex li{display:flex;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-1) 0;border-bottom:1px solid var(--line)}
+.pvex li:last-child{border-bottom:none}
+.pvex li span:last-child{flex:none;text-align:right}
+.pvday .btn{width:100%}
+.derow{padding:var(--sp-3) var(--sp-4);margin-bottom:var(--sp-2)}
+.derow .n{font-size:var(--fs-body);font-weight:700}
+.deacts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-2);margin-top:var(--sp-3)}
+.deacts .pillbtn{padding-left:var(--sp-1);padding-right:var(--sp-1)}
+.pillbtn:disabled{opacity:.4;cursor:default}
+.checkrow{display:flex;align-items:center;gap:var(--sp-3);min-height:44px;margin-top:var(--sp-2);font-size:var(--fs-body)}
+.actchips .chip{cursor:pointer;color:var(--ink)}
+
+/* ---------- chevrons are a drawn, centred icon (Lucide chevron-right), never a text glyph ---------- */
+.chev{display:inline-block;flex:none;width:20px;height:20px;padding:0;font-size:0;line-height:0;vertical-align:middle;
+  background:currentColor;opacity:.6;transition:transform .15s;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center/contain no-repeat}
+.chev.down{transform:rotate(90deg)}
+.iconbtn svg,.acctmenu svg,.pillbtn svg{display:block;flex:none}
+
+/* ---------- Home food box: a full-width text area that grows, buttons underneath ---------- */
+#dtlInput{display:block;min-height:76px;max-height:260px;resize:none;line-height:1.45;overflow-y:auto}
+.dtlbtns{display:flex;gap:var(--sp-2);margin-top:var(--sp-2)}
+.dtlbtns .btn{flex:1}
+.dtlbtns .micbtn{width:48px;height:48px;min-height:48px;padding:0}
+.dtllinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2);margin-top:var(--sp-3)}

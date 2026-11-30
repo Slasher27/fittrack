@@ -33,7 +33,7 @@ async function loadProgram(){
     const legacy=(await idbGet('kv','program'))?.v;
     const src=legacy||DEFAULT_PROGRAM;
     const plan={id:legacy?'plan-legacy':'plan-default',name:legacy?'My program':'Default plan — 3-day full body',
-      description:legacy?'Migrated from your v1 program':'Strength + conditioning, Mon/Wed/Fri',
+      description:legacy?'Migrated from your v1 program':'Strength + conditioning',
       days:src.days,schedule:src.schedule,source:legacy?'custom':'seed',createdAt:Date.now()};
     await idbPut('plans',plan,true);PLANS=[plan];
   }

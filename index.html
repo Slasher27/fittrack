@@ -28,6 +28,7 @@
     <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
     <symbol id="i-user-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></symbol>
     <symbol id="i-dumbbell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a2 2 0 0 0-2-2H6.5A2.5 2.5 0 0 0 4 4.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
@@ -61,7 +62,7 @@
   <div id="coachChat" class="chat"></div>
   <form id="coachForm" class="chatbar" autocomplete="off">
     <input id="coachInput" placeholder="Ask, log, or change something…" aria-label="Message the coach" enterkeyhint="send">
-    <button class="btn ghost micbtn hidden" type="button" id="coachMic" aria-label="Dictate">🎙</button>
+    <button class="btn ghost micbtn hidden" type="button" id="coachMic" aria-label="Dictate"><svg class="ic-s" aria-hidden="true"><use href="#i-mic"/></svg></button>
     <button class="btn" type="submit" id="coachSendBtn" aria-label="Send">Send</button>
   </form>
 </div>
@@ -79,10 +80,11 @@
       <div class="card dtlcard">
         <form id="dtlForm" autocomplete="off">
           <label class="fl" for="dtlInput" style="margin-top:0">What did you eat or drink?</label>
-          <div class="row" style="gap:6px"><input id="dtlInput" placeholder="e.g. 2 eggs, toast with butter, flat white" enterkeyhint="send"><button class="btn ghost sm micbtn hidden" type="button" id="dtlMic" aria-label="Dictate" style="flex:none">🎙</button><button class="btn sm" type="submit" id="dtlGo" style="flex:none">Log</button></div>
+          <textarea id="dtlInput" rows="2" placeholder="e.g. 2 eggs, toast with butter, flat white" enterkeyhint="send"></textarea>
+          <div class="dtlbtns"><button class="iconbtn micbtn hidden" type="button" id="dtlMic" aria-label="Dictate" title="Dictate"><svg class="ic-s" aria-hidden="true"><use href="#i-mic"/></svg></button><button class="btn" type="submit" id="dtlGo">Log it</button></div>
         </form>
         <div id="dtlOut"></div>
-        <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="pillbtn" data-nav="food">🍽 Food library ›</button><button class="pillbtn" data-nav="body">⚖ Weight &amp; photos ›</button></div>
+        <div class="dtllinks"><button class="pillbtn" data-nav="food"><svg class="ic-s" aria-hidden="true"><use href="#i-food"/></svg>Food library</button><button class="pillbtn" data-nav="body"><svg class="ic-s" aria-hidden="true"><use href="#i-scale"/></svg>Weight</button></div>
       </div>
       <div id="todayNext"></div>
       <div class="card">
@@ -103,6 +105,7 @@
         <div class="calfoot sm muted">
           <span><b id="calEaten">0</b> eaten</span><span aria-hidden="true">·</span>
           <span><b id="calTarget">2150</b> target</span><span class="xs muted" id="tgtMode"></span>
+          <span id="burntWrap" class="hidden"><span aria-hidden="true">· </span>≈<b id="calBurnt">0</b> burnt</span>
         </div>
       </div>
       <div id="todayWater"></div>
@@ -172,6 +175,18 @@
   <div id="trainWeek" style="margin-top:14px"></div>
   <h3 style="font-size:var(--fs-body);margin:22px 0 8px">History</h3>
   <div id="workoutHistory"></div>
+</div>
+
+<!-- PLAN (one plan: its workouts, make main, rename / copy / share / delete) -->
+<div class="view hidden" id="view-planview">
+  <div class="subhead"><button class="iconbtn" id="pvBack" aria-label="Back to Train" title="Back to Train"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt" id="pvTitle">Plan</h2></div>
+  <div id="pvBody"></div>
+</div>
+
+<!-- WORKOUT EDITOR (one workout of a plan) -->
+<div class="view hidden" id="view-dayedit">
+  <div class="subhead"><button class="iconbtn" id="deBack" aria-label="Back" title="Back"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt" id="deTitle">Edit workout</h2></div>
+  <div id="deBody"></div>
 </div>
 
 <!-- SESSION LOGGER (full screen; nav hidden while open) -->
@@ -269,6 +284,7 @@
 <script src="app/body.js"></script>
 <script src="app/analytics.js"></script>
 <script src="app/train.js"></script>
+<script src="app/plans.js"></script>
 <script src="app/session.js"></script>
 <script src="app/coachai.js"></script>
 <script src="app/onboard.js"></script>

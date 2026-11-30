@@ -61,7 +61,7 @@ function renderDtl(){
         if(i.grams){const k=100/i.grams;Object.assign(f,{serving:'100 g',kcal:rnd(i.kcal*k),protein:rnd(i.protein*k),carbs:rnd(i.carbs*k),fat:rnd(i.fat*k)});}
         await idbPut('foods',f);foodId=f.id;}
       await idbPut('log',{id:uid(),date,meal:s.meal,foodId,name:i.name,serving:i.grams?`${i.grams} g`:'1 serving',servings:1,kcal:i.kcal,protein:i.protein,carbs:i.carbs,fat:i.fat,ts:Date.now(),estimated:true});n++;}
-    dtlState=null;box.innerHTML='';$('#dtlInput').value='';buzz();toast(`Logged ${n} item${n>1?'s':''} to ${s.meal}`);renderToday();};
+    dtlState=null;box.innerHTML='';$('#dtlInput').value='';if(window.dtlGrow)dtlGrow();buzz();toast(`Logged ${n} item${n>1?'s':''} to ${s.meal}`);renderToday();};
 }
 
 /* ---------- recipes ---------- */

@@ -23,7 +23,7 @@ async function drawSession(session,lastMap,drafting){
   const bestsFor=name=>{if(!bests[name])bests[name]=exerciseBests(exerciseHistory(workouts,name,{before:session.date,excludeId:session.id,ts:session.ts}));return bests[name];};
   SES={session,lastMap,drafting,bests,workouts,bestsFor};
   document.body.classList.add('session-mode');
-  $('#sesTitle').innerHTML=`<b>${esc(session.title.split('—')[0].trim())}</b><span class="xs muted">${esc((session.title.split('—')[1]||'').trim())}</span>`;
+  $('#sesTitle').innerHTML=`<b>${esc(dayName(session.title))}</b><span class="xs muted">${esc(daySub(session.title))}</span>`;
   $('#sesFinish').textContent=drafting?'Finish':'Save';
   $('#sesBody').innerHTML=`
     <div class="row between" style="gap:10px;margin:2px 0 4px">
@@ -189,6 +189,7 @@ function wireSession(){
     clearTimeout(draftT);dirty=false; // a pending draft save must not resurrect the draft after Finish
     collect();
     const prs=sessionPRs(session,SES.workouts);session.prs=prs;
+    if(drafting&&session.date===todayStr()&&session.ts){const m=Math.round((Date.now()-session.ts)/60000);if(m>0&&m<360)session.mins=m;} // length, for the calorie estimate
     await idbPut('workouts',session);
     if(drafting)await idbDel('kv','woDraft');
     buzz();toastClear();
@@ -219,9 +220,9 @@ function exOptionsModal(ei){
 }
 /* Search the catalog (name, aliases, muscles); what your gym can do comes first. With `forEx`
    and an empty search it lists close alternatives (same pattern + muscle). */
-function exPickModal({title,forEx,onPick}){
+function exPickModal({title,forEx,onPick,exclude}){
   const c0=forEx?exFind(forEx.name):null;
-  const inSes=new Set(SES?SES.session.exercises.map(e=>exIdOf(e.name)):[]);
+  const inSes=new Set(exclude||(SES?SES.session.exercises.map(e=>exIdOf(e.name)):[])); // what is already in the list being edited
   const pool=Object.values(EXBYID).slice(); // catalog + exercises that exist only in the plan (e.g. a circuit)
   for(const d of Object.values((PROG&&PROG.days)||{}))for(const e of d.ex)if(!exFind(e.name)&&!pool.some(c=>exKey(c.name)===exKey(e.name)))pool.push({id:'name:'+exKey(e.name),name:e.name,primary:[],aliases:[],equipment:[],fromPlan:true});
   const row=c=>{const miss=exMissing(c);return `<button type="button" class="entry pickrow" data-pick="${esc(c.name)}"><div><div class="n">${esc(c.name)}</div><div class="s">${c.fromPlan?'from your plan':esc((c.primary||[]).join(', '))}${miss.length?` · <span class="warnx">needs ${esc(miss.join(', '))}</span>`:''}</div></div><span class="chev" aria-hidden="true">›</span></button>`;};
@@ -254,7 +255,7 @@ function exPickModal({title,forEx,onPick}){
 /* ---------- Finish summary (card on Train) + "save today's changes to my plan?" ---------- */
 function sessionDoneInfo(session,prs,drafting){
   const sum=sessionSummary(session);
-  const mins=drafting&&session.date===todayStr()&&session.ts?Math.round((Date.now()-session.ts)/60000):0;
+  const mins=+session.mins||0;
   const day=drafting&&PROG&&session.planId===PROG.id&&PROG.days[session.dayKey];
   let diff=null;
   if(day){
@@ -264,7 +265,7 @@ function sessionDoneInfo(session,prs,drafting){
     const reordered=!added.length&&!removed.length&&plan.join('|')!==ses.join('|');
     if(session.exercises.length&&(added.length||removed.length||reordered))diff={added,removed,reordered};
   }
-  return{title:session.title,planId:session.planId,dayKey:session.dayKey,exercises:session.exercises,sets:sum.sets,tonnage:sum.tonnage,prs,mins:mins>0&&mins<360?mins:0,diff};
+  return{title:dayTitle(session.title),planId:session.planId,dayKey:session.dayKey,exercises:session.exercises,sets:sum.sets,tonnage:sum.tonnage,prs,mins:mins>0&&mins<360?mins:0,diff};
 }
 function sesDonePlanDay(d){return d&&PROG&&d.planId&&PROG.id===d.planId&&PROG.days[d.dayKey]||null;} // the plan day a finished session belongs to
 function sessionDoneCard(){
@@ -319,7 +320,7 @@ function startRest(sec){
   restInt=setInterval(paint,500);
   el.onclick=()=>{clearInterval(restInt);el.classList.add('hidden');};
 }
-async function openWorkout(id){const w=await idbGet('workouts',id);if(!w)return toast('That session no longer exists');const all=(await idbGetAll('workouts')).filter(x=>x.dayKey===w.dayKey&&x.date<w.date).sort((a,b)=>a.date<b.date?1:-1);const lastMap={};if(all[0])all[0].exercises.forEach(e=>lastMap[e.name]=e.sets);drawSession(w,lastMap,false);}
+async function openWorkout(id){const w=await idbGet('workouts',id);if(!w)return toast('That session no longer exists');if(isActivity(w))return activityModal(id);const all=(await idbGetAll('workouts')).filter(x=>!isActivity(x)&&x.dayKey===w.dayKey&&(!x.planId||!w.planId||x.planId===w.planId)&&x.date<w.date).sort((a,b)=>a.date<b.date?1:-1);const lastMap={};if(all[0])all[0].exercises.forEach(e=>lastMap[e.name]=e.sets);drawSession(w,lastMap,false);}
 // Screen wake lock: keep the phone awake while a session is open.
 // The OS releases the lock whenever the tab is hidden, so re-acquire on return.
 let wakeLock=null,wantWake=false;
