@@ -62,7 +62,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  await p.click('#view-session [data-exhist="Back Squat"]',{force:true});await wt(400);
  ok(await p.evaluate(()=>curView==='exhist'),'exhist view opens from the logger');
  const eh=await p.textContent('#exhBody');
- ok(/heaviest set/.test(eh)&&/est\. 1RM/.test(eh),'kpis rendered');
+ ok(/heaviest set/.test(eh)&&/estimated 1-rep max/.test(eh),'kpis rendered');
  ok(await p.$('#exhChart'),'chart drawn with 2 sessions');
  ok(await p.$$eval('#exhBody [data-openwo]',r=>r.length===2),'two sessions listed');
  await p.click('#exhBack');await wt(200);
