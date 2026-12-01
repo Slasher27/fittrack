@@ -125,14 +125,14 @@
     <figure class="bodyfig">
       <div style="position:relative">
         <canvas id="weightChart" width="600" height="240" role="img" aria-label="Your weight over time, with the average and your goal"></canvas>
-        <div id="chartTip" class="charttip hidden"></div>
+        <div id="chartSel" class="chartsel hidden" aria-hidden="true"></div><div id="chartTip" class="charttip hidden" role="status"></div>
       </div>
-      <figcaption class="scr-note">Dots are your weigh-ins, the line is the average that smooths out daily ups and downs. Tap a dot for its date.</figcaption>
+      <figcaption class="scr-note">Dots are your weigh-ins, the line is the average that smooths out daily ups and downs. Tap a dot for its date. Every weigh-in is listed under History.</figcaption>
     </figure>
   </div>
   <button type="button" class="btn bodygo" id="addMeasureBtn">Weigh in</button>
   <div id="bodyPhotos"></div>
-  <section id="bodyHist"><h3 class="scr-h">History</h3><div id="measureList"></div></section>
+  <section id="bodyHist"><h3 class="scr-h" tabindex="-1">History</h3><div id="measureList"></div></section>
 </div>
 
 <!-- PHOTOS -->

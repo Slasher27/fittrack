@@ -46,7 +46,7 @@ async function renderToday(){
     const done=setsDone(w);if(!done)continue; // an empty workout is not worth a row
     rows.push(row('Trained',esc(dayTitle(w.title)),`${done} set${done===1?'':'s'}${w.mins?` · ${w.mins} min`:''}`,`<button type="button" class="btn-quiet sm" data-openwo="${esc(w.id)}">View</button>`));}
   const meas=(await idbByDate('measurements',curDate))[0];
-  rows.push(`<div class="rowitem todayrow"><button type="button" class="rowmain rowtap" data-nav="body" aria-label="Open weight and measurements"><span class="rows">Weight</span><span class="rowt">${meas&&meas.weight!=null?`${meas.weight} kg`:'Not weighed '+(curDate===todayStr()?'today':'this day')}</span>${meas&&meas.waist?`<span class="rows">waist ${meas.waist} cm</span>`:''}</button><button type="button" class="btn-quiet sm" data-weighin="${meas?esc(meas.id):''}">${meas?'Change':'Weigh in'}</button></div>`);
+  rows.push(`<div class="rowitem todayrow"><button type="button" class="rowmain rowtap" data-nav="body" aria-label="Open weight and measurements"><span class="rows">Weight</span><span class="rowt">${meas&&meas.weight!=null&&+meas.weight>0?`${kgTxt(+meas.weight)} kg`:'Not weighed '+(curDate===todayStr()?'today':'this day')}</span>${meas&&meas.waist?`<span class="rows">waist ${meas.waist} cm</span>`:''}</button><button type="button" class="btn-quiet sm" data-weighin="${meas?esc(meas.id):''}">${meas?'Change':'Weigh in'}</button></div>`);
   $('#todayNext').innerHTML=`<div class="rowlist">${rows.join('')}</div>`;
 
   // ---- eaten today ----

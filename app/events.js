@@ -4,6 +4,7 @@ function go(view){
   if((curView==='session'&&view!=='session'&&view!=='exhist')||(curView==='exhist'&&exhistFrom==='session'&&view!=='session'&&view!=='exhist'))exitSession();
   if(view==='session'){document.body.classList.add('session-mode');wakeOn();}
   if(view==='exhist')exhistFrom=curView==='exhist'?exhistFrom:curView;
+  if(view==='body'&&curView!=='body')bodyShowAll=false; // the history starts short each visit
   curView=view;
   document.body.classList.toggle('ob-mode',view==='onboard'); // setup hides the menu and header
   $$('.view').forEach(v=>v.classList.add('hidden'));
@@ -80,7 +81,6 @@ document.addEventListener('click',async e=>{
   const cr=t.closest('[data-crange]');if(cr){chartRange=+cr.dataset.crange;
     renderBody();return;}
   const eme=t.closest('[data-editmeas]');if(eme){addMeasureModal(eme.dataset.editmeas);return;}
-  const dme=t.closest('[data-delmeas]');if(dme){if(await uiConfirm('Delete this measurement?',{ok:'Delete',danger:true})){await idbDel('measurements',dme.dataset.delmeas);renderBody();}return;}
   const ph=t.closest('[data-photo]');if(ph){viewPhotoModal(ph.dataset.photo);return;}
   const dp=t.closest('[data-delphoto]');if(dp){await idbDel('photos',dp.dataset.delphoto);deletePhotoRemote(dp.dataset.delphoto);closeModal();renderPhotos();return;}
   const edd=t.closest('[data-editday]');if(edd){openDayEdit(edd.dataset.editplan,edd.dataset.editday);return;}
@@ -189,14 +189,15 @@ document.addEventListener('keydown',e=>{
 });
 $('#weightChart').addEventListener('click',e=>{
   const r=e.target.getBoundingClientRect();const cx=e.clientX-r.left,cy=e.clientY-r.top;
-  const tip=$('#chartTip');let best=null,bd=28;
-  for(const p of chartPts){const d=Math.abs(p.cssX-cx);if(d<bd){bd=d;best=p;}}
-  if(!best){tip.classList.add('hidden');return;}
-  tip.textContent=`${niceDate(best.date)} · ${best.weight} kg`;
-  tip.style.left=Math.min(Math.max(best.cssX-50,4),r.width-110)+'px';
-  tip.style.top=Math.max(best.cssY-38,2)+'px';
+  const tip=$('#chartTip'),sel=$('#chartSel');let best=null,bd=32; // the nearest dot within 32 px
+  for(const p of chartPts){const d=Math.hypot(p.cssX-cx,p.cssY-cy);if(d<bd){bd=d;best=p;}}
+  if(!best){tip.classList.add('hidden');sel.classList.add('hidden');return;}
+  tip.textContent=`${niceDate(best.date)} · ${kgTxt(best.weight)} kg`;
   tip.classList.remove('hidden');
-  clearTimeout(tip._t);tip._t=setTimeout(()=>tip.classList.add('hidden'),2500);
+  const tw=tip.offsetWidth||120;tip.style.left=Math.min(Math.max(best.cssX-tw/2,4),r.width-tw-4)+'px';
+  tip.style.top=(best.cssY>60?best.cssY-56:best.cssY+16)+'px'; // above the dot, or below it near the top
+  sel.style.left=(best.cssX-9)+'px';sel.style.top=(best.cssY-9)+'px';sel.classList.remove('hidden');
+  clearTimeout(tip._t);tip._t=setTimeout(()=>{tip.classList.add('hidden');sel.classList.add('hidden');},4000);
 });
 $('#prevDay').onclick=()=>{const d=parseD(curDate);d.setDate(d.getDate()-1);curDate=dstr(d);renderToday();};
 $('#nextDay').onclick=()=>{if(curDate>=todayStr())return;const d=parseD(curDate);d.setDate(d.getDate()+1);curDate=dstr(d);renderToday();};

@@ -1085,3 +1085,11 @@ button.strow{border-bottom:1px solid var(--line)}
 #bodyHist{margin-top:var(--sp-5)}
 .bodyrow .rowk{flex:none;font-weight:700;font-size:var(--fs-body)}
 #bodyHist .linkbtn{margin-top:var(--sp-2)}
+
+/* after the Weight reviews */
+:root{--fs-hero:4rem}
+.bodybig b{font-size:var(--fs-hero)}
+.bodyphotos{border-bottom:1px solid var(--line)}
+.charttip{box-shadow:none}
+.chartsel{position:absolute;width:18px;height:18px;border:2px solid var(--ink);border-radius:50%;pointer-events:none}
+.bodyfig canvas{height:auto}

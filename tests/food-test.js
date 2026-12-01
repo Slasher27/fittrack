@@ -87,7 +87,7 @@ const reqs=[];let script=[];
  console.log('F. Weight screen');
  await p.evaluate(async()=>{const d=new Date();d.setDate(d.getDate()-8);await idbPut('measurements',{id:'mOld',date:dstr(d),weight:84,waist:93,notes:'slept <b>badly</b>'});SET.goalWeight=78;SET.startWeight=88;go('body');});await wt(400);
  const top=await p.textContent('#bodyTop');
- ok(/83\.0/.test(top)&&/1\.0 kg down on a week ago/.test(top)&&/5\.0 kg to go to 78\.0 kg/.test(top),'one big number and a plain sentence: '+top.replace(/\s+/g,' ').slice(0,90));
+ ok(/83\.0/.test(top)&&/1\.0 kg down this week/.test(top)&&/5\.0 kg to go to 78\.0 kg/.test(top),'one big number and a plain sentence: '+top.replace(/\s+/g,' ').slice(0,90));
  ok(await p.$$eval('#measureList .bodyrow',r=>r.length)===2&&(await p.textContent('#measureList')).includes('Waist 93 cm')&&!(await p.$('#measureList b')),'history rows show weight, waist and the note as text');
  await p.click('#addMeasureBtn');await p.waitForSelector('#msSave');
  ok(await p.$eval('#msW',i=>i.value==='83'),'Weigh in on the Weight screen opens today\'s weigh-in to change');
