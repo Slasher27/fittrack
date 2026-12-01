@@ -1247,7 +1247,7 @@ button.strow{border-bottom:1px solid var(--line)}
 .exh-empty{display:flex;flex-direction:column;gap:var(--sp-2)}
 .exh-empty .exh-h{font-size:var(--fs-xl)}
 .exh-empty p{margin:0;font-size:var(--fs-body);line-height:1.5}
-.exh-pb{display:inline-block;margin-left:var(--sp-2);padding:0 var(--sp-2);border:1px solid var(--ink);border-radius:999px;font-size:var(--fs-caption);font-weight:800;line-height:1.5;vertical-align:middle}
+.exh-pb,.tagpill{display:inline-block;margin-left:var(--sp-2);padding:0 var(--sp-2);border:1px solid var(--ink);border-radius:999px;font-size:var(--fs-caption);font-weight:800;line-height:1.5;vertical-align:middle}
 .exh-lib{height:auto;padding:var(--sp-3) var(--sp-4);line-height:1.3;text-align:center}
 #restBackWo{display:none}
 body:has(#view-exhist:not(.hidden)) #restBackWo{display:inline-flex}
@@ -1317,7 +1317,8 @@ body.session-mode .view{padding-bottom:calc(var(--sp-10) + 88px)}
 #todaySetup:not(:empty){margin-bottom:var(--sp-1)}
 
 /* ---------- DESCRIBE WHAT YOU ATE (restyled 2026-12-01, same steps as before) ---------- */
-.dtl{display:flex;flex-direction:column;gap:var(--sp-4);margin-top:var(--sp-4);padding:var(--sp-4);border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card)}
+.dtl{display:flex;flex-direction:column;gap:var(--sp-4);margin-top:var(--sp-4)}
+.dtlrow{cursor:default}
 .dtl-note,.dtl-wait{margin:0;font-size:var(--fs-caption);color:var(--muted)}
 .dtl-wait{margin-top:var(--sp-3)}
 .dtl-err{margin:var(--sp-3) 0 0;font-size:var(--fs-caption);color:var(--danger)}
