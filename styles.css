@@ -1175,3 +1175,12 @@ button.strow{border-bottom:1px solid var(--line)}
 .modal:has(.sh-h) .exmoves{margin-top:calc(var(--sp-2) * -1)}
 .sh-fl input[type=file]{min-height:52px;padding:var(--sp-3);font-size:var(--fs-caption)}
 .sh-links>span:empty{flex:1}
+.modal:has(.sh-h)>*,.ms-pane>*{flex-shrink:0} /* a scrolling column must never squash a row (the picker's type chips) */
+.ms-back{align-self:flex-start}
+.linkbtn{min-width:44px}
+.ph-big{display:block;width:100%;max-height:50vh;object-fit:contain;border-radius:var(--r-md);background:var(--soft)}
+.ms-warn{display:flex;gap:var(--sp-2);align-items:flex-start;margin:0;font-size:var(--fs-caption);color:var(--ink)}
+.ms-warn svg{flex:none;color:var(--danger);margin-top:2px}
+.modal ::placeholder{color:var(--muted);opacity:1}
+#invOut:empty,#invList:empty{display:none}
+@media (max-width:360px){.exmoves{grid-template-columns:1fr 1fr}.exmoves .danger{grid-column:1/-1}}

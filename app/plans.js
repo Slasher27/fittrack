@@ -167,12 +167,12 @@ function deEditModal(i){
     ${mode==='rounds'?`${num('exRounds','Rounds',t.rounds||3)}
         <label class="sh-fl" for="exItems">Each round, one exercise per line<textarea id="exItems" rows="4" placeholder="Plank 40s&#10;Dead bug 10 per side">${esc(itemsText)}</textarea></label>`
      :mode==='time'?`<div class="sh-grid">${num('exSets','Sets',t.sets||3)}${num('exSecs','Each set',t.secs||30,'','s')}</div>`
-     :`<div class="sh-grid three">${num('exSets','Sets',t.sets||3)}${num('exMin','Reps, from',t.reps&&t.reps!=='amrap'?t.reps.min:'','8')}${num('exMax','to',t.reps&&t.reps!=='amrap'?t.reps.max:'','10')}</div>
+     :`<div class="sh-grid three">${num('exSets','Sets',t.sets||3)}${num('exMin','Fewest reps',t.reps&&t.reps!=='amrap'?t.reps.min:'','8')}${num('exMax','Most reps',t.reps&&t.reps!=='amrap'?t.reps.max:'','10')}</div>
        <div class="sh-checks"><label class="checkrow"><input type="checkbox" id="exAmrap"${t.reps==='amrap'?' checked':''}>As many reps as you can</label>
        <label class="checkrow"><input type="checkbox" id="exSide"${e.perSide?' checked':''}>Reps are for each side (one leg or arm at a time)</label></div>`}
     ${num('exRest',mode==='rounds'?'Rest between rounds':'Rest between sets',e.rest||'','','s')}
-    <button type="button" class="btn sh-go" id="exSave">Save</button>
-    <div class="exmoves"><button type="button" class="btn-quiet" id="exUp"${i===0?' disabled':''}>Move up</button><button type="button" class="btn-quiet" id="exDown"${i===n-1?' disabled':''}>Move down</button><button type="button" class="btn-quiet danger" id="exRemove">Take out</button></div>`);
+    <button type="button" class="btn sh-go" id="exSave">Save changes</button>
+    <div class="exmoves"><button type="button" class="btn-quiet" id="exUp"${i===0?' disabled':''}>Move up</button><button type="button" class="btn-quiet" id="exDown"${i===n-1?' disabled':''}>Move down</button><button type="button" class="btn-quiet danger" id="exRemove">Remove</button></div>`);
   {const m=$('#modalRoot .modal');m.addEventListener('input',()=>{m.dataset.dirty='1';});}
   {const am=$('#exAmrap');if(am){const sync=()=>{$('#exMin').disabled=$('#exMax').disabled=am.checked;};am.onchange=sync;sync();}} // AMRAP has no rep range
   const move=async dir=>{if(apply()===false)return;closeModal();await deMove(i,dir);deEditModal(i+dir);const b=$(dir<0?'#exUp':'#exDown');if(b&&!b.disabled)b.focus();}; // keeps typed values; the sheet follows the exercise
@@ -242,6 +242,7 @@ async function activityModal(id,type){
   const ex=id?await idbGet('workouts',id):null;if(id&&!isActivity(ex))return;
   const kg=await bodyKg();
   let act=ex?ex.activity:(type||'walk'),effort=ex&&ex.effort?ex.effort:'moderate';
+  if(!ACTIVITIES.some(a=>a.id===act))act='other';if(!EFFORTS.some(e=>e[0]===effort))effort='moderate'; // an unknown kind from another device
   const day0=ex?ex.date:todayStr();
   openModal(`${shHead(ex?'Change activity':'Log an activity')}
     <fieldset class="sh-meals"><legend>What you did</legend><div class="sh-mealbtns three">${ACTIVITIES.map(a=>`<button type="button" data-acact="${a.id}" aria-pressed="${a.id===act}">${a.label}</button>`).join('')}</div></fieldset>
@@ -260,7 +261,8 @@ async function activityModal(id,type){
     const sel=a?'[data-acact]':'[data-aceff]';m.querySelectorAll(sel).forEach(x=>x.setAttribute('aria-pressed',x===b));
     if(a)act=a.dataset.acact;else effort=f.dataset.aceff;m.dataset.dirty='1';est();});
   $('#acMins').addEventListener('input',()=>{m.dataset.dirty='1';est();});
-  $('#acKcal').addEventListener('input',()=>{touched=!!$('#acKcal').value;m.dataset.dirty='1';if(!touched)est();});
+  const note=()=>{$('#acNote').textContent=touched?'Your own number. Clear it to go back to the estimate.':`An estimate from your weight (${rnd(kg)} kg), how long and how hard. If your watch says otherwise, type its number.`;};
+  $('#acKcal').addEventListener('input',()=>{touched=!!$('#acKcal').value;m.dataset.dirty='1';note();});note();
   ['acDate','acNotes'].forEach(i=>$('#'+i).addEventListener('input',()=>{m.dataset.dirty='1';}));
   $('#acMins').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#acSave').click();}});
   {const db=$('#acDayBtn');if(db)db.onclick=()=>{$('#acDateWrap').classList.remove('hidden');db.classList.add('hidden');$('#acDate').focus();};}

@@ -152,14 +152,16 @@ function addPhotoModal(){
   let cat='Front';
   openModal(`${shHead('Add a progress photo')}
    <label class="sh-fl" for="phFile">Photo<input id="phFile" type="file" accept="image/*" capture="environment"></label>
-   <fieldset class="sh-meals"><legend>Which side</legend><div class="sh-mealbtns three">${['Front','Side','Back'].map(c=>`<button type="button" data-phcat="${c}" aria-pressed="${c===cat}">${c}</button>`).join('')}</div></fieldset>
+   <img class="ph-big hidden" id="phPrev" alt="The photo you chose">
+   <fieldset class="sh-meals"><legend>Angle</legend><div class="sh-mealbtns three">${['Front','Side','Back'].map(c=>`<button type="button" data-phcat="${c}" aria-pressed="${c===cat}">${c}</button>`).join('')}</div></fieldset>
    <label class="sh-datel hidden" for="phDate" id="phDateWrap">Day<input id="phDate" type="date" value="${todayStr()}" max="${todayStr()}"></label>
    <label class="sh-fl" for="phNote">Note, if you want one<input id="phNote" placeholder="e.g. morning, before breakfast" autocomplete="off"></label>
    <button type="button" class="btn sh-go" id="phSave">Save photo</button>
-   <div class="sh-links"><button type="button" class="linkbtn" id="phDayBtn">It was taken another day</button></div>`);
+   <div class="sh-links"><button type="button" class="linkbtn" id="phDayBtn">It was another day</button></div>`);
   const m=$('#modalRoot .modal');
   m.addEventListener('click',e=>{const b=e.target.closest('[data-phcat]');if(!b)return;cat=b.dataset.phcat;m.querySelectorAll('[data-phcat]').forEach(x=>x.setAttribute('aria-pressed',x===b));});
-  $('#phFile').addEventListener('change',()=>{m.dataset.dirty='1';});
+  let prev=null;m.onDismiss=()=>{if(prev)URL.revokeObjectURL(prev);};
+  $('#phFile').addEventListener('change',()=>{m.dataset.dirty='1';const f=$('#phFile').files[0],im=$('#phPrev');if(prev)URL.revokeObjectURL(prev);prev=f?URL.createObjectURL(f):null;im.classList.toggle('hidden',!prev);if(prev)im.src=prev;});$('#phNote').addEventListener('input',()=>{m.dataset.dirty='1';});
   $('#phDayBtn').onclick=()=>{$('#phDateWrap').classList.remove('hidden');$('#phDayBtn').classList.add('hidden');$('#phDate').focus();};
   $('#phSave').onclick=async()=>{const file=$('#phFile').files[0];if(!file){toast('Choose a photo');$('#phFile').focus();return;}
     const date=$('#phDate').value||todayStr(),note=$('#phNote').value.trim();$('#phSave').disabled=true;
@@ -169,20 +171,21 @@ function addPhotoModal(){
 }
 function compressImage(file){return new Promise(res=>{const img=new Image();img.onload=()=>{const max=1280;let{width:w,height:h}=img;if(w>h&&w>max){h=h*max/w;w=max;}else if(h>max){w=w*max/h;h=max;}
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(img,0,0,w,h);cv.toBlob(b=>res(b||file),'image/jpeg',0.82);};img.src=URL.createObjectURL(file);});}
-function viewPhotoModal(id){idbGet('photos',id).then(p=>{if(!p||!p.blob)return toast('Photo still syncing from your account');
-  if(!p){toast('Photo no longer exists');renderPhotos();return;}
-  const url=URL.createObjectURL(p.blob);
+function viewPhotoModal(id){idbGet('photos',id).then(p=>{if(!p){toast('Photo no longer exists');renderPhotos();return;}
+  if(!p.blob)return toast('Photo still syncing from your account');
+  const url=URL.createObjectURL(p.blob);let cat=['Front','Side','Back'].includes(p.category)?p.category:'Front';
   openModal(`${shHead(`${esc(p.category)}, ${esc(dateInText(p.date))}`)}
-   <img src="${url}" alt="${esc(p.category||'Progress')} photo, ${niceDate(p.date)}" style="width:100%;border-radius:14px">
-   <div class="in2" style="margin-top:12px">
-     <div><label class="fl" for="phEcat" style="margin-top:0">Angle</label><select id="phEcat">${['Front','Side','Back'].map(c=>`<option${c===p.category?' selected':''}>${c}</option>`).join('')}</select></div>
-     <div><label class="fl" for="phEdate" style="margin-top:0">Date</label><input id="phEdate" type="date" value="${p.date}"></div>
-   </div>
-   <label class="fl" for="phEnote">Note</label><input id="phEnote" value="${esc(p.note||'')}" placeholder="e.g. morning, fasted">
-   <button class="btn" style="margin-top:12px" id="phEsave">Save changes</button>
-   <button class="btn danger sm" style="margin-top:8px;width:100%" data-delphoto="${p.id}">Delete photo</button>`);
-  $('#phEsave').onclick=async()=>{
-    await idbPut('photos',{...p,category:$('#phEcat').value,date:$('#phEdate').value,note:$('#phEnote').value.trim()});
+   <img class="ph-big" src="${url}" alt="${esc(p.category||'Progress')} photo, ${niceDate(p.date)}">
+   <fieldset class="sh-meals"><legend>Angle</legend><div class="sh-mealbtns three">${['Front','Side','Back'].map(c=>`<button type="button" data-phcat="${c}" aria-pressed="${c===cat}">${c}</button>`).join('')}</div></fieldset>
+   <label class="sh-datel" for="phEdate">Day<input id="phEdate" type="date" value="${p.date}" max="${todayStr()}"></label>
+   <label class="sh-fl" for="phEnote">Note, if you want one<input id="phEnote" value="${esc(p.note||'')}" placeholder="e.g. morning, before breakfast" autocomplete="off"></label>
+   <button type="button" class="btn sh-go" id="phEsave">Save changes</button>
+   <div class="sh-links"><span></span><button type="button" class="linkbtn danger" data-delphoto="${esc(p.id)}">Delete photo</button></div>`);
+  const m=$('#modalRoot .modal');m.onDismiss=()=>URL.revokeObjectURL(url);
+  m.addEventListener('click',e=>{const b=e.target.closest('[data-phcat]');if(!b)return;cat=b.dataset.phcat;m.dataset.dirty='1';m.querySelectorAll('[data-phcat]').forEach(x=>x.setAttribute('aria-pressed',x===b));});
+  ['phEdate','phEnote'].forEach(i=>$('#'+i).addEventListener('input',()=>{m.dataset.dirty='1';}));
+  $('#phEsave').onclick=async()=>{const date=$('#phEdate').value||p.date,note=$('#phEnote').value.trim();
+    await idbPut('photos',{...p,category:cat,date,note});
     closeModal();toast('Photo updated');renderPhotos();};
 });}
 

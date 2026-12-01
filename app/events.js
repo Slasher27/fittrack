@@ -193,7 +193,7 @@ $('#dtlInput').addEventListener('input',()=>{if(curView==='food')renderFood();})
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='trayMeal'){foodMeal=e.target.value;renderFood();}});
 $('#aiQ').addEventListener('keydown',e=>{if(e.key==='Enter')askPlan();});
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&$('#modalRoot').children.length){sheetDismiss();return;}
+  if(e.key==='Escape'&&$('#modalRoot').children.length){sheetDismiss(true);return;}
   if(e.key==='Escape'&&!$('#acctMenu').classList.contains('hidden')){acctMenu(false);$('#acctBtn').focus();return;}
   if(e.key==='Escape'&&!$('#coachMenu').classList.contains('hidden')){coachMenu(false);$('#coachMore').focus();return;}
   // activate clickable rows (role="button" divs) with Enter/Space

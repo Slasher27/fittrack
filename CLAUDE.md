@@ -575,6 +575,11 @@ narrow phone screen.
   `hasEquip` tests each gear item on its own with tight patterns (a cable pulley is not a
   `machine`, a dip belt is not a `dip-station`). "Where you train" lives in `EQUIP.gymType`
   next to `EQUIP.commercial`.
+- **All sheets rebuilt (2026-12-01).** Build sheets with `shHead` etc. (no `.mh` headers left). Mark a sheet
+  `m.dataset.dirty='1'` once the user changes something so `sheetDismiss()` asks before closing; set
+  `m.onDismiss` for cleanup that must run however it closes (offerSharedPlan resolves there); `m.escBack`
+  lets Escape step back a pane. Meals and recipes share `foodSetSheet(kind,id)`: recipe ingredients are
+  `{foodId,g}` or `{foodId,n}` (a count, e.g. eggs). Exercise steps for seed.js entries live in `EX_CUES`.
 - **Data from another user is never trusted**: a shared plan goes through
   `cleanSharedPlan()` (`app/share.js`) before it is shown or stored.
 

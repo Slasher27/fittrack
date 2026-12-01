@@ -285,11 +285,11 @@ function exOptionsModal(ei){
       <button type="button" class="btn-quiet" data-opt="swap">Swap for another exercise</button>
       <button type="button" class="btn-quiet" data-opt="up"${ei===0?' disabled':''}>Move up</button>
       <button type="button" class="btn-quiet" data-opt="down"${ei===n-1?' disabled':''}>Move down</button>
-      <button type="button" class="btn-quiet danger" data-opt="remove">Take it out of this workout</button>
+      <button type="button" class="btn-quiet danger" data-opt="remove">Remove from this workout</button>
     </div>`);
   $('#modalRoot .modal').addEventListener('click',e=>{
     const b=e.target.closest('[data-opt]');if(!b||!SES)return;const o=b.dataset.opt;
-    if(o==='swap'){exPickModal({title:`Swap ${ex.name}`,forEx:ex,onPick:name=>{if(SES)SES.act.swap(SES.session.exercises.indexOf(ex),name);}});return;}
+    if(o==='swap'){exPickModal({title:`Swap ${exDisplay(ex.name).replace(/^./,c=>c.toLowerCase())}`,forEx:ex,onPick:name=>{if(SES)SES.act.swap(SES.session.exercises.indexOf(ex),name);}});return;}
     closeModal();
     if(o==='up')SES.act.move(ei,-1);else if(o==='down')SES.act.move(ei,1);else if(o==='remove')SES.act.remove(ei);
   });
@@ -332,7 +332,7 @@ function exPickModal({title,forEx,onPick,exclude,multi,onDone}){ // multi: stays
     ${multi?`<button type="button" class="btn pickdone" id="pickDone">Done</button>`:''}`);
   const m=$('#modalRoot .modal'),inp=$('#pickQ'),box=$('#pickList');
   const paint=()=>{box.innerHTML=list(inp.value);const r=$('#pickRawName');if(r)r.textContent=inp.value.trim();};
-  inp.addEventListener('input',paint);paint();
+  inp.addEventListener('input',paint);paint();shFocus('pickQ');
   m.addEventListener('click',e=>{
     const pc=e.target.closest('[data-pickpat]');
     if(pc){pat=pc.dataset.pickpat;m.querySelectorAll('[data-pickpat]').forEach(b=>{const on=b===pc;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});paint();return;}

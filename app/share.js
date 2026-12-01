@@ -10,10 +10,11 @@ function inviteLink(code){return location.origin+location.pathname+'?invite='+en
 async function inviteModal(){
   if(!authSignedIn())return toast('Sign in first — invites are tied to your account');
   openModal(`${shHead('Invite someone')}
-   <p class="sm" style="margin:0 0 10px">They scan the code (or open the link), create an account, answer the setup questions, and the coach builds their own plan. Each code works once.</p>
-   <div class="row" style="gap:8px"><input id="invNote" placeholder="Who is it for? (optional)" style="flex:1"><button class="btn sm" id="invNew">New invite</button></div>
-   <div id="invOut" style="margin-top:12px"></div>
-   <div id="invList" style="margin-top:12px"></div>`);
+   <p class="ms-lead">They scan the code or open the link, make an account and answer the setup questions. The coach then builds their own plan. Each code works once.</p>
+   <label class="sh-fl" for="invNote">Who it’s for, if you want a reminder<input id="invNote" autocomplete="off" placeholder="e.g. Sam"></label>
+   <button type="button" class="btn sh-go" id="invNew">Make an invite</button>
+   <div id="invOut"></div>
+   <div id="invList"></div>`);
   const paintList=async()=>{try{const res=await sb('/rest/v1/invites?select=code,note,created_at,used_at&order=created_at.desc&limit=20');const rows=res.ok?await res.json():[];
     $('#invList').innerHTML=rows.length?`<label class="fl">Your invites</label>${rows.map(r=>`<div class="entry"><div><div class="n" style="font-family:var(--font-display);letter-spacing:.08em">${esc(r.code)}</div><div class="s">${esc(r.note||'')}${r.used_at?' · used '+niceDate(r.used_at.slice(0,10)):' · unused'}</div></div>${r.used_at?'':`<button class="pillbtn" data-invshow="${esc(r.code)}">Show</button>`}</div>`).join('')}`:'';}catch{}};
   const show=code=>{const link=inviteLink(code);$('#invOut').innerHTML=`<div class="card" style="text-align:center"><div style="font-family:var(--font-display);font-size:var(--fs-2xl);letter-spacing:.12em">${esc(code)}</div><canvas id="invQr" style="width:min(240px,70vw);margin:10px auto;display:block"></canvas><input id="invLink" readonly value="${esc(link)}" style="text-align:center"><div class="btnrow" style="margin-top:8px"><button class="btn sec sm" id="invCopy">Copy link</button>${navigator.share?'<button class="btn sec sm" id="invShare">Share…</button>':''}</div></div>`;
@@ -40,10 +41,10 @@ async function sharePlanModal(planId){
    <p class="ms-lead">They get their own copy in their plans, with their own logs, targets and meals. Your copy stays yours.</p>
    <label class="sh-fl" for="shEmail">The email they use for FitTrack<input id="shEmail" type="email" inputmode="email" autocapitalize="off" autocomplete="off" placeholder="name@example.com"></label>
    <button type="button" class="btn sh-go" id="shSend">Share plan</button>`);
-  $('#shSend').onclick=async()=>{const to=$('#shEmail').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to))return toast('Enter a valid email');
+  $('#shSend').onclick=async()=>{const to=$('#shEmail').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)){toast('Enter a valid email');$('#shEmail').focus();return;}if($('#shSend').disabled)return;$('#shSend').disabled=true;
     const snap={name:plan.name,description:plan.description||'',days:plan.days,schedule:plan.schedule,weeks:plan.weeks||null,sourcePlanId:plan.id};
-    const res=await sb('/rest/v1/plan_shares',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({to_email:to,from_email:(authUser()||{}).email||'',plan:snap})});
-    if(!res.ok)return toast('Share failed ('+res.status+')');
+    let res;try{res=await sb('/rest/v1/plan_shares',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({to_email:to,from_email:(authUser()||{}).email||'',plan:snap})});}catch(e){res={ok:false,status:'offline'};}
+    if(!res.ok){$('#shSend').disabled=false;return toast('Share failed ('+res.status+'). Try again');}
     closeModal();toast(`Shared with ${to} — they’ll see it next time they open FitTrack`);};
 }
 /* On launch/sync: anything shared with me that I haven't handled yet? */
@@ -101,11 +102,13 @@ function offerSharedPlan(r){
   return new Promise(resolve=>{
     const p=cleanSharedPlan(r.plan);const days=Object.entries(p.days);const issues=planKitIssues(p); // never use r.plan directly
     openModal(`<div class="sh-h"><div class="sh-ht"><h3>Plan shared with you</h3></div><button type="button" class="iconbtn x" id="shLater" aria-label="Decide later"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button></div>
-      <p class="sm" style="margin:0 0 6px"><b>${esc(r.from_email||'Someone')}</b> shared <b>${esc(p.name||'a plan')}</b>${p.description?` — ${esc(p.description)}`:''}.</p>
-      ${days.map(([k,d])=>`<div class="sm"><b>${esc(d.title)}</b>: ${d.ex.map(e=>esc(e.name)).join(' · ')}</div>`).join('')}
-      ${issues.length?`<div class="sm" style="margin-top:8px;color:var(--danger)">Needs kit you don’t have: ${esc(issues.join('; '))} — you can adapt it after importing.</div>`:''}
-      <div class="btnrow" style="margin-top:12px"><button class="btn" id="shAdd">Add to my plans</button><button class="btn ghost" id="shNo">No thanks</button></div>
-      <p class="xs muted" style="margin:8px 0 0">You get your own copy; your logs, targets and meals stay yours.</p>`);
+      <p class="ms-lead"><b>${esc(r.from_email||'Someone')}</b> shared <b>${esc(p.name||'a plan')}</b>${p.description?`: ${esc(p.description)}`:''}.</p>
+      <div class="rowlist">${days.map(([k,d])=>`<div class="rowitem ms-row"><span class="rowmain"><span class="rowt">${esc(d.title)}</span><span class="rows">${d.ex.map(e=>esc(exDisplay(e.name))).join(', ')}</span></span></div>`).join('')}</div>
+      ${issues.length?`<p class="ms-warn"><svg class="ic-s" aria-hidden="true"><use href="#i-alert"/></svg><span><b>Needs kit you don’t have:</b> ${esc(issues.join('; '))}. You can swap those exercises after adding it.</span></p>`:''}
+      <p class="ms-empty">You get your own copy. Your logs, targets and meals stay yours.</p>
+      <button type="button" class="btn sh-go" id="shAdd">Add to my plans</button>
+      <div class="sh-links"><button type="button" class="linkbtn" id="shNo">No thanks</button></div>`);
+    $('#modalRoot .modal').onDismiss=resolve; // closed any way: decide later
     const done=async(status)=>{try{await sb('/rest/v1/plan_shares?id=eq.'+encodeURIComponent(r.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({claimed_at:new Date().toISOString(),status})});}catch{}closeModal();resolve();};
     $('#shAdd').onclick=async()=>{const plan={id:'plan-'+uid(),name:p.name||'Shared plan',description:p.description||'',days:p.days||{},schedule:p.schedule||{},source:'shared',sharedFrom:{email:cleanStr(r.from_email,120),shareId:cleanStr(r.id,60),planId:p.sourcePlanId,at:Date.now()},createdAt:Date.now()};
       for(const d of Object.values(plan.days))for(const e of d.ex||[])normalizeTarget(e);

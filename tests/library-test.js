@@ -24,7 +24,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  ok(!info.noRegion.length,'every entry has a region '+JSON.stringify(info.noRegion.slice(0,5)));
  ok(info.cues>=180,'cues authored: '+info.cues);
  ok(await p.evaluate(()=>idbGetAll('exercises').then(a=>a.length===EX_CATALOG.length)),'exercises store holds the whole catalog');
- ok(await p.evaluate(()=>idbGet('kv','exerciseSeedVersion').then(v=>v.v===2)),'seed version 2');
+ ok(await p.evaluate(()=>idbGet('kv','exerciseSeedVersion').then(v=>v.v===3)),'seed version 3');
  console.log('B. per-side in labels');
  ok(await p.evaluate(()=>PROG.days.A.ex.find(e=>e.name==='KB Goblet Reverse Lunge').target==='3 × 10 per leg'),'lunge label says per leg');
  ok(await p.evaluate(()=>PROG.days.C.ex.find(e=>e.name==='KB Single-leg RDL').target==='3 × 10–12 per leg'),'single-leg RDL says per leg');
