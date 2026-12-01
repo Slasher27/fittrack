@@ -15,11 +15,12 @@ const FOOD_PLUS='<svg class="ic-s" aria-hidden="true" viewBox="0 0 24 24" fill="
 const FOOD_TICK='<svg class="ic-s" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
 /* Search that forgives: "yogurt 200 g" finds the yoghurt and carries 200 g into the amount sheet */
 const FOOD_SYN=[['yogurt','yoghurt'],['tomatoes','tomato'],['potatoes','potato']];
-function foodNorm(s){s=String(s||'').toLowerCase();for(const[a,b]of FOOD_SYN)s=s.split(a).join(b);return s.replace(/([a-z]{3,})s\b/g,'$1');} // eggs = egg
+function foodNorm(s){s=String(s||'').toLowerCase();for(const[a,b]of FOOD_SYN)s=s.split(a).join(b);return s.replace(/([a-z]{2,}[^su])s\b/g,'$1');} // eggs = egg (hummus, glass stay whole)
 const FOOD_AMT=/(\d+(?:[.,]\d+)?)\s*(kg|g|grams?|ml)?(?![a-z])/i;
 function foodParseQ(raw){const m=[...String(raw||'').matchAll(new RegExp(FOOD_AMT.source,'gi'))].find(x=>x[2]);let amt=null;if(m){amt=parseFloat(m[1].replace(',','.'));if(/kg/i.test(m[2]))amt*=1000;}
   return{words:foodNorm(String(raw||'').replace(new RegExp(FOOD_AMT.source,'gi'),' ')).split(/[^a-z0-9%]+/).filter(w=>w.length>1),amt};}
 let foodQtyHint=null;
+const foodOnlineQ=raw=>String(raw||'').replace(new RegExp(FOOD_AMT.source,'gi'),' ').replace(/\s+/g,' ').trim(); // what you typed, minus the amount
 function foodSvFor(f,last){const u=servingUnit(f.serving);return foodQtyHint>0&&u&&u.base?foodQtyHint/u.base:(last||1);} // a typed "200 g" wins over last time
 function foodFold(title,count,inner,cls){return `<details class="histfold foodfold${cls?' '+cls:''}"><summary><span class="histfold-t">${title}</span><span class="rows">${count}</span><span class="chev" aria-hidden="true">›</span></summary>${inner}</details>`;}
 function planMealsOnce(meals){ // a plan meal steps aside when you have your own meal in that day and slot; all of yours stay
@@ -37,8 +38,8 @@ async function renderFood(){
   for(const e of log.slice().sort((a,b)=>(a.ts||0)-(b.ts||0)))if(e.foodId&&fm[e.foodId]){lastServ[e.foodId]=servFrom(e,fm[e.foodId]);freq[e.foodId]=(freq[e.foodId]||0)+1;}
   for(const e of log.slice().sort((a,b)=>(b.ts||0)-(a.ts||0)))if(e.foodId&&fm[e.foodId]&&!recent.includes(e.foodId)&&recent.push(e.foodId)>=10)break;
   const inTray=id=>FOODTRAY.some(t=>t.foodId===id);
-  const foodRow=(f,mine)=>{const sv=foodSvFor(f,lastServ[f.id]),m=scale(f,sv),on=inTray(f.id);
-    return `<div class="rowitem foodrow2"><button type="button" class="rowmain rowtap" data-logfood="${esc(f.id)}" aria-label="${esc(f.name)}: choose the amount"><span class="rowt">${esc(f.name)}${f.kind==='recipe'?' · recipe':''}${f.estimated?' · estimate':''}</span><span class="rows">${esc(qtyLabel(f.serving,sv))} · ${rnd(m.kcal)} kcal · ${rnd(m.protein)} g protein</span></button>${mine&&f.kind==='recipe'?`<button type="button" class="btn-quiet sm" data-editrecipe="${esc(f.id)}">Edit</button>`:''}${mine?`<button type="button" class="iconbtn" data-delfood="${esc(f.id)}" aria-label="Delete ${esc(f.name)}" title="Delete"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button>`:''}<button type="button" class="pickmark${on?' on':''}" data-trayfood="${esc(f.id)}" aria-label="${on?`${esc(f.name)} is on your plate: change the amount`:`Add ${esc(f.name)}, ${esc(qtyLabel(f.serving,sv))}, to your plate`}">${on?FOOD_TICK:FOOD_PLUS}</button></div>`;};
+  const foodRow=(f,mine)=>{const pt=FOODTRAY.find(t=>t.foodId===f.id),on=!!pt,sv=on?pt.servings:foodSvFor(f,lastServ[f.id]),m=scale(f,sv);
+    return `<div class="rowitem foodrow2"><button type="button" class="rowmain rowtap" data-logfood="${esc(f.id)}" aria-label="${esc(f.name)}: choose the amount"><span class="rowt">${esc(f.name)}${f.kind==='recipe'?' · recipe':''}${f.estimated?' · estimate':''}</span><span class="rows${on?' on':''}">${on?'On your plate: ':''}${esc(qtyLabel(f.serving,sv))} · ${rnd(m.kcal)} kcal · ${rnd(m.protein)} g protein</span></button>${mine&&f.kind==='recipe'?`<button type="button" class="btn-quiet sm" data-editrecipe="${esc(f.id)}">Edit</button>`:''}${mine?`<button type="button" class="iconbtn" data-delfood="${esc(f.id)}" aria-label="Delete ${esc(f.name)}" title="Delete"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button>`:''}<button type="button" class="pickmark${on?' on':''}" data-trayfood="${esc(f.id)}" aria-label="${on?`Add another serving of ${esc(f.name)}: ${esc(qtyLabel(f.serving,sv))} on your plate now`:`Add ${esc(f.name)}, ${esc(qtyLabel(f.serving,sv))}, to your plate`}">${FOOD_PLUS}</button></div>`;};
   const mealRow=async m=>{const t=await mealMacros(m,fm);
     return `<div class="rowitem foodrow2"><button type="button" class="rowmain rowtap" data-platemeal="${esc(m.id)}" aria-label="Put ${esc(m.name)} on your plate"><span class="rowt">${esc(m.name)}</span><span class="rows">${m.day?DAY_FULL[m.day]+' ':''}${m.slot?esc(m.slot.toLowerCase())+' · ':''}${m.items.length} item${m.items.length===1?'':'s'} · ${rnd(t.kcal)} kcal · ${rnd(t.protein)} g protein</span></button>${m.custom?`<button type="button" class="btn-quiet sm" data-editmeal="${esc(m.id)}" aria-label="Edit ${esc(m.name)}">Edit</button><button type="button" class="iconbtn" data-delmeal="${esc(m.id)}" aria-label="Delete ${esc(m.name)}" title="Delete"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button>`:''}<button type="button" class="pickmark" data-platemeal="${esc(m.id)}" aria-label="Put ${esc(m.name)} on your plate">${FOOD_PLUS}</button></div>`;};
   const list=(rows)=>`<div class="rowlist">${rows.join('')}</div>`;
@@ -52,7 +53,7 @@ async function renderFood(){
     if(!fr.length&&!mh.length)h+=`<p class="scr-empty">Nothing matches “${esc(raw)}”. ${coachAvailable()?'Tap Check macros to estimate it, or add it with New….':'Try a shorter word, or add it with New….'}</p>`;
     if(fr.length)h+=list(fr.map(f=>foodRow(f,f.custom)));
     if(mh.length)h+=`<h3 class="scr-h foodgrp">Meals</h3>`+list(mh);
-    if(raw.length<40)h+=`<button type="button" class="btn-quiet foodonline" id="offSearchBtn">Search products online for “${esc(words.join(' '))}”</button>`;
+    if(raw.length<40)h+=`<button type="button" class="btn-quiet foodonline" id="offSearchBtn">Search products online for “${esc(foodOnlineQ(raw))}”</button>`;
   }else{
     const rec=recent.map(id=>fm[id]);
     if(rec.length)h+=`<h3 class="scr-h foodgrp">Recent</h3>`+list(rec.slice(0,5).map(f=>foodRow(f)))+(rec.length>5?foodFold('More recent',rec.length-5,list(rec.slice(5).map(f=>foodRow(f))),'foodmore'):'');
@@ -99,14 +100,15 @@ function plateModal(){
 }
 const trayBusy=new Set(); // foods being added right now: a double tap must not add one twice
 const trayLast={};
-async function trayToggle(foodId){ // "+" adds at the amount shown; on the plate already, it opens the amount instead (never a silent remove)
+async function trayToggle(foodId){ // "+" adds at the amount shown; each further "+" adds one more serving (type any amount by tapping the name)
   if(trayBusy.has(foodId)||Date.now()-(trayLast[foodId]||0)<400)return;trayLast[foodId]=Date.now(); // a double tap is one tap
-  if(FOODTRAY.some(t=>t.foodId===foodId)){logFoodModal(foodId);return;}
+  {const at=FOODTRAY.findIndex(t=>t.foodId===foodId);if(at>=0){const t=FOODTRAY[at],f=await idbGet('foods',foodId);if(!f)return;const sv=Math.round((t.servings+1)*1000)/1000,m=scale(f,sv);
+    FOODTRAY[at]={...t,servings:sv,kcal:m.kcal,protein:m.protein,carbs:m.carbs,fat:m.fat};await renderFood();
+    const b=$(`#foodList [data-trayfood="${CSS.escape(foodId)}"]`);if(b)b.focus({preventScroll:true});toastClear();toast(`${f.name}: ${qtyLabel(f.serving,sv)} on your plate`);return;}}
   trayBusy.add(foodId);
   try{const f=await idbGet('foods',foodId);if(!f)return;
     const last=(await idbGetAll('log')).filter(e=>e.foodId===foodId).sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
-    const hinted=foodQtyHint>0&&servingUnit(f.serving),sv=foodSvFor(f,last?servFrom(last,f):1),m=scale(f,sv);
-    if(hinted){const i=$('#dtlInput');if(i){i.value='';if(window.dtlGrow)dtlGrow();}foodQtyHint=null;} // the search did its job
+    const sv=foodSvFor(f,last?servFrom(last,f):1),m=scale(f,sv);
     if(!FOODTRAY.some(t=>t.foodId===foodId))FOODTRAY.push({foodId,name:f.name,serving:f.serving,servings:sv,kcal:m.kcal,protein:m.protein,carbs:m.carbs,fat:m.fat});}
   finally{trayBusy.delete(foodId);}
   await renderFood();
@@ -124,7 +126,7 @@ async function trayAdd(){
   if(!FOODTRAY.length)return;const meal=foodMeal||mealNow(),tray=FOODTRAY,n=tray.length;let ts=Date.now();
   FOODTRAY=[];foodMeal=null;closeModal();renderFoodBar(); // emptied first, so a second tap has nothing to log again
   for(const t of tray)await idbPut('log',{id:uid(),date:curDate,meal,foodId:t.foodId,name:t.name,serving:t.serving,servings:t.servings,kcal:t.kcal,protein:t.protein,carbs:t.carbs,fat:t.fat,ts:ts++});
-  buzz();toast(`Added ${n} food${n===1?'':'s'} to ${MEAL_LABEL[meal].toLowerCase()}${curDate===todayStr()?'':', '+niceDate(curDate)}`);
+  buzz();toastClear();todayOpenNext=meal;toast(`Added ${n} food${n===1?'':'s'} to ${MEAL_LABEL[meal].toLowerCase()}${curDate===todayStr()?'':', '+niceDate(curDate)}`);
   const i=$('#dtlInput');if(i){i.value='';if(window.dtlGrow)dtlGrow();}
   go('today');
 }
@@ -190,7 +192,7 @@ function openModal(html){const r=$('#modalRoot');
 }
 function closeModal(){const b=modalBack,sel=modalBackSel;modalBack=modalBackSel=null;const mm=$('#modalRoot .modal'),od=mm&&mm.onDismiss;$('#modalRoot').innerHTML='';document.body.style.overflow='';if(typeof od==='function')od();
   try{if(b&&b.tagName==='BUTTON'&&document.contains(b))b.focus({preventScroll:true});}catch(e){}
-  if(sel)setTimeout(()=>{const a=document.activeElement;if((!a||a===document.body)&&!$('#modalRoot').children.length){const el=$(sel);if(el)el.focus({preventScroll:true});}},150);} // sheets opened inside a session must not stop its rest timer / wake lock
+  if(sel)setTimeout(()=>{const a=document.activeElement;if((!a||a===document.body)&&!$('#modalRoot').children.length){try{const el=$(sel);if(el)el.focus({preventScroll:true});}catch(e){}}},150);} // sheets opened inside a session must not stop its rest timer / wake lock
 
 /* ---------- Sheets (rebuilt 2026-12-01 from the approved design) ----------
    One title with a close button, one big field, the result spelled out, the meal as four

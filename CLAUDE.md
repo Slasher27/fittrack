@@ -584,6 +584,11 @@ narrow phone screen.
   the July notes belong to the owner only (`notesMine()`); other people get `notePersonal()` versions. The old
   ask box (`askClaude`, `localPlanSearch`, `#aiQ`) is gone: questions go to the Coach. `window.targetsFrom` makes the
   targets screen return to the notes; `go()` clears it when you leave targets.
+- **Home and Add food rebuilt (2026-12-01).** Home = tiles (`.dtile`, `.dsec`), meals are `<details class="histfold mealfold" data-slot>`
+  (the open one survives repaints). Add food has no tabs: `renderFood` = search or Recent + `foodFold()` groups (History's
+  `.histfold`). `FOODTRAY` is the plate: "+" adds a serving, the name opens `logFoodModal` ("Add to plate" on Food, logs
+  directly elsewhere), `plateModal()` logs it (`trayAdd`). `foodMeal` is reset when Food is entered other than via
+  `[data-addfood]`. Search helpers: `foodNorm` (synonyms, plurals), `foodParseQ` (amount → `foodQtyHint`).
 - **Foods can be `hidden:true`** (kept for old meals/recipes, never offered in lists or pickers). Never delete seed
   foods to "merge" them: a tombstone spreads to devices whose meals still use them. Show targets through
   `exTargetText()` (it says "max reps"); `exTargetRaw()` is the stored wording.

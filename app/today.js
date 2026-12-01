@@ -1,7 +1,7 @@
 /* ============================ HOME (rebuilt 2026-12-01 as a dashboard, canvas row 10) ============================
    Calories and macros, Add food beside Water, the four meals (open one to see and change it), training and
    body tiles, this week, the coach. Only the newest render paints (todaySeq). */
-let todaySeq=0;
+let todaySeq=0,todayOpenNext=null; // todayOpenNext: the meal just logged from the plate, opened and focused
 async function renderToday(){const seq=++todaySeq,stale=()=>seq!==todaySeq; // ‹ › tapped quickly: only the newest render paints
   $('#dayLabel').textContent=niceDate(curDate);
   $('#nextDay').disabled=curDate>=todayStr();
@@ -43,8 +43,8 @@ async function renderToday(){const seq=++todaySeq,stale=()=>seq!==todaySeq; // �
     meals+=`<div class="rowitem mealrow"><button type="button" class="rowmain rowtap" data-addfood="${slot}" aria-label="${labels[slot]}: ${pm?`on your plan, ${esc(pm.name)}. `:''}Add food"><span class="rowt">${labels[slot]}</span><span class="rows">${pm?`On your plan: ${esc(pm.name)}`:'Nothing yet'}</span></button>${pm?`<span class="mealk">${nfmt(t.kcal)}<span class="sr-only"> kcal</span></span>`:''}${pm?`<button type="button" class="btn-quiet sm" data-logmeal="${esc(pm.id)}">Log it</button>`:`<button type="button" class="btn-quiet sm" data-addfood="${slot}" aria-label="Add to ${labels[slot].toLowerCase()}">Add</button>`}</div>`;}
   if(stale())return;
   const openSlot=($('#todayFood details[open]')||{}).dataset?.slot;
-  $('#todayFood').innerHTML=meals+(entries.length?'':`<button type="button" class="linkbtn mealadd" data-repeatday>Repeat ${esc(dateInText(dstr(new Date(parseD(curDate).getTime()-864e5))))}’s food</button>`);
-  {const d=openSlot&&$(`#todayFood details[data-slot="${openSlot}"]`);if(d)d.open=true;}
+  $('#todayFood').innerHTML=meals+(entries.length?'':`<button type="button" class="linkbtn mealadd" data-repeatday>Repeat ${esc(dateInText((d=>{d.setDate(d.getDate()-1);return dstr(d);})(parseD(curDate))))}’s food</button>`);
+  {const want=todayOpenNext||openSlot,d=want&&$(`#todayFood details[data-slot="${want}"]`);if(d){d.open=true;if(todayOpenNext){const sm=d.querySelector('summary');setTimeout(()=>sm.focus({preventScroll:true}),60);}}todayOpenNext=null;}
   $('#todaySetup').innerHTML=!PROFILE&&SET.setupLater?`<div class="dtile setuptile"><span class="rowmain"><span class="rowt">Finish setting up</span><span class="rows">About 2 minutes. Until then these are example targets</span></span><button type="button" class="btn-quiet sm" data-obstart>Finish</button></div>`:'';
   // training and body: two tiles
   const nxw=curDate===todayStr()&&!strengthToday.length?nextWorkout(await idbGetAll('workouts')):null;
@@ -58,7 +58,7 @@ async function renderToday(){const seq=++todaySeq,stale=()=>seq!==todaySeq; // �
   const meas=(await idbByDate('measurements',curDate))[0],has=meas&&+meas.weight>0;
   const st=await computeStats(),lw=(await idbGetAll('measurements')).filter(m=>+m.weight>0&&m.date<=curDate).sort((a,b)=>a.date<b.date?-1:1).pop();
   const tr7=curDate===todayStr()&&st.trend!=null?(Math.abs(st.trend)<0.05?'Steady this week':`${Math.abs(st.trend).toFixed(1)} kg ${st.trend<0?'down':'up'} a week`):'';
-  const wtile=`<button type="button" class="dtile-open" data-nav="body"><span class="dlab">Weight<span class="chev" aria-hidden="true">›</span></span><span class="dtile-n">${has?`${kgTxt(+meas.weight)}<small> kg</small>`:lw?`${kgTxt(+lw.weight)}<small> kg</small>`:'–'}</span><span class="rows">${has?esc(tr7||'Weighed in today'):lw?`Last weighed ${esc(dateInText(lw.date))}`:'Not weighed yet'}</span></button><button type="button" class="btn-quiet sm" data-weighin${has?`="${esc(meas.id)}"`:''}>${has?'Change':'Weigh in'}</button>`;
+  const wtile=`<button type="button" class="dtile-open" data-nav="body"><span class="dlab">Weight<span class="chev" aria-hidden="true">›</span></span><span class="dtile-n">${has?`${kgTxt(+meas.weight)}<small> kg</small>`:lw?`${kgTxt(+lw.weight)}<small> kg</small>`:'–'}</span><span class="rows">${has?esc(tr7||(curDate===todayStr()?'Weighed in today':'Weighed in')):lw?`Last weighed ${esc(dateInText(lw.date))}`:'Not weighed yet'}</span></button><button type="button" class="btn-quiet sm" data-weighin${has?`="${esc(meas.id)}"`:''}>${has?'Change':'Weigh in'}</button>`;
   if(stale())return;
   tr=tr.replace(/^<span class="dlab">([^<]*)<\/span>([\s\S]*?)<button/,(m,l,body)=>`<button type="button" class="dtile-open" data-nav="train"><span class="dlab">${l}<span class="chev" aria-hidden="true">›</span></span>${body}</button><button`); // the top of a tile opens its screen
   $('#todayNext').innerHTML=`<div class="dtile">${tr}</div><div class="dtile">${wtile}</div>`;
@@ -72,6 +72,7 @@ async function renderToday(){const seq=++todaySeq,stale=()=>seq!==todaySeq; // �
     $('#todayWeek').innerHTML=`<button type="button" class="dtile dtile-link" data-coachweek><span class="rowmain"><span class="dlab">This week</span><span class="dtile-t">${esc(wk.title)}</span>${wk.sub?`<span class="rows">${esc(wk.sub)}</span>`:''}</span><span class="sr-only">. Open the coach</span><span class="chev" aria-hidden="true">›</span></button>`;}
   else $('#todayWeek').innerHTML='';
   renderCoach();
+  $('#todayCoach').classList.toggle('hidden',curDate!==todayStr()); // today's advice under a past date would mislead
 }
 
 /* "This week" in one line, from the same numbers the Coach's This week shows */

@@ -104,9 +104,9 @@ const reqs=[];let script=[];
  const two=await p.$$eval('#foodList [data-trayfood]',b=>[...new Set(b.map(x=>x.dataset.trayfood))].slice(0,2));
  for(const id of two){await p.locator(`#foodList [data-trayfood="${id}"]`).first().dispatchEvent("click");await wt(450);}
  ok(/Your plate · 2 foods/.test(await p.textContent('#foodBar')),'the plate bar counts what you chose');
- await p.locator(`#foodList [data-trayfood="${two[0]}"]`).first().dispatchEvent("click");await p.waitForSelector('#mServ');
- ok(/Save amount/.test(await p.textContent('#mSave'))&&await p.evaluate(()=>FOODTRAY.length===2),'"+" on a food already on the plate opens its amount (never a silent remove)');
- await p.evaluate(()=>closeModal());
+ const sv1=await p.evaluate(id=>FOODTRAY.find(t=>t.foodId===id).servings,two[0]);
+ await wt(450);await p.locator(`#foodList [data-trayfood="${two[0]}"]`).first().dispatchEvent("click");await wt(400);
+ ok(await p.evaluate(([id,s])=>FOODTRAY.length===2&&Math.abs(FOODTRAY.find(t=>t.foodId===id).servings-(s+1))<1e-6,[two[0],sv1])&&/On your plate/.test(await p.textContent('#foodList')),'"+" again adds one more serving, and the row shows what is on the plate');
  await p.click('#plateOpen');await p.waitForSelector('#modalRoot #trayAdd');
  ok(await p.$$eval('#modalRoot [data-trayrm]',r=>r.length)===2,'Review lists every food on the plate with its amount');
  await p.click(`#modalRoot [data-logfood="${two[0]}"]`);await p.waitForSelector('#mServ');
