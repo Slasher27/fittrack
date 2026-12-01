@@ -12,6 +12,9 @@ let sesFrom='train';
 
 function exitSession(){restHide();clearInterval(sesClock);wakeOff();document.body.classList.remove('session-mode');}
 
+function sesPlanRowHtml(ex,ei,si){return `<div class="setrow plan" data-si="${si}"><span class="setn">${si+1}</span><span class="setv">${esc(planText(ex,si))}</span></div>`;}
+// what a past workout looks like, to tell whether Back has anything to save (re-opening a set and saving it unchanged is not a change)
+function sesSig(s){return JSON.stringify([s.date,(s.notes||'').trim(),s.exercises.map(e=>[e.name,e.sets.map(x=>[x.weight??'',x.reps??'',x.secs??'',x.rest??'',!!x.done])])]);}
 async function drawSession(session,lastMap,drafting){
   wakeOn();SESDONE=null;lastMap=lastMap||{};
   restHide(); // a rest from an earlier workout never shows on this one
@@ -25,7 +28,7 @@ async function drawSession(session,lastMap,drafting){
   // a workout saved by the old recorder (or typed but never ticked) has values without a done flag: when you open a
   // PAST workout those are what you did, so they show as done lines, not as "planned"
   if(!drafting)session.exercises.forEach(ex=>ex.sets.forEach(s=>{if(!s.done&&(+s.reps||+s.secs))s.done=true;}));
-  SES={session,lastMap,drafting,bests,workouts,bestsFor,cur:0,edit:null,touched:new Set(),changed:false,from:sesFrom};
+  SES={session,lastMap,drafting,bests,workouts,bestsFor,cur:0,edit:null,touched:new Set(),from:sesFrom,orig:sesSig(session)};
   SES.cur=Number.isInteger(session.cur)&&session.exercises[session.cur]?session.cur
     :drafting?sesFirstOpen():Math.max(0,session.exercises.findIndex(ex=>ex.sets.length)); // a past workout opens on the first exercise you did
   document.body.classList.add('session-mode');
@@ -117,7 +120,7 @@ function sesCardHtml(ex,ei){ // the open exercise
     if(s.done){const k=rounds||!b.sessions?null:setPR(s,b,mode);const pr=!!k&&k!=='first';
       if(pr){const rank={weight:3,e1rm:2,time:2,reps:1}[k]||0;if(!topPR||rank>topPR.rank)topPR={rank,k,s};}
       return `<button type="button" class="setrow done${pr?' pr':''}" data-setedit="${si}" aria-label="${unit} ${si+1}: ${esc(setText(ex,s))}. Tap to change"><span class="setn">${si+1}</span><span class="setv">${esc(setText(ex,s))}</span>${pr?'<span class="badge">PB</span>':''}${SES_CHECK}</button>`;}
-    return `<div class="setrow plan"><span class="setn">${si+1}</span><span class="setv">${esc(planText(ex,si))}</span></div>`;
+    return sesPlanRowHtml(ex,ei,si);
   }).join('');
   const bt=rounds?'':bestText(b,mode);
   return `<section class="sescard" data-ex="${ei}">
@@ -130,7 +133,7 @@ function sesCardHtml(ex,ei){ // the open exercise
         ${adv&&!anyDone?`<div class="sesmeta sesadv">${esc(adv.charAt(0).toUpperCase()+adv.slice(1))}</div>`:''}
       </div><button type="button" class="iconbtn" data-exopts="${ei}" aria-label="Swap, move or remove ${esc(ex.name)}" title="Swap, move or remove"><svg class="ic-s" aria-hidden="true"><use href="#i-more"/></svg></button></div>
     <div class="sets">${rows}</div>
-    <div class="prline${topPR?'':' hidden'}" data-prline="${ei}">${topPR?'Personal best: '+esc(prLabel(topPR.k,topPR.s)):''}</div>
+    <div class="prline${topPR?'':' hidden'}" data-prline="${ei}">${topPR?'New personal best · '+esc(prLabel(topPR.k,topPR.s)):''}</div>
     ${act<0&&ex.sets.length?`<p class="sesalldone">All ${unit.toLowerCase()}s done.</p>`:''}
     <button type="button" class="btn-quiet sm" data-addset="${ei}">Add ${unit==='Interval'?'an':'a'} ${unit.toLowerCase()}</button>
   </section>`;
@@ -152,7 +155,8 @@ function wireSession(){
   const collect=()=>{session.date=$('#woDate').value||session.date;session.notes=$('#woNotes').value.trim();}; // sets are written as you type
   let draftT=null,dirty=false;
   const saveDraft=async()=>{if(!drafting||!live())return;collect();session.cur=SES.cur;dirty=false;await idbPut('kv',{k:'woDraft',v:session});};
-  const saveDraftSoon=()=>{if(!drafting){if(live())SES.changed=true;return;}session.lastAct=Date.now();dirty=true;clearTimeout(draftT);draftT=setTimeout(saveDraft,400);}; // a past workout is saved by Save, not by a draft
+  SES.isChanged=()=>{if(!live())return false;collect();return sesSig(session)!==SES.orig;};
+  const saveDraftSoon=()=>{if(!drafting)return;session.lastAct=Date.now();dirty=true;clearTimeout(draftT);draftT=setTimeout(saveDraft,400);}; // a past workout is saved by Save, not by a draft
   // leaving the screen (back, tab hidden) must not lose the last 400 ms of typing
   SES.flush=async()=>{clearTimeout(draftT);if(dirty)await saveDraft();};
   const redraw=()=>{renderSes();saveDraftSoon();};
@@ -184,7 +188,10 @@ function wireSession(){
     move:(ei,dir)=>{const j=ei+dir,a=session.exercises;if(j<0||j>=a.length)return;collect();[a[ei],a[j]]=[a[j],a[ei]];if(SES.cur===ei)SES.cur=j;else if(SES.cur===j)SES.cur=ei;SES.edit=null;redraw();showCur();focusOn('[data-exopts]');},
   };
   const blank=ex=>ex.mode==='time'?{secs:'',rest:''}:ex.mode==='rounds'?{secs:''}:{weight:'',reps:''};
+  let lastDone=0;
   const markDone=()=>{
+    if(Date.now()-lastDone<350)return; // a double tap must not tick the next set too (the button re-renders under the same finger)
+    lastDone=Date.now();
     const ei=SES.cur,ex=session.exercises[ei],si=sesActiveSet(ei);if(!ex||si<0)return;
     const s=ex.sets[si],ph=phFor(ex,si),wasEdit=!!(SES.edit&&SES.edit.ei===ei)||!drafting; // correcting a set, or a past workout: no rest, no moving on
     const empty=v=>v===''||v==null; // an explicit 0 is a value (a failed set), only a blank field takes the planned number
@@ -209,8 +216,10 @@ function wireSession(){
   // a timed interval can run its own clock: Start → counts the work down → marks it done → rest
   const startWork=()=>{
     const ei=SES.cur,ex=session.exercises[ei],si=sesActiveSet(ei);if(!ex||si<0||ex.mode!=='time')return;
-    const secs=+ex.sets[si].secs||+phFor(ex,si).secs||40;
-    startRest(secs,'Working',()=>{if(live()&&SES.cur===ei&&sesActiveSet(ei)===si)markDone();});
+    const set=ex.sets[si],secs=+set.secs||+phFor(ex,si).secs||40;
+    startRest(secs,'Working',()=>{ // only if that very interval is still the one open (not removed, moved or already done)
+      if(!live()||SES.cur!==ei||session.exercises[ei]!==ex||ex.sets[sesActiveSet(ei)]!==set)return;
+      set.secs=String(secs);lastDone=0;markDone();});
   };
   root.addEventListener('click',e=>{
     const t=e.target;
@@ -233,9 +242,11 @@ function wireSession(){
   root.addEventListener('input',e=>{ // typing writes straight into the session
     const inp=e.target.closest('.setrow.active input[data-f]');if(!inp)return;
     const ei=SES.cur,ex=session.exercises[ei],si=sesActiveSet(ei);if(!ex||si<0)return;
-    const f=inp.dataset.f;ex.sets[si][f]=inp.value;SES.touched.add(ei+':'+si);
-    // a new weight carries to the sets still to come (unless you already changed those yourself)
-    if(f==='weight'&&ex.mode==='reps')ex.sets.forEach((x,j)=>{if(j>si&&!x.done&&!SES.touched.has(ei+':'+j))x.weight=inp.value;});
+    const f=inp.dataset.f,old=ex.sets[si][f];ex.sets[si][f]=inp.value;SES.touched.add(ex.sets[si]);
+    // a new weight carries to the sets still to come that had the same weight (a ramp like 40/45/50 is left alone),
+    // unless you already changed those yourself
+    if(f==='weight'&&ex.mode==='reps')ex.sets.forEach((x,j)=>{if(j>si&&!x.done&&!SES.touched.has(x)&&(String(x.weight??'')===String(old??'')||x.weight==='')){x.weight=inp.value;
+      const pl=root.querySelector(`.setrow.plan[data-si="${j}"]`);if(pl)pl.outerHTML=sesPlanRowHtml(ex,ei,j);}});
     saveDraftSoon();
   });
   root.addEventListener('focusin',e=>{const inp=e.target.closest('.setrow.active input[data-f]');if(inp)requestAnimationFrame(()=>{try{inp.select();}catch(err){}});}); // typing replaces the number
@@ -248,7 +259,7 @@ function wireSession(){
     const all=session.exercises.flatMap(e=>e.sets||[]),left=all.filter(x=>!x.done&&!(+x.reps||+x.secs)).length,any=doneSets(all).length;
     if(session.planId==='free'&&!any){ // an empty workout with nothing logged leaves no trace
       clearTimeout(draftT);dirty=false;if(drafting)await idbDel('kv','woDraft');toastClear();toast('Nothing logged, so nothing was saved');SES=null;go('train');return;}
-    if(drafting&&left&&!await uiConfirm(any?`Finish with ${left} set${left===1?'':'s'} not done? They are left out.`:'Nothing is logged yet. Finish this workout anyway?',{ok:'Finish workout',cancel:'Keep going'}))return;
+    if(drafting&&left&&!await uiConfirm(any?`Finish with ${left} set${left===1?'':'s'} not done? They are left out.`:'Nothing is logged yet. Finish this workout anyway?',{ok:'Finish workout',cancel:'Keep going',safe:true}))return;
     clearTimeout(draftT);dirty=false; // a pending draft save must not resurrect the draft after Finish
     if(drafting)session.exercises.forEach(e=>{e.sets=e.sets.filter(x=>x.done||+x.reps||+x.secs);}); // sets you never did are not part of what you did
     const prs=sessionPRs(session,SES.workouts);session.prs=prs;
@@ -260,7 +271,7 @@ function wireSession(){
     buzz();toastClear();
     toast(prs.length?`Workout saved · ${prs.length} PB${prs.length>1?'s':''}`:'Workout saved');
     SESDONE=sessionDoneInfo(session,prs,drafting); // summary on Train (sets, load, PBs, plan changes)
-    const back=SES.from;curDate=session.date;SES=null;go(drafting?'train':(back&&$('#view-'+back)?back:'history'));renderToday();};
+    const back=SES.from;SES=null; /* Home stays on the day it was showing (saving an old workout used to move it there) */go(drafting?'train':(back&&$('#view-'+back)?back:'history'));renderToday();};
   SES.finish=finish;
   $('#woSave').onclick=finish;$('#sesFinish').onclick=finish;
   // NOTE: deliberately no saveDraft() here. Merely opening a workout used to write a draft, so an
@@ -414,6 +425,7 @@ function startRest(sec,label,onEnd){ // the bar at the bottom: "Resting 1:32" + 
 }
 async function openWorkout(id){const w=await idbGet('workouts',id);if(!w)return toast('That workout no longer exists');if(isActivity(w))return activityModal(id);
   if(SES&&SES.drafting&&(curView==='session'||curView==='exhist')){toast('Finish or leave your current workout first');return;} // never swap out a live workout
+  if(SES&&!SES.drafting&&SES.session.id!==id&&SES.isChanged&&SES.isChanged()){toast('Save or discard your changes to this workout first');return;} // nor unsaved corrections to a past one
   sesFrom=curView==='session'||curView==='exhist'?'history':curView;const all=(await idbGetAll('workouts')).filter(x=>!isActivity(x)&&x.dayKey===w.dayKey&&(!x.planId||!w.planId||x.planId===w.planId)&&x.date<w.date).sort((a,b)=>a.date<b.date?1:-1);const lastMap={};if(all[0])all[0].exercises.forEach(e=>lastMap[e.name]=e.sets);drawSession(w,lastMap,false);}
 // Screen wake lock: keep the phone awake while a session is open.
 // The OS releases the lock whenever the tab is hidden, so re-acquire on return.

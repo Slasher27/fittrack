@@ -25,12 +25,19 @@
 >    menu is now Home · Food · Train · Coach; My gym and Exercise library are
 >    in the account menu. New CSS lives in the "REBUILT SCREENS" block
 >    (`.scr`, `.hero2`, `.rowlist/.rowitem`, `.btn-quiet`, `.scrbar`).
-> 2. [ ] Workout recorder (in progress on branch `feat/rebuild-logger`): one
->    exercise open at a time, two large fields, one "Set N done" button, rest
->    bar at the bottom.
-> 3. [ ] Home (calories left, one "Add food" button, next workout, eaten today).
-> 4. [ ] Food / Add food (search or describe, usual foods with "+", one
->    "Add to <meal>" button).
+> 2. [x] Workout recorder (`app/session.js`, state in `SES`): one exercise
+>    open at a time, two large fields, ± 2.5 kg, one "Set N done" button (Enter
+>    does the same), rest bar at the bottom that counts up once over, "Start N s"
+>    clock for timed intervals; Finish asks about sets not done and drops them;
+>    past workouts open as done sets and Back asks to save changes.
+> 3. [x] Home (`app/today.js`): calories left + bar + macro line, ONE "Add
+>    food" button, plain rows (next planned meal, next workout, weight, eaten
+>    today, water), coach insight. Ring, macro bars, "How it works" and the
+>    week card are gone from Home.
+> 4. [x] Food (`app/food.js`): one box that searches AND is the "Check macros"
+>    text; tabs Foods / Meal plan / My foods; "You often have at <meal>"; "+"
+>    puts a food in a tray, pinned bar "Add to <meal>" logs them all for the
+>    day being viewed.
 > 5. [ ] Sheets and dialogs (sentence case, one button style), My gym, library.
 > 6. [ ] Coach, Settings.
 >
@@ -40,10 +47,11 @@
 > invite consumed before anything is saved. Rebuild it on the new screens with
 > `cleanSharedPlan`-style sanitising and the SQL hardening from that review.
 >
-> **Still old-looking and inconsistent with the rebuilt screens**: the workout
-> recorder, Home, Food, Weight, Coach, Settings, My gym, library, every sheet
-> title (uppercase). The Coach cannot yet create a new plan from chat or edit a
-> non-main plan. Coach prompts and Home's next-up card still mention weekdays.
+> **Still old-looking and inconsistent with the rebuilt screens**: Weight,
+> Photos, Coach, Settings, My gym, library, onboarding and the sheets (their
+> titles are now sentence case, the rest is old). The Coach cannot yet create
+> a new plan from chat or edit a non-main plan. Coach prompts still mention
+> weekdays.
 >
 > Regression battery: **`tests/`** (14 Playwright suites, ~470 checks — see
 > `tests/README.md`), all green. `tests/planui-test.js` drives Train and the

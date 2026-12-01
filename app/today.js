@@ -4,13 +4,15 @@
    workout, today's weight, what was trained, what was eaten, water. No boxed cards. */
 async function renderToday(){
   $('#dayLabel').textContent=niceDate(curDate);
+  {const isToday=curDate>=todayStr();$('#nextDay').disabled=isToday;$('#eatenH').textContent=isToday?'Eaten today':'Eaten';}
   const entries=(await idbByDate('log',curDate)).sort((a,b)=>a.ts-b.ts);
   const tot={kcal:0,protein:0,carbs:0,fat:0};
-  entries.forEach(e=>{tot.kcal+=e.kcal;tot.protein+=e.protein;tot.carbs+=e.carbs;tot.fat+=e.fat;});
+  entries.forEach(e=>{tot.kcal+=+e.kcal||0;tot.protein+=+e.protein||0;tot.carbs+=+e.carbs||0;tot.fat+=+e.fat||0;});
   const wos=await idbByDate('workouts',curDate);
-  const strengthToday=wos.filter(w=>!isActivity(w));
+  const setsDone=w=>(w.exercises||[]).reduce((n,e)=>n+(e.sets||[]).filter(s=>s.done||+s.reps||+s.secs).length,0);
+  const strengthToday=wos.filter(w=>!isActivity(w)&&setsDone(w)>0); // an empty saved workout is not training
   const isTrainDay=strengthToday.length>0; // a training day is a day you trained (no fixed weekdays)
-  const T={...SET.targets};
+  const T={...SET.targets};for(const k of['kcal','protein','carbs','fat'])T[k]=+T[k]||0; // a missing target reads 0, never "NaN calories left"
   if(isTrainDay&&SET.targets.kcalTrain)T.kcal=SET.targets.kcalTrain; // optional separate training-day target (Settings)
   $('#tgtMode').textContent=(isTrainDay&&SET.targets.kcalTrain)?' (training day)':'';
   const remain=Math.round(T.kcal-tot.kcal),over=remain<0;
@@ -26,9 +28,9 @@ async function renderToday(){
 
   // ---- what is next today: plain rows, each with one quiet action ----
   const row=(label,title,sub,action)=>`<div class="rowitem todayrow"><span class="rowmain"><span class="rows">${label}</span><span class="rowt">${title}</span>${sub?`<span class="rows">${sub}</span>`:''}</span>${action||''}</div>`;
-  const grouped={};entries.forEach(e=>{(grouped[e.meal||'other']=grouped[e.meal||'other']||[]).push(e);});
+  const grouped={};entries.forEach(e=>{const k=String(e.meal||'').toLowerCase(),g=['breakfast','lunch','snack','dinner'].includes(k)?k:'other';(grouped[g]=grouped[g]||[]).push(e);});
   const dayAbbr=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][parseD(curDate).getDay()];
-  const planMeals=(await idbGetAll('meals')).filter(m=>!m.custom&&m.day===dayAbbr).sort((a,b)=>(SLOT_ORDER[a.slot]??9)-(SLOT_ORDER[b.slot]??9));
+  const planMeals=(await idbGetAll('meals')).filter(m=>m.day===dayAbbr&&m.slot).sort((a,b)=>(SLOT_ORDER[a.slot]??9)-(SLOT_ORDER[b.slot]??9));
   const fmap=foodMap(await idbGetAll('foods'));
   const mealState=[];for(const m of planMeals)mealState.push({m,done:!!(grouped[SLOT_KEY[m.slot]]||[]).length,t:await mealMacros(m,fmap)});
   const next=mealState.find(x=>!x.done),later=mealState.filter(x=>!x.done&&x!==next);
@@ -40,10 +42,10 @@ async function renderToday(){
     rows.push(row('Next workout',esc(multi?dayTitle(d.title):PROG.name),`${d.ex.length} exercise${d.ex.length===1?'':'s'}`,`<button type="button" class="btn-quiet sm" data-startday="${esc(nxw.key)}">Start</button>`));}
   for(const w of wos){
     if(isActivity(w)){rows.push(row('Activity',esc(w.title),`${+w.mins||0} min · ≈${+w.kcal||0} kcal`,`<button type="button" class="btn-quiet sm" data-openact="${esc(w.id)}">Edit</button>`));continue;}
-    const done=(w.exercises||[]).reduce((n,e)=>n+(e.sets||[]).filter(s=>s.done||+s.reps||+s.secs).length,0);if(!done)continue; // an empty workout is not worth a row
+    const done=setsDone(w);if(!done)continue; // an empty workout is not worth a row
     rows.push(row('Trained',esc(dayTitle(w.title)),`${done} set${done===1?'':'s'}${w.mins?` · ${w.mins} min`:''}`,`<button type="button" class="btn-quiet sm" data-openwo="${esc(w.id)}">View</button>`));}
   const meas=(await idbByDate('measurements',curDate))[0];
-  rows.push(`<div class="rowitem todayrow"><button type="button" class="rowmain rowtap" data-nav="body" aria-label="Open weight and measurements"><span class="rows">Weight</span><span class="rowt">${meas&&meas.weight!=null?`${meas.weight} kg`:'Not weighed '+(curDate===todayStr()?'today':'this day')}</span>${meas&&meas.waist?`<span class="rows">waist ${meas.waist} cm</span>`:''}</button><button type="button" class="btn-quiet sm" data-quick="weight">${meas?'Change':'Weigh in'}</button></div>`);
+  rows.push(`<div class="rowitem todayrow"><button type="button" class="rowmain rowtap" data-nav="body" aria-label="Open weight and measurements"><span class="rows">Weight</span><span class="rowt">${meas&&meas.weight!=null?`${meas.weight} kg`:'Not weighed '+(curDate===todayStr()?'today':'this day')}</span>${meas&&meas.waist?`<span class="rows">waist ${meas.waist} cm</span>`:''}</button><button type="button" class="btn-quiet sm" data-weighin="${meas?esc(meas.id):''}">${meas?'Change':'Weigh in'}</button></div>`);
   $('#todayNext').innerHTML=`<div class="rowlist">${rows.join('')}</div>`;
 
   // ---- eaten today ----

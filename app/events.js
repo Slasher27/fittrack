@@ -39,22 +39,26 @@ document.addEventListener('click',async e=>{
   if(t.closest('#acctBtn')){acctMenu($('#acctMenu').classList.contains('hidden'));return;}
   if(!$('#acctMenu').classList.contains('hidden'))acctMenu(false);
   if(t.closest('#acctInvite')){inviteModal();return;}
+  if(t.closest('[data-addfood]')){foodSeg='library';const i=$('#dtlInput');if(i){i.value='';if(window.dtlGrow)dtlGrow();}const o=$('#dtlOut');if(o)o.innerHTML='';go('food');return;}
   const nav=t.closest('[data-nav]');if(nav){go(nav.dataset.nav);return;}
-  const q=t.closest('[data-quick]');if(q){const k=q.dataset.quick;if(k==='food'){go('food');foodSeg='library';renderFood();}else if(k==='meal'){go('food');foodSeg='meals';renderFood();}else if(k==='weight')addMeasureModal();else if(k==='train')go('train');return;}
+  const wq=t.closest('[data-weighin]');if(wq){addMeasureModal(wq.dataset.weighin||undefined,curDate);return;}
   const seg=t.closest('[data-fseg]');if(seg){foodSeg=seg.dataset.fseg;renderFood();return;}
   if(t.closest('#offSearchBtn')){offSearch(foodQuery());return;}
   const tf=t.closest('[data-trayfood]');if(tf){trayToggle(tf.dataset.trayfood);return;}
   if(t.closest('#trayAdd')){trayAdd();return;}
+  if(t.closest('#trayClear')){FOODTRAY=[];renderFood();return;}
+  if(t.closest('[data-foodtoday]')){curDate=todayStr();renderFood();return;}
   if(t.closest('#offBackBtn')){renderFood();return;}
   const oa=t.closest('[data-offadd]');if(oa){addOffFood(+oa.dataset.offadd);return;}
   // inner action buttons first — they live inside clickable [data-logfood]/[data-logmeal] rows
-  const df=t.closest('[data-delfood]');if(df){if(await uiConfirm('Delete this food?',{ok:'Delete',danger:true})){await idbDel('foods',df.dataset.delfood);renderFood();}return;}
+  const df=t.closest('[data-delfood]');if(df){if(await uiConfirm('Delete this food?',{ok:'Delete',danger:true})){await idbDel('foods',df.dataset.delfood);FOODTRAY=FOODTRAY.filter(x=>x.foodId!==df.dataset.delfood);renderFood();}return;}
   const dm=t.closest('[data-delmeal]');if(dm){if(await uiConfirm('Delete this meal?',{ok:'Delete',danger:true})){await idbDel('meals',dm.dataset.delmeal);renderFood();}return;}
   const em=t.closest('[data-editmeal]');if(em){buildMealModal(em.dataset.editmeal);return;}
   const er=t.closest('[data-editrecipe]');if(er){recipeModal(er.dataset.editrecipe);return;}
   const lf=t.closest('[data-logfood]');if(lf){logFoodModal(lf.dataset.logfood);return;}
   const lm=t.closest('[data-logmeal]');if(lm){logMealModal(lm.dataset.logmeal);return;}
-  const dl=t.closest('[data-dellog]');if(dl){await idbDel('log',dl.dataset.dellog);renderToday();return;}
+  const dl=t.closest('[data-dellog]');if(dl){const e=await idbGet('log',dl.dataset.dellog);if(!e){renderToday();return;}await idbDel('log',e.id);renderToday();
+    toastAction(`Removed ${e.name}`,'Undo',async()=>{await idbPut('log',e);renderToday();});return;}
   const wa=t.closest('[data-water]');if(wa){
     if(wa.dataset.water==='undo'){const list=(await idbByDate('water',curDate)).sort((a,b)=>b.ts-a.ts);if(list[0])await idbDel('water',list[0].id);}
     else await idbPut('water',{id:uid(),date:curDate,ml:+wa.dataset.water,ts:Date.now()});
@@ -102,7 +106,8 @@ document.addEventListener('click',async e=>{
   if(t.closest('#gymBack')||t.closest('#libBack')){go(menuFrom&&$('#view-'+menuFrom)&&menuFrom!=='session'?menuFrom:'today');return;}
   if(t.closest('#sesBack')){
     if(SES&&!SES.drafting){ // a past workout: nothing is saved until you say so
-      if(SES.changed&&await uiConfirm('Save the changes you made to this workout?',{ok:'Save changes',cancel:'Discard them'})){await SES.finish();return;}
+      if(SES.isChanged&&SES.isChanged()){const a=await uiConfirm('Save the changes you made to this workout?',{ok:'Save changes',cancel:'Discard them',stay:'Keep editing'});
+        if(a==='stay')return;if(a){await SES.finish();return;}}
       const back=SES.from;SES=null;go(back&&$('#view-'+back)?back:'history');return;}
     if(SES&&SES.flush)await SES.flush();go('train');return;}
   const sdn=t.closest('[data-sesdone]');if(sdn){sessionDoneAction(sdn.dataset.sesdone);return;}
@@ -182,14 +187,16 @@ $('#weightChart').addEventListener('click',e=>{
   clearTimeout(tip._t);tip._t=setTimeout(()=>tip.classList.add('hidden'),2500);
 });
 $('#prevDay').onclick=()=>{const d=parseD(curDate);d.setDate(d.getDate()-1);curDate=dstr(d);renderToday();};
-$('#nextDay').onclick=()=>{const d=parseD(curDate);d.setDate(d.getDate()+1);curDate=dstr(d);renderToday();};
+$('#nextDay').onclick=()=>{if(curDate>=todayStr())return;const d=parseD(curDate);d.setDate(d.getDate()+1);curDate=dstr(d);renderToday();};
 window.closeModal=closeModal;
 $('#coachForm').addEventListener('submit',e=>{e.preventDefault();coachSend($('#coachInput').value);});
 $('#dtlForm').addEventListener('submit',e=>{e.preventDefault();describeToLog($('#dtlInput').value);});
 /* The Home food box grows with what you type, so a long description stays fully visible. Enter sends, Shift+Enter is a new line. */
 (function(){const ta=$('#dtlInput');const grow=()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight+2,260)+'px';};
   ta.addEventListener('input',grow);ta.addEventListener('focus',grow);window.dtlGrow=grow;
-  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#dtlForm').requestSubmit();}});})();
+  // Enter: a description ("2 eggs and toast") goes to Check macros; a word or two is a search, so Enter only closes the keyboard
+  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();const v=ta.value.trim();
+    if(v.split(/\s+/).length>=3||/\d/.test(v))$('#dtlForm').requestSubmit();else ta.blur();}});})();
 /* Voice input: Web Speech API where the browser has it (Chrome/Android, Safari 17+); buttons stay hidden elsewhere. */
 (function(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;

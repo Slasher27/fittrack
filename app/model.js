@@ -13,6 +13,12 @@ function servingUnit(serving){const m=String(serving||'').match(/^(\d+(?:\.\d+)?
   return m?{base:parseFloat(m[1]),unit:m[2].toLowerCase()}:null;}
 function qtyLabel(serving,servings){const u=servingUnit(serving);
   const n=x=>(Math.round(x*10)/10+'').replace(/\.0$/,'');
-  return u?`${n(servings*u.base)} ${u.unit}`:`${n(servings)} × ${serving||''}`;}
+  if(u)return `${n(servings*u.base)} ${u.unit}`;
+  const c=String(serving||'').match(/^(\d+(?:\.\d+)?|½|¼)\s+(.+)$/); // "1 egg", "½ medium", "1 scoop (30 g)"
+  if(!c)return `${n(servings)} × ${serving||''}`;
+  const each={'½':.5,'¼':.25}[c[1]]??+c[1],x=Math.round(servings*each*100)/100,w=Math.floor(x),fr=Math.round((x-w)*100);
+  const num=fr===50?(w?w:'')+'½':fr===25?(w?w:'')+'¼':fr===75?(w?w:'')+'¾':n(x);
+  const plural=x>1&&/^[a-z]+$/i.test(c[2])&&!/s$|^(medium|large|small|tbsp|tsp|serving of)$/i.test(c[2]);
+  return `${num} ${c[2]}${plural?'s':''}`;}
 async function mealMacros(meal,fmap){fmap=fmap||foodMap(await idbGetAll('foods'));let t={kcal:0,protein:0,carbs:0,fat:0};if(!meal||!meal.items)return t;for(const it of meal.items){const f=fmap[it.foodId];if(!f)continue;const s=scale(f,it.servings);for(const k in t)t[k]+=s[k];}return t;}
 

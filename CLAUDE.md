@@ -537,6 +537,17 @@ narrow phone screen.
   "REBUILT SCREENS" block of `styles.css` and follow: one main button per
   screen, plain rows not boxed cards, quiet outline buttons for the rest.
   The bottom menu is Home · Food · Train · Coach.
+- **Recorder, Home, Food rebuilt (2026-12-01).** The recorder
+  (`app/session.js`) is state-driven: everything lives in `SES`
+  (`session, cur, edit, touched, changed, from…`) and `renderSes()` repaints
+  from it; one exercise is open (`SES.cur`, saved in the draft so resume
+  reopens it). Finish drops sets never done (after asking). Past workouts
+  open with valued sets shown done; Back asks to save only if something
+  changed. Home (`renderToday`) no longer has the calorie ring, macro bars,
+  describe box, week card or "How it works" — keep the ids `#calRemain`,
+  `#pTxt/#cTxt/#fTxt` that tests use. Food's search box is `#dtlInput` (it is
+  also the describe text for `#dtlGo` "Check macros"); `#foodSearch` is gone.
+  The "+" tray (`FOODTRAY`, `renderFoodBar`) logs to `curDate`.
 - **Data from another user is never trusted**: a shared plan goes through
   `cleanSharedPlan()` (`app/share.js`) before it is shown or stored.
 

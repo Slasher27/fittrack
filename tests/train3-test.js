@@ -42,7 +42,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  ok(/Last time: 60 kg for 5, 5/.test(hint)&&/Best: 60 kg × 5/.test(hint)&&/est\. 1RM 70 kg/.test(hint),'Last time + Best + est. 1RM shown on the open exercise');
  await p.fill('#view-session .setrow.active input[data-f="weight"]','65');await p.fill('#view-session .setrow.active input[data-f="reps"]','5');await p.click('[data-setdone]');await wt(250);
  ok(await p.$eval('#view-session [data-ex="0"] .sets .setrow:nth-child(1)',r=>r.classList.contains('pr')),'65×5 flagged as a PB once done');
- ok(/Personal best: heaviest ever: 65 kg × 5/.test(await p.textContent('#view-session [data-prline="0"]')),'PB line text');
+ ok(/New personal best · heaviest ever: 65 kg × 5/.test(await p.textContent('#view-session [data-prline="0"]')),'PB line text');
  await p.click('#view-session .sets [data-setedit="0"]');await p.fill('#view-session .setrow.active input[data-f="weight"]','60');await p.click('[data-setdone]');await wt(250);
  ok(await p.$eval('#view-session [data-ex="0"] .sets .setrow:nth-child(1)',r=>r.classList.contains('done')&&!r.classList.contains('pr')),'tapping a done set reopens it; PB flag goes when the value drops');
  await p.click('#view-session .sets [data-setedit="0"]');await p.fill('#view-session .setrow.active input[data-f="reps"]','7');await p.click('[data-setdone]');await wt(250);
@@ -145,6 +145,9 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  ok(await p.evaluate(()=>idbGetAll('workouts').then(a=>{const w=a.sort((x,y)=>(y.ts||0)-(x.ts||0))[0];return w.exercises[0].sets.length===1&&w.exercises.every(e=>e.sets.every(x=>x.done||+x.reps||+x.secs));})),'sets you never did are not saved as part of the workout');
  await p.evaluate(()=>startSession('A'));await p.waitForSelector('#view-session:not(.hidden) #woSave');
  ok(await p.$$eval('#view-session .sescard .sets .setrow',r=>r.length)>0&&await p.evaluate(()=>SES.session.exercises.every(e=>e.sets.length>0)),'an exercise skipped last time still starts with its planned sets');
+ ok(await p.evaluate(()=>{const e=SES.session.exercises[0],t=e.tgt&&e.tgt.sets;return !t||e.sets.length>=t;}),'stopping after one set last time does not shrink the exercise');
+ await p.fill('#view-session .setrow.active input[data-f="reps"]','5');await p.evaluate(()=>{const q=()=>document.querySelector('#view-session [data-setdone]');q().click();q().click();});await wt(300);
+ ok(await p.evaluate(()=>SES.session.exercises[0].sets.filter(s=>s.done).length===1),'a double tap on Set done ticks one set');
  await p.click('#sesBack');await wt(300);await p.evaluate(async()=>{await idbDel('kv','woDraft');SESDONE=null;});
  await p.evaluate(()=>startSession('B'));await p.waitForSelector('#view-session:not(.hidden) #woSave');
  const ti=await p.evaluate(()=>SES.session.exercises.findIndex(e=>e.mode==='time'));

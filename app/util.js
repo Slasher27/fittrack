@@ -30,24 +30,24 @@ function parseD(s){const[y,m,dd]=s.split('-').map(Number);return new Date(y,m-1,
 function niceDate(s){const d=parseD(s),t=todayStr();if(s===t)return 'Today';const y=new Date();y.setDate(y.getDate()-1);if(s===dstr(y))return 'Yesterday';return d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});}
 /* In-app dialogs (replace the browser's confirm()/prompt()). Both return a promise:
    uiConfirm → true/false, uiPrompt → the text or null. They sit above any open sheet. */
-function uiDialog({msg,input,value,ok='OK',cancel='Cancel',danger}){return new Promise(res=>{
+function uiDialog({msg,input,value,ok='OK',cancel='Cancel',danger,stay,safe}){return new Promise(res=>{ // `safe`: focus Cancel first. `stay`: a third button ("Keep editing"); it and Escape / tapping outside resolve 'stay'
   let r=$('#dialogRoot');if(!r){r=document.createElement('div');r.id='dialogRoot';document.body.appendChild(r);}
   const back=document.activeElement,isP=input!=null;
   r.innerHTML=`<div class="dlg-bg"><div class="dlg" role="${isP?'dialog':'alertdialog'}" aria-modal="true" aria-labelledby="dlgMsg">
     <p class="dlg-msg" id="dlgMsg">${esc(msg)}</p>
     ${isP?`<label class="fl" for="dlgIn">${esc(input)}</label><input id="dlgIn" autocomplete="off" value="${esc(value||'')}">`:''}
-    <div class="btnrow"><button type="button" class="btn ghost" data-dlg="0">${esc(cancel)}</button><button type="button" class="btn${danger?' danger':''}" data-dlg="1">${esc(ok)}</button></div></div></div>`;
+    <div class="btnrow">${stay?`<button type="button" class="btn ghost" data-dlg="s">${esc(stay)}</button>`:''}<button type="button" class="btn ghost" data-dlg="0">${esc(cancel)}</button><button type="button" class="btn${danger?' danger':''}" data-dlg="1">${esc(ok)}</button></div></div></div>`;
   const inp=r.querySelector('#dlgIn');
   const done=yes=>{document.removeEventListener('keydown',key,true);r.innerHTML='';try{if(back&&document.contains(back))back.focus();}catch(e){}
-    res(isP?(yes?inp.value:null):!!yes);};
+    res(yes==='s'?'stay':isP?(yes?inp.value:null):!!yes);};
   const key=e=>{
-    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(false);}
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(stay?'s':false);}
     else if(e.key==='Enter'&&isP&&document.activeElement===inp){e.preventDefault();done(true);}
     else if(e.key==='Tab'){const f=[...r.querySelectorAll('input,button')],i=f.indexOf(document.activeElement);e.preventDefault();f[(i+(e.shiftKey?-1:1)+f.length)%f.length].focus();}
   };
   document.addEventListener('keydown',key,true); // capture: Escape must not also close the sheet underneath
-  r.querySelector('.dlg-bg').addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-dlg]');if(b)done(b.dataset.dlg==='1');else if(e.target.classList.contains('dlg-bg'))done(false);});
-  if(isP){inp.focus();inp.select();}else r.querySelector(danger?'[data-dlg="0"]':'[data-dlg="1"]').focus();
+  r.querySelector('.dlg-bg').addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-dlg]');if(b)done(b.dataset.dlg==='s'?'s':b.dataset.dlg==='1');else if(e.target.classList.contains('dlg-bg'))done(stay?'s':false);});
+  if(isP){inp.focus();inp.select();}else r.querySelector(danger||safe?'[data-dlg="0"]':'[data-dlg="1"]').focus();
 });}
 function uiConfirm(msg,o={}){return uiDialog({msg,...o});}
 function uiPrompt(msg,value,o={}){return uiDialog({msg,input:o.label||'Name',value,ok:'Save',...o});}

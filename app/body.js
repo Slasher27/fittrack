@@ -56,11 +56,11 @@ function drawWeightChart(data){
   avg.forEach((p,i)=>{const x=X(parseD(p.date).getTime()),y=Y(p.weight);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();
   ctx.shadowBlur=0;
 }
-async function addMeasureModal(editId){
+async function addMeasureModal(editId,date){
   const m=editId?await idbGet('measurements',editId):null;
   const v=x=>x==null?'':x;
   openModal(`<div class="mh"><h3>${m?'Edit measurement':'Add measurement'}</h3><button class="x" onclick="closeModal()">✕</button></div>
-   <label class="fl">Date</label><input id="msDate" type="date" value="${m?m.date:todayStr()}">
+   <label class="fl">Date</label><input id="msDate" type="date" value="${m?m.date:date||todayStr()}">
    <div class="in2"><div><label class="fl">Weight (kg)</label><input id="msW" type="number" step="0.1" inputmode="decimal" value="${v(m?.weight)}"></div>
      <div><label class="fl">Waist (cm)</label><input id="msWa" type="number" step="0.1" inputmode="decimal" value="${v(m?.waist)}"></div></div>
    <div class="in3" style="margin-top:0"><div><label class="fl">Chest</label><input id="msCh" type="number" step="0.1" inputmode="decimal" value="${v(m?.chest)}"></div>

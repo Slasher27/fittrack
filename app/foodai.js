@@ -23,7 +23,7 @@ async function describeToLog(text){
   text=(text||'').trim();if(!text)return;
   const box=$('#dtlOut');if(!box)return;
   if(!coachAvailable()){ // offline / no coach: local search instead
-    foodSeg='library';if(curView!=='food')go('food');renderFood();toast('Offline: showing your foods that match');return;} // the box already holds the text and filters the list
+    foodSeg='library';if(curView!=='food')go('food');renderFood();toast(navigator.onLine?'Sign in to estimate macros. Showing your foods that match':'Offline: showing your foods that match');return;} // the box already holds the text and filters the list
   box.innerHTML='<div class="msg ai thinking" style="max-width:none">Working out the macros…</div>';
   try{
     const mine=(await idbGetAll('foods')).filter(f=>f.custom).map(f=>{const p=foodPer100(f);return p?`${f.name} (per 100 g: ${rnd(p.kcal)} kcal, P${rnd(p.protein)} C${rnd(p.carbs)} F${rnd(p.fat)})`:`${f.name} (${f.serving}: ${rnd(f.kcal)} kcal, P${rnd(f.protein)})`;});
