@@ -35,13 +35,13 @@ async function renderFood(){
     const plan=filt.filter(m=>m.day).sort((a,b)=>(dpos(a.day)-dpos(b.day))||((SLOT_ORDER[a.slot]??9)-(SLOT_ORDER[b.slot]??9)));
     const custom=filt.filter(m=>!m.day);
     let h='';let curDay='';
-    if(custom.length){h+=`<h3 class="scr-h foodgrp">My meals</h3><div class="rowlist">`;for(const m of custom)h+=await mealRow(m);h+='</div>';}
     for(const m of plan){if(m.day!==curDay){if(curDay)h+='</div>';curDay=m.day;h+=`<h3 class="scr-h foodgrp">${m.day===today?(curDate===todayStr()?'Today, ':'')+DAY_FULL[m.day]:DAY_FULL[m.day]}</h3><div class="rowlist">`;}h+=await mealRow(m);}
     if(curDay)h+='</div>';
+    if(custom.length){h+=`<h3 class="scr-h foodgrp">My meals</h3><div class="rowlist">`;for(const m of custom)h+=await mealRow(m);h+='</div>';}
     if(stale())return;
     root.innerHTML=foodDayNote()+h;return;
   }
-  let foods=await idbGetAll('foods');const all=foods;
+  let foods=(await idbGetAll('foods')).filter(f=>!f.hidden);const all=foods; // hidden: kept for old meals, not offered
   if(foodSeg==='mine')foods=foods.filter(f=>f.custom);
   const log=await idbGetAll('log');
   const fm0=foodMap(all),lastServ={};for(const e of log.slice().sort((a,b)=>(a.ts||0)-(b.ts||0)))if(e.foodId&&fm0[e.foodId])lastServ[e.foodId]=servFrom(e,fm0[e.foodId]); // the amount you last logged of each food
@@ -346,12 +346,12 @@ async function foodSetSheet(kind,editId){
       :`<p class="ms-empty">Nothing in it yet.</p>`;
     drawRes();};
   const foodRows=q=>{const toks=q.toLowerCase().split(/\s+/).filter(Boolean);
-    let list=foods.filter(usable);
+    let list=foods.filter(f=>usable(f)&&!f.hidden);
     if(toks.length)list=list.filter(f=>toks.every(t=>f.name.toLowerCase().includes(t))).sort((a,b)=>(b.name.toLowerCase().startsWith(toks[0])-a.name.toLowerCase().startsWith(toks[0]))||a.name.localeCompare(b.name));
     else{const r=recent.map(id=>fmap[id]).filter(usable);list=r.length?r:list.sort((a,b)=>a.name.localeCompare(b.name));}
     const shown=list.slice(0,40);
     $('#msFoods').innerHTML=(!toks.length&&recent.some(id=>usable(fmap[id]))?`<h4 class="ms-h">You have these often</h4>`:'')
-      +(shown.length?`<div class="rowlist">${shown.map(f=>`<button type="button" class="rowitem strow rowtap" data-msfood="${esc(f.id)}"><span class="rowmain"><span class="rowt">${esc(f.name)}</span><span class="rows">${esc(f.serving)} · ${rnd(f.kcal)} kcal · ${rnd(f.protein)} g protein</span></span></button>`).join('')}</div>`:`<p class="ms-empty">No food matches. Save this ${word} first, then add the food under New food.</p>`)
+      +(shown.length?`<div class="rowlist">${shown.map(f=>`<button type="button" class="rowitem strow rowtap" data-msfood="${esc(f.id)}"><span class="rowmain"><span class="rowt">${esc(f.name)}</span><span class="rows">${esc(f.serving)} · ${rnd(f.kcal)} kcal · ${rnd(f.protein)} g protein</span></span></button>`).join('')}</div>`:`<p class="ms-empty">No food matches. Save this ${word} first, then add the food with New… on Food.</p>`)
       +(list.length>shown.length?`<p class="ms-empty">Type to find more.</p>`:'');};
   const openAmt=(foodId,ix)=>{const f=fmap[foodId];if(!f)return;pick=foodId;editIx=ix;const u=wu(f),it=ix!=null?items[ix]:null;
     $('#msAmtField').innerHTML=shAmount('msQty',u?'Amount':countAsk(f.serving).label,it?it.amt:(u?u.base:1),u?u.unit:countAsk(f.serving).unit,'any');

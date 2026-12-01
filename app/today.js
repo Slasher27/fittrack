@@ -2,7 +2,8 @@
    One question: how am I doing today, and what is next? Calories left (one number and a
    bar), ONE main button (Add food), then plain rows: the next planned meal, the next
    workout, today's weight, what was trained, what was eaten, water. No boxed cards. */
-async function renderToday(){
+let todaySeq=0;
+async function renderToday(){const seq=++todaySeq,stale=()=>seq!==todaySeq; // ‹ › tapped quickly: only the newest render paints
   $('#dayLabel').textContent=niceDate(curDate);
   {const isToday=curDate>=todayStr();$('#nextDay').disabled=isToday;$('#eatenH').textContent=isToday?'Eaten today':'Eaten';}
   const entries=(await idbByDate('log',curDate)).sort((a,b)=>a.ts-b.ts);
@@ -47,7 +48,7 @@ async function renderToday(){
     rows.push(row('Trained',esc(dayTitle(w.title)),`${done} set${done===1?'':'s'}${w.mins?` · ${w.mins} min`:''}`,`<button type="button" class="btn-quiet sm" data-openwo="${esc(w.id)}">View</button>`));}
   const meas=(await idbByDate('measurements',curDate))[0];
   rows.push(`<div class="rowitem todayrow"><button type="button" class="rowmain rowtap" data-nav="body" aria-label="Open weight and measurements"><span class="rows">Weight</span><span class="rowt">${meas&&meas.weight!=null&&+meas.weight>0?`${kgTxt(+meas.weight)} kg`:'Not weighed '+(curDate===todayStr()?'today':'this day')}</span>${meas&&meas.waist?`<span class="rows">waist ${meas.waist} cm</span>`:''}</button><button type="button" class="btn-quiet sm" data-weighin="${meas?esc(meas.id):''}">${meas?'Change':'Weigh in'}</button></div>`);
-  if(curDate===todayStr()){const wk=await weekGlance();if(wk)rows.push(`<div class="rowitem todayrow"><button type="button" class="rowmain rowtap" data-nav="coach" aria-label="This week: ${esc(wk.title)}${wk.sub?'. '+esc(wk.sub):''}. Open the coach"><span class="rows">Last 7 days</span><span class="rowt">${esc(wk.title)}</span>${wk.sub?`<span class="rows">${esc(wk.sub)}</span>`:''}</button><span class="chev" aria-hidden="true">›</span></div>`);}
+  if(stale())return;
   $('#todayNext').innerHTML=`<div class="rowlist">${rows.join('')}</div>`;
 
   // ---- eaten today ----
@@ -55,28 +56,27 @@ async function renderToday(){
   let html='';
   for(const slot of order){const list=grouped[slot];if(!list||!list.length)continue; // by meal, each with its subtotal
     const sk=list.reduce((t,e)=>t+(+e.kcal||0),0),sp=list.reduce((t,e)=>t+(+e.protein||0),0);
-    html+=`<div class="eatgrp"><h4 class="eatgrp-h"><span>${labels[slot]}</span><span class="rows">${rnd(sk)} kcal · ${rnd(sp)} g protein</span></h4><div class="rowlist">${list.map(e=>
+    html+=`<div class="eatgrp"><h4 class="eatgrp-h"><span>${labels[slot]}</span>${list.length>1?`<span>${nfmt(sk)} kcal · ${rnd(sp)} g protein</span>`:''}</h4><div class="rowlist">${list.map(e=>
       `<div class="rowitem todayrow"><button type="button" class="rowmain rowtap" data-editlog="${esc(e.id)}" aria-label="Change ${esc(e.name)}"><span class="rowt">${esc(e.name)}</span><span class="rows">${esc(qtyLabel(e.serving,+e.servings))} · ${rnd(e.protein)} g protein</span></button><span class="rowk">${rnd(e.kcal)}</span><button type="button" class="iconbtn" data-dellog="${esc(e.id)}" aria-label="Remove ${esc(e.name)}" title="Remove"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button></div>`).join('')}</div></div>`;}
+  if(stale())return;
   $('#todayFood').innerHTML=html?html
     :`<p class="scr-empty">Nothing logged ${curDate===todayStr()?'yet today':'on this day'}.</p><button type="button" class="btn-quiet" data-repeatday>Repeat yesterday’s food</button>`;
 
   // ---- water ----
   const waterMl=(await idbByDate('water',curDate)).reduce((s,w)=>s+w.ml,0);
   const litres=(waterMl/1000).toFixed(2).replace(/\.?0+$/,'')||'0';
+  if(stale())return;
   $('#todayWater').innerHTML=`<div class="rowitem todayrow waterrow"><span class="rowmain"><span class="rowt">Water</span><span class="rows">${litres} of ${WATER_TARGET_ML/1000} litres${waterMl>=WATER_TARGET_ML?' · done':''}</span></span>${waterMl?`<button type="button" class="btn-quiet sm" data-water="undo" aria-label="Undo last water entry">Undo</button>`:''}<button type="button" class="btn-quiet sm" data-water="250">Add a glass</button></div>`;
+  if(curDate===todayStr()){const wk=await weekGlance();if(stale())return;
+    $('#todayWater').insertAdjacentHTML('beforeend',`<div class="rowitem todayrow"><button type="button" class="rowmain rowtap" data-coachweek><span class="rows">This week</span><span class="rowt">${esc(wk.title)}</span>${wk.sub?`<span class="rows">${esc(wk.sub)}</span>`:''}<span class="sr-only">. Open the coach</span></button><span class="chev" aria-hidden="true">›</span></div>`);}
   renderCoach();
 }
 
-/* the last 7 days in one line: workouts, average calories on the days you logged (today left out, it isn't over), weight change */
+/* "This week" in one line, from the same numbers the Coach's This week shows */
 async function weekGlance(){
-  const t=parseD(todayStr()),day=n=>{const d=new Date(t);d.setDate(d.getDate()-n);return dstr(d);},from=day(6),before=day(7);
-  const wos=(await idbGetAll('workouts')).filter(w=>w.date>=from&&w.date<=todayStr()&&!isActivity(w)&&(w.exercises||[]).some(e=>(e.sets||[]).some(s=>s.done||+s.reps||+s.secs)));
-  const per={};for(const e of await idbGetAll('log'))if(e.date>=from&&e.date<todayStr())per[e.date]=(per[e.date]||0)+(+e.kcal||0);
-  const days=Object.values(per),avg=days.length?Math.round(days.reduce((a,b)=>a+b,0)/days.length/10)*10:0;
-  const ms=(await idbGetAll('measurements')).filter(m=>+m.weight>0).sort((a,b)=>a.date<b.date?-1:1);
-  const now=ms.filter(m=>m.date>=from).pop(),then=ms.filter(m=>m.date<=before).pop()||ms.find(m=>m.date>=from&&now&&m.date<now.date);
-  const n=wos.length;if(!n&&!avg&&!now)return null;
-  const title=[n?`${n} workout${n===1?'':'s'}`:'No workouts',avg?`${avg.toLocaleString('en-ZA').replace(/\s/g,',')} kcal a day`:''].filter(Boolean).join(' · ');
-  let sub='';if(now&&then){const d=Math.round((+now.weight-+then.weight)*10)/10;sub=Math.abs(d)<0.2?'Weight steady':`Weight ${d<0?'down':'up'} ${kgTxt(Math.abs(d))} kg`;}
+  const st=await computeStats(),wk=weeklyVolume(await idbGetAll('workouts'),1)[0]||{sessions:0},ppw=plannedPerWeek();
+  const n=wk.sessions||0;
+  const title=[`${n}${ppw?' of '+ppw:''} workout${(ppw||n)===1?'':'s'}`,st.kcal7!=null?`${rnd(st.kcal7)} kcal a day`:''].filter(Boolean).join(' · ');
+  const tr=st.trend,sub=tr!=null?(Math.abs(tr)<0.05?'Weight steady this week':`Weight ${Math.abs(tr).toFixed(1)} kg ${tr<0?'down':'up'} a week`):'';
   return{title,sub};
 }

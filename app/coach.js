@@ -42,10 +42,10 @@ function progressionAdvice(name,target,sets){ // double progression: all sets at
     case 'kettlebell':{
       const next=EQUIP.kettlebells.find(k=>k>w);
       return next?`all sets at the top — move up to the ${next} kg bell`:`you've maxed the ${Math.max(...EQUIP.kettlebells)} kg bell — add reps or slow the tempo`;}
-    case 'barbell-lower':return `all sets hit ${top} reps — add 2.5–5 kg and restart at the bottom of the range`;
-    case 'barbell-upper':return `all sets hit ${top} reps — add 1.25–2.5 kg and restart at the bottom of the range`;
+    case 'barbell-lower':return `all sets hit ${top} reps — add 2.5–5 kg and start again at the lower reps`;
+    case 'barbell-upper':return `all sets hit ${top} reps — add 1.25–2.5 kg and start again at the lower reps`;
     case 'bodyweight':return `all sets hit ${top} reps — push past the target reps or add weight (dip belt)`;
-    default:return `all sets hit ${top} reps — progress reps, slow the tempo, or move to a harder variation`;
+    default:return `all sets hit ${top} reps — do more reps, lift more slowly, or try a harder version`;
   }
 }
 function progEx(name){for(const d of Object.values(PROG.days))for(const e of d.ex)if(e.name===name)return e;return null;}

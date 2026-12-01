@@ -64,11 +64,6 @@ function phFor(ex,si){ // what last time suggests for this set (shown as the pla
   if(!reps){const before=ex.sets.slice(0,si).reverse().find(x=>x.done&&+x.reps);reps=before?+before.reps:(ex.tgt&&ex.tgt.reps&&ex.tgt.reps!=='amrap'?+ex.tgt.reps.min||'':'');}
   return{reps};
 }
-function bestText(b,mode){
-  if(!b)return '';
-  if(mode==='reps'){if(b.bestW)return `Best: ${b.bestW.w?b.bestW.w+' kg × ':''}${b.bestW.r}${b.bestW.w?'':' reps'}${b.bestE?` · est. 1RM ${b.bestE.e1rm} kg`:''}`;return '';}
-  return b.bestSec?`Best: ${b.bestSec.secs} s`:'';
-}
 function setText(ex,s){ // a finished set, in words
   if(ex.mode==='time')return `${+s.secs||0} s${+s.rest?` · rest ${+s.rest} s`:''}`;
   if(ex.mode==='rounds')return +s.secs?`${+s.secs} s`:'done';
@@ -114,9 +109,9 @@ function sesCardHtml(ex,ei){ // the open exercise
       const steps=!timed&&!rounds&&!drill?`<div class="sessteps"><button type="button" class="btn-quiet sm" data-step="-2.5" aria-label="2.5 kg less">− 2.5 kg</button><button type="button" class="btn-quiet sm" data-step="2.5" aria-label="2.5 kg more">+ 2.5 kg</button></div>`:'';
       const go=timed&&!editing&&SES.drafting?`<button type="button" class="btn sesgo" data-setwork>Start ${+shown(s.secs,ph.secs)||40} s</button><button type="button" class="btn-quiet" data-setdone data-tickset>Interval ${si+1} done</button>`
         :`<button type="button" class="btn sesgo" data-setdone data-tickset>${editing?`Save ${unit.toLowerCase()} ${si+1}`:`${unit} ${si+1} done`}</button>`;
-      return `<div class="setrow active" data-si="${si}"><div class="setrow-top"><span class="setn">${si+1}</span><button type="button" class="linkbtn danger" data-delset>Remove ${unit.toLowerCase()} ${si+1}</button></div><div class="sesfields">${fields}</div>${steps}
+      return `<div class="setrow active" data-si="${si}"><span class="setn">${si+1}</span><div class="sesfields">${fields}</div>${steps}
         ${go}
-        ${editing?`<div class="sesacts"><button type="button" class="btn-quiet sm" data-setundone>Not done yet</button></div>`:''}</div>`;}
+        <div class="sesacts setdel">${editing?`<button type="button" class="btn-quiet sm" data-setundone>Not done yet</button>`:''}<button type="button" class="linkbtn" data-delset>Remove ${unit.toLowerCase()} ${si+1}</button></div></div>`;}
     if(s.done){const k=rounds||!b.sessions?null:setPR(s,b,mode);const pr=!!k&&k!=='first';
       if(pr){const rank={weight:3,e1rm:2,time:2,reps:1}[k]||0;if(!topPR||rank>topPR.rank)topPR={rank,k,s};}
       return `<button type="button" class="setrow done${pr?' pr':''}" data-setedit="${si}" aria-label="${unit} ${si+1}: ${esc(setText(ex,s))}. Tap to change"><span class="setn">${si+1}</span><span class="setv">${esc(setText(ex,s))}</span>${pr?'<span class="badge">PB</span>':''}${SES_CHECK}</button>`;}
@@ -127,8 +122,9 @@ function sesCardHtml(ex,ei){ // the open exercise
         <h3 class="sesname-h"><button type="button" class="en exlink sesname" data-exhist="${esc(ex.name)}" aria-label="History for ${esc(ex.name)}">${esc(ex.name)}&nbsp;<span class="chev" aria-hidden="true">›</span></button></h3>
         <div class="sesmeta et">${ex.target?esc(exTargetText(ex)):''}${ex.rest?`${ex.target?' · ':''}rest ${restLabel(ex.rest)}`:''}</div>
         ${rounds&&ex.items&&ex.items.length?`<div class="sesmeta">Each round: ${esc(itemsLabel(ex.items))}</div>`:''}
-        ${last?`<div class="sesmeta lasthint">${esc(last)}${adv&&!anyDone?`. ${esc(adv.charAt(0).toUpperCase()+adv.slice(1))}`:''}</div>`:c&&c.cues?`<details class="sescue"><summary>How to do it<span class="chev" aria-hidden="true">›</span></summary><ol>${String(c.cues).split(/(?<=[.!])\s+|;\s+/).map(x=>x.trim()).filter(Boolean).map(x=>`<li>${esc(x.replace(/[.;]$/,''))}</li>`).join('')}</ol></details>`:''}
+        ${last?`<div class="sesmeta lasthint">${esc(last)}${adv&&!anyDone?`. ${esc(adv.charAt(0).toUpperCase()+adv.slice(1))}`:''}</div>`:!rounds&&!anyDone&&b&&(timed?b.bestSec:b.bestW)?`<div class="sesmeta">Your best: ${timed?b.bestSec.secs+' s':(b.bestW.w?b.bestW.w+' kg × ':'')+b.bestW.r+(b.bestW.w?'':' reps')}</div>`:''}
       </div><button type="button" class="iconbtn" data-exopts="${ei}" aria-label="Swap, move or remove ${esc(ex.name)}" title="Swap, move or remove"><svg class="ic-s" aria-hidden="true"><use href="#i-more"/></svg></button></div>
+    ${!last&&c&&c.cues?`<details class="sescue"><summary>How to do it<span class="chev" aria-hidden="true">›</span></summary><ol>${String(c.cues).split(/(?<=[.!])\s+|;\s+/).map(x=>x.trim()).filter(Boolean).map(x=>`<li>${esc((x.charAt(0).toUpperCase()+x.slice(1)).replace(/[.;]$/,''))}</li>`).join('')}</ol></details>`:''}
     <div class="sets">${rows}</div>
     <div class="prline${topPR?'':' hidden'}" data-prline="${ei}">${topPR?'New personal best · '+esc(prLabel(topPR.k,topPR.s)):''}</div>
     ${act<0&&ex.sets.length?`<p class="sesalldone">All ${unit.toLowerCase()}s done.</p>`:''}
@@ -446,7 +442,7 @@ async function renderExHist(name){
   const stats=mode==='reps'
     ?[kpi(b.bestW?`${b.bestW.w||'bw'}×${b.bestW.r}`:'–','heaviest set'),kpi(b.bestE?b.bestE.e1rm+' kg':'–','estimated 1-rep max'),kpi(b.bestVol?`${b.bestVol.w}×${b.bestVol.r}`:'–','best volume set'),kpi(hist.length,'sessions')]
     :[kpi(b.bestSec?b.bestSec.secs+' s':'–','longest'),kpi(hist.length,'sessions'),kpi(hist.length?niceDate(hist[hist.length-1].date):'–','last done')];
-  const rows=hist.slice().reverse().slice(0,12).map(h=>`<div class="entry" role="button" tabindex="0" data-openwo="${esc(h.woId)}"><div><div class="n">${niceDate(h.date)}</div><div class="s">${h.sets.map(fmtSet).join(' · ')}${h.tonnage?` · ${fmtKg(h.tonnage)}`:''}</div></div><span class="pillbtn">${h.top?(h.top.e1rm!=null?`e1RM ${h.top.e1rm}`:h.top.secs!=null?`${h.top.secs}s`:'✓'):''}</span></div>`).join('');
+  const rows=hist.slice().reverse().slice(0,12).map(h=>`<div class="entry" role="button" tabindex="0" data-openwo="${esc(h.woId)}"><div><div class="n">${niceDate(h.date)}</div><div class="s">${h.sets.map(fmtSet).join(' · ')}${h.tonnage?` · ${fmtKg(h.tonnage)}`:''}</div></div><span class="pillbtn">${h.top?(h.top.e1rm!=null?`1-rep max ≈ ${h.top.e1rm}`:h.top.secs!=null?`${h.top.secs}s`:'✓'):''}</span></div>`).join('');
   $('#exhBody').innerHTML=`
     ${c?`<p class="sm muted" style="margin:0 0 10px">${(c.primary||[]).join(', ')}${c.equipment.filter(t=>t!=='none').length?' · '+c.equipment.join(', '):''}${c.unilateral?` · reps per ${sideWord(c)}`:''}${c.cues?`<br>${esc(c.cues)}`:''}</p>`:''}
     <div class="kpis k${stats.length}">${stats.join('')}</div>

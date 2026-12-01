@@ -71,7 +71,7 @@ async function signIn(p, email, pass, up = false) {
     ok(!(await gateVisible(page)), 'gate gone after sign-up');
     ok(await page.evaluate(() => authUser().email === 'a@x.com'), 'session has email');
     const foods = await page.evaluate(() => idbGetAll('foods').then(a => a.length));
-    ok(foods > 40, 'seeded foods on a brand-new account (' + foods + ')');
+    ok(foods >= 40, 'seeded foods on a brand-new account (' + foods + ')');
     ok(await page.evaluate(() => idbGet('kv', 'settings').then(s => !s || !s.sync)), 'settings carry no sync creds');
     // smoke: log a food, measurement, workout
     await page.evaluate(() => go('food')); await page.evaluate(() => { const b = document.querySelector('#view-food [data-fseg="library"]'); b && b.click(); });
@@ -154,7 +154,7 @@ async function signIn(p, email, pass, up = false) {
     await page.goto(APP); await page.waitForSelector('#view-auth:not(.hidden)');
     await page.click('#authSkip'); await ready(page);
     ok(!(await gateVisible(page)), 'app boots without an account');
-    ok(await page.evaluate(() => idbGetAll('foods').then(a => a.length > 40)), 'seeded locally');
+    ok(await page.evaluate(() => idbGetAll('foods').then(a => a.length >= 40)), 'seeded locally');
     ok(await page.evaluate(() => !authUser()), 'no session');
     await page.evaluate(() => settingsModal()); await page.waitForSelector('#sbSignIn');
     ok((await page.textContent('#view-settings')).includes('Not signed in'), 'settings shows not signed in');

@@ -278,11 +278,11 @@ async function seedIfEmpty(){
     }
     await idbPut('kv',{k:'exerciseSeedVersion',v:EXERCISE_SEED_VERSION});
   }
-  // Food seed v1 (2026-12-01): the two "Olive oil" entries (1 tsp / 1 tbsp) become one (1 tsp; 3 tsp = 1 tbsp).
-  // Device-local version, deterministic delete, so every device converges. Kept if a meal of yours still uses it.
+  // Food seed v1 (2026-12-01): the two "Olive oil" entries (1 tsp / 1 tbsp) become one in the lists: the tbsp one is
+  // HIDDEN, never deleted, so meals and recipes on any device that still use it keep their numbers. 3 tsp = 1 tbsp.
   const fv=(await idbGet('kv','foodSeedVersion'))?.v||0;
   if(fv<1){const tb=await idbGet('foods','olive-oil-tbsp');
-    if(tb&&!tb.custom&&!(await idbGetAll('meals')).some(m=>(m.items||[]).some(i=>i.foodId==='olive-oil-tbsp')))await idbDel('foods','olive-oil-tbsp');
+    if(tb&&!tb.custom&&!tb.hidden)await idbPut('foods',{...tb,hidden:true});
     await idbPut('kv',{k:'foodSeedVersion',v:1});}
   // program & equipment: seed once, then they're user data (edited in-app, synced)
   if(!await idbGet('kv','equipment'))await idbPut('kv',{k:'equipment',v:DEFAULT_EQUIPMENT});

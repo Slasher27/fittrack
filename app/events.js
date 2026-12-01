@@ -193,6 +193,7 @@ document.addEventListener('click',async e=>{
   if(t.closest('#notesClear')){const i=$('#notesQ');i.value='';notesSearch('');i.focus();return;}
   if(t.closest('#gearBtn')){settingsModal();return;}
   if(t.closest('#foodNewBtn')){foodNewModal();return;}
+  if(t.closest('[data-coachweek]')){go('coach');setTimeout(()=>{const d=$('#coachTop details.coachweek');if(d)d.open=true;},60);return;} // the numbers stay in sight
   if(t.closest('#addFoodBtn')){addFoodModal();return;}
   if(t.closest('#addRecipeBtn')){recipeModal();return;}
   if(t.closest('#addMealBtn')){buildMealModal();return;}

@@ -584,6 +584,9 @@ narrow phone screen.
   the July notes belong to the owner only (`notesMine()`); other people get `notePersonal()` versions. The old
   ask box (`askClaude`, `localPlanSearch`, `#aiQ`) is gone: questions go to the Coach. `window.targetsFrom` makes the
   targets screen return to the notes; `go()` clears it when you leave targets.
+- **Foods can be `hidden:true`** (kept for old meals/recipes, never offered in lists or pickers). Never delete seed
+  foods to "merge" them: a tombstone spreads to devices whose meals still use them. Show targets through
+  `exTargetText()` (it says "max reps"); `exTargetRaw()` is the stored wording.
 - **Data from another user is never trusted**: a shared plan goes through
   `cleanSharedPlan()` (`app/share.js`) before it is shown or stored.
 

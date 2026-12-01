@@ -61,7 +61,7 @@ function prLabel(kind,s){
   const w=+s.weight||0,r=+s.reps||0,sec=+s.secs||0;
   if(kind==='weight')return `heaviest ever: ${w} kg × ${r}`;
   if(kind==='reps')return `most reps at ${w} kg: ${r}`;
-  if(kind==='e1rm')return `best e1RM: ${epley(w,r)} kg (${w} × ${r})`;
+  if(kind==='e1rm')return `best estimated 1-rep max: ${epley(w,r)} kg (${w} × ${r})`;
   if(kind==='time')return `longest: ${sec} s`;
   if(kind==='first')return 'first time logged';
   return '';

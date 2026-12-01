@@ -26,6 +26,7 @@
   --brand:var(--volt);--brand-d:#AECC13;
   --brand-soft:color-mix(in srgb,var(--volt) 13%,transparent);
   --p:#D6F62F;--c:#FFB224;--f:#4CC3FF;
+  --c-ink:var(--c);--accent-text:var(--volt); /* amber / accent used as TEXT: themes swap in readable shades */
   --good:#5BE49B;--danger:#FF6E60;
   --soft:#1F2521;--seg-bg:#101312;--seg-on:#262D28;--track:#232925;
   --modal-bg:#141816;--toast-bg:#EDF2EE;--toast-ink:#10140F;
@@ -43,6 +44,7 @@
   --brand:#557000;--brand-d:#4a6200;
   --brand-soft:color-mix(in srgb,#A9CC10 18%,transparent);
   --p:#8FB80E;--c:#E8940A;--f:#0E9FE8;
+  --c-ink:#8A5300;--accent-text:var(--brand);
   --good:#1A7F4B;--danger:#C2362A;
   --soft:#ECEFEA;--seg-bg:#E7EBE5;--seg-on:#FFFFFF;--track:#E4E8E2;
   --modal-bg:#FFFFFF;--toast-bg:#171B18;--toast-ink:#F3F5F1;
@@ -1233,11 +1235,11 @@ button.strow{border-bottom:1px solid var(--line)}
 .scr-titlerow .scr-title{margin:0}
 .scr-titlerow .btn-quiet{flex:none}
 .eatgrp+.eatgrp{margin-top:var(--sp-4)}
-.eatgrp-h{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-3);margin:0 0 var(--sp-1);font-size:var(--fs-body);font-weight:700;text-transform:none;letter-spacing:0}
-.setrow-top{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);width:100%}
-.setrow-top .linkbtn{align-self:center}
-:root[data-theme="light"] .vtable td.good,:root[data-theme="light"] .prline{color:var(--brand)}
-:root[data-theme="light"] .hero2-warn,:root[data-theme="light"] .sesrest.over .sesrest-t b{color:#8A5300}
+.eatgrp-h{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-3);margin:var(--sp-2) 0 0;padding-right:52px;font-size:var(--fs-caption);font-weight:600;color:var(--muted);text-transform:none;letter-spacing:0}
+.sesacts.setdel{flex:1 0 100%;display:flex;justify-content:flex-end;gap:var(--sp-3);margin-top:var(--sp-3)}
+.sesacts.setdel .linkbtn{color:var(--muted)}
+.vtable td.good,.prline{color:var(--accent-text)}
+.hero2-warn,.sesrest.over .sesrest-t b{color:var(--c-ink)}
 .sescue{margin-top:var(--sp-1)}
 .sescue summary{display:flex;align-items:center;gap:var(--sp-2);min-height:44px;cursor:pointer;list-style:none;font-size:var(--fs-caption);font-weight:600;color:var(--ink)}
 .sescue summary::-webkit-details-marker{display:none}
