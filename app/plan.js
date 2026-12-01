@@ -33,7 +33,7 @@ const PLAN_SECTIONS=[
 <div class="tw"><table>
 <tr><th>Category</th><th>Interchangeable options</th></tr>
 <tr><td>Lean protein</td><td>Chicken breast · turkey · lean beef/game mince (5%) · steak · pork loin · hake/tuna/salmon · eggs · biltong</td></tr>
-<tr><td>Starchy carbs</td><td>Rice · potato · sweet potato · oats · wholewheat pasta · quinoa · seed bread · pita</td></tr>
+<tr><td>Starchy carbs</td><td>Rice · potato · sweet potato · wholewheat pasta · quinoa · seed bread · pita</td></tr>
 <tr><td>Dairy protein</td><td>Greek yoghurt · cottage cheese · milk · whey (full-fat yoghurt only if you cut fat elsewhere)</td></tr>
 <tr><td>Healthy fats</td><td>Olive oil · avocado · nuts · seeds · oily fish · whole eggs (watch totals — fat is calorie-dense)</td></tr>
 <tr><td>Free veg</td><td>Broccoli · spinach · green beans · peppers · courgette · salad greens · tomato · cauliflower — eat freely</td></tr>
@@ -47,42 +47,39 @@ const PLAN_SECTIONS=[
 </ul>
 <div class="callout"><b>Hydration:</b> ~3 litres of water a day. Thirst is often mistaken for hunger on a deficit, and even mild dehydration hurts strength.</div>`},
 {id:'training',title:'04 · The 3-day training program',html:`
-<div class="callout"><b>The one rule that changes everything — progressive overload.</b> Log every set (weight × reps). Use <b>double progression</b>: start each lift where the <i>bottom</i> of the rep range feels like 2–3 reps left in the tank (RPE 7–8). When you hit the <i>top</i> of the range on all sets, add weight next time — <b>+2.5–5 kg</b> lower body, <b>+1.25–2.5 kg</b> upper body — and start again at the bottom.</div>
-<h4>Day A — Monday · Lower focus + push</h4>
-<div class="tw"><table>
-<tr><th>Exercise</th><th>Sets × reps</th><th>Rest</th><th>Notes</th></tr>
-<tr><td>Back Squat</td><td>4 × 5</td><td>2–3 min</td><td>Main lift. Heavy, controlled, RPE 7–8.</td></tr>
-<tr><td>Bench Press</td><td>3 × 6–8</td><td>2 min</td><td>Full range, elbows ~45°.</td></tr>
-<tr><td>Romanian Deadlift</td><td>3 × 8–10</td><td>90 s</td><td>Hamstring stretch, flat back.</td></tr>
-<tr><td>Pull-ups</td><td>3 × 6–10</td><td>90 s</td><td>Add weight via dip belt when easy.</td></tr>
-<tr><td>KB Goblet Reverse Lunge</td><td>3 × 10/leg</td><td>75 s</td><td>16–24 kg. Balance + single-leg strength.</td></tr>
-<tr><td>Hanging Leg Raise</td><td>3 × 10–15</td><td>60 s</td><td>Slow, no swing.</td></tr>
-<tr><td>Finisher — KB Swings</td><td>5 × 20</td><td>—</td><td>24–32 kg, every 60 s. Conditioning.</td></tr>
-</table></div>
-<h4>Day B — Wednesday · Upper focus + pull</h4>
-<div class="tw"><table>
-<tr><th>Exercise</th><th>Sets × reps</th><th>Rest</th><th>Notes</th></tr>
-<tr><td>Deadlift</td><td>4 × 4–5</td><td>2–3 min</td><td>Main lift. Reset each rep, brace hard.</td></tr>
-<tr><td>Overhead Press</td><td>3 × 6–8</td><td>2 min</td><td>Strict, squeeze glutes, no leg drive.</td></tr>
-<tr><td>Barbell Bent-Over Row</td><td>3 × 8–10</td><td>90 s</td><td>Torso ~45°, pull to lower ribs.</td></tr>
-<tr><td>Weighted Dips</td><td>3 × 8–10</td><td>90 s</td><td>Slight forward lean for chest.</td></tr>
-<tr><td>Lat Pulldown / Straight-arm</td><td>3 × 12</td><td>75 s</td><td>Use the high-to-low pulley.</td></tr>
-<tr><td>Superset: Lateral Raise + Band Face Pull</td><td>3 × 15 each</td><td>60 s</td><td>Shoulder health &amp; width.</td></tr>
-<tr><td>Finisher — Skipping intervals</td><td>8 × 40 s</td><td>20 s</td><td>Fast rope.</td></tr>
-</table></div>
-<h4>Day C — Friday · Full body + conditioning</h4>
-<div class="tw"><table>
-<tr><th>Exercise</th><th>Sets × reps</th><th>Rest</th><th>Notes</th></tr>
-<tr><td>Front Squat (or Back Squat 3×8)</td><td>3 × 6–8</td><td>2 min</td><td>Upright torso, elbows high.</td></tr>
-<tr><td>Incline Bench Press</td><td>3 × 8–10</td><td>2 min</td><td>Upper chest emphasis.</td></tr>
-<tr><td>Chin-ups</td><td>3 × AMRAP</td><td>90 s</td><td>As many quality reps as possible.</td></tr>
-<tr><td>KB Single-leg RDL / Hip Thrust</td><td>3 × 10–12</td><td>75 s</td><td>Glutes &amp; posterior chain.</td></tr>
-<tr><td>Superset: DB Curl + Triceps Pushdown</td><td>3 × 12–15</td><td>60 s</td><td>Arms &amp; pump work.</td></tr>
-<tr><td>Core: Leg raises + Plank + Band Pallof</td><td>3 rounds</td><td>45 s</td><td>Anti-rotation &amp; bracing.</td></tr>
-<tr><td>Finisher — Swing + Skip complex</td><td>10–12 min</td><td>—</td><td>Alternate 20 swings / 40 s skip. Zone 4.</td></tr>
-</table></div>
-<div class="callout"><b>Deload every 6th week.</b> Cut sets ~40% and load ~10% for one week. It will feel like under-doing it — that's the point. Recovery is when you adapt, and at 45 it protects joints and keeps progress climbing.</div>
-<p>This lands each major muscle at roughly <b>10–15 hard sets per week</b> — the range meta-analyses associate with strong hypertrophy — while the low-rep work on squat, bench, deadlift and press drives strength.</p>`},
+<div class="callout"><b>The one rule that changes everything: add a little each time.</b> Log every set (weight × reps). Start each lift at a weight where the bottom of the rep range leaves 2–3 reps in the tank. When you reach the top of the range on every set, add weight next time (2.5–5 kg for legs, 1.25–2.5 kg for upper body) and start again at the bottom.</div>
+<h4>Day A · Legs and push</h4>
+<ul class="note-ex">
+<li><b>Back squat</b><span>4 × 5 · rest 2–3 min</span><span>The main lift. Heavy and controlled, with 2–3 reps left in the tank.</span></li>
+<li><b>Bench press</b><span>3 × 6–8 · rest 2 min</span><span>Full range, elbows at about 45°.</span></li>
+<li><b>Romanian deadlift</b><span>3 × 8–10 · rest 90 s</span><span>Feel the stretch in the back of your thighs, back flat.</span></li>
+<li><b>Pull-ups</b><span>3 × 6–10 · rest 90 s</span><span>Add weight with a dip belt when they get easy.</span></li>
+<li><b>Kettlebell goblet reverse lunge</b><span>3 × 10 per leg · rest 75 s</span><span>16–24 kg. Balance and one-leg strength.</span></li>
+<li><b>Hanging leg raise</b><span>3 × 10–15 · rest 60 s</span><span>Slow, no swinging.</span></li>
+<li><b>To finish: kettlebell swings</b><span>5 × 20, one set every minute</span><span>24–32 kg. For fitness.</span></li>
+</ul>
+<h4>Day B · Back and shoulders</h4>
+<ul class="note-ex">
+<li><b>Deadlift</b><span>4 × 4–5 · rest 2–3 min</span><span>The main lift. Reset each rep and tighten your stomach hard.</span></li>
+<li><b>Overhead press</b><span>3 × 6–8 · rest 2 min</span><span>Strict: squeeze your bum, no help from the legs.</span></li>
+<li><b>Barbell row</b><span>3 × 8–10 · rest 90 s</span><span>Lean forward to about 45°, pull to your lower ribs.</span></li>
+<li><b>Weighted dips</b><span>3 × 8–10 · rest 90 s</span><span>Lean forward a little to work the chest.</span></li>
+<li><b>Lat pulldown or straight-arm pulldown</b><span>3 × 12 · rest 75 s</span><span>On the high pulley.</span></li>
+<li><b>Lateral raise, then band face pull</b><span>3 × 15 each, back to back · rest 60 s</span><span>Healthy, broader shoulders.</span></li>
+<li><b>To finish: skipping</b><span>8 × 40 s · rest 20 s</span><span>Fast rope.</span></li>
+</ul>
+<h4>Day C · Full body and fitness</h4>
+<ul class="note-ex">
+<li><b>Front squat (or back squat, 3 × 8)</b><span>3 × 6–8 · rest 2 min</span><span>Stay upright, elbows high.</span></li>
+<li><b>Incline bench press</b><span>3 × 8–10 · rest 2 min</span><span>Works the upper chest.</span></li>
+<li><b>Chin-ups</b><span>3 sets of as many good reps as you can · rest 90 s</span></li>
+<li><b>Kettlebell one-leg Romanian deadlift or hip thrust</b><span>3 × 10–12 · rest 75 s</span><span>Bum and the back of your legs.</span></li>
+<li><b>Dumbbell curl, then triceps pushdown</b><span>3 × 12–15 each, back to back · rest 60 s</span><span>Arms.</span></li>
+<li><b>Core: leg raises, plank, band Pallof press</b><span>3 rounds · rest 45 s</span><span>Holding your middle steady.</span></li>
+<li><b>To finish: swings and skipping</b><span>10–12 min</span><span>Alternate 20 swings and 40 s of skipping. Hard, out of breath.</span></li>
+</ul>
+<div class="callout"><b>Take an easy week every 6th week.</b> Do about 40% fewer sets and 10% less weight for one week. It will feel like doing too little, and that's the point: you get stronger while you recover, and at 45 it protects your joints and keeps progress coming.</div>
+<p>This gives each big muscle about 10 to 15 hard sets a week, the range research links with good muscle growth, while the heavy, low-rep squat, bench, deadlift and press build strength.</p>`},
 {id:'mobility',title:'05 · Mobility, cardio & conditioning',html:`
 <h4>Warm-up before every session (8–10 min)</h4>
 <ul>
@@ -90,7 +87,7 @@ const PLAN_SECTIONS=[
 <li><b>Dynamic flow:</b> leg swings ×10 each, hip 90/90 switches ×8, world's greatest stretch ×5/side, band shoulder dislocates ×10, cat-cow ×8, deep bodyweight squats ×10, ankle rocks ×10/side.</li>
 <li><b>Ramp-up sets:</b> 2–3 light sets of the day's first lift.</li>
 </ul>
-<h4>Dedicated mobility (2× per week, ~10 min — Tue &amp; Thu or evenings)</h4>
+<h4>Mobility on its own (twice a week, about 10 min, on rest days or evenings)</h4>
 <ul>
 <li><b>Hips:</b> couch stretch, 90/90, deep squat hold — seated days mean hips need daily attention.</li>
 <li><b>T-spine &amp; shoulders:</b> open-book rotations, band dislocates, thread-the-needle.</li>
@@ -98,17 +95,17 @@ const PLAN_SECTIONS=[
 </ul>
 <h4>Cardio for health &amp; fat loss</h4>
 <ul>
-<li>Lifting finishers already cover high-intensity conditioning.</li>
-<li><b>Zone 2:</b> 2–3 × 30–40 min brisk walk, cycle or easy row (Tue/Thu/Sat) at conversational pace.</li>
+<li>The finishers at the end of each workout already cover the hard stuff.</li>
+<li><b>Easy cardio:</b> 2–3 times a week, 30–40 min of brisk walking, cycling or easy rowing on rest days, at a pace where you can still talk.</li>
 <li><b>Daily steps: 8,000–10,000.</b> Nudging steps up is the easiest way to widen the deficit without eating less or training more.</li>
 </ul>
-<div class="callout"><b>Beyond fat loss:</b> cardiorespiratory fitness has one of the steepest dose-response relationships with all-cause mortality in the literature. At 45, this is a longevity investment, not just a physique one.</div>`},
+<div class="callout"><b>Beyond fat loss:</b> heart and lung fitness is one of the strongest predictors of a long, healthy life. At 45, this is an investment in the years ahead, not just in how you look.</div>`},
 {id:'lifestyle',title:'06 · Lifestyle: sleep, recovery & multipliers',html:`
 <ul>
 <li><b>Sleep 7–9 h</b> — the single biggest recovery lever. Short sleep raises hunger hormones, saps performance, and shifts weight loss toward muscle instead of fat. Fixed wake time, cool dark room, no screens 30 min before bed, no caffeine after ~2 pm.</li>
 <li><b>Alcohol — minimise.</b> The quiet plan-killer: empty calories, blunted muscle repair, worse sleep, lowered food inhibition. Doesn't need to be zero — keep it occasional and count it.</li>
-<li><b>Stress management</b> — chronic cortisol encourages fat storage (especially central) and hampers recovery. Training and walks help; add 5–10 min of daily breathing or anything that reliably down-shifts you.</li>
-<li><b>Daily movement (NEAT)</b> — stairs, walks after meals (great for blood sugar), stand and move hourly. Often burns more per day than the workout.</li>
+<li><b>Stress management</b> — long-running stress makes it easier to store fat round the middle and harder to recover. Training and walks help; add 5–10 min of daily breathing or anything that reliably down-shifts you.</li>
+<li><b>Daily movement</b> — stairs, walks after meals (great for blood sugar), stand and move hourly. Often burns more per day than the workout.</li>
 </ul>
 <div class="callout"><b>Consistency beats perfection.</b> A "B+" plan followed 90% of the time crushes an "A+" plan followed 60%. Miss a workout or a meal? Don't compensate or spiral — return to plan at the next opportunity.</div>`},
 {id:'tracking',title:'07 · Tracking & how to adjust',html:`
@@ -116,7 +113,7 @@ const PLAN_SECTIONS=[
 <div class="tw"><table>
 <tr><th>Metric</th><th>How often</th><th>How</th></tr>
 <tr><td>Bodyweight</td><td>Daily, judge by weekly average</td><td>Same time each morning, after toilet, before food. Daily weight swings 1–2 kg from water and food — never judge a single day.</td></tr>
-<tr><td>Waist</td><td>Weekly</td><td>Around the navel, relaxed. Often the clearest recomp signal when the scale stalls.</td></tr>
+<tr><td>Waist</td><td>Weekly</td><td>Around the navel, relaxed. Often the clearest sign of progress when the scale stalls.</td></tr>
 <tr><td>Progress photos</td><td>Every 2 weeks</td><td>Same light, pose &amp; time of day. Front/side/back.</td></tr>
 <tr><td>Strength log</td><td>Every session</td><td>Weight × reps on each lift. Numbers going up = muscle kept/built even in a deficit.</td></tr>
 </table></div>
@@ -129,7 +126,7 @@ const PLAN_SECTIONS=[
 </ul>
 <div class="callout"><b>Reality check on body-fat numbers:</b> home scales and calipers are imprecise — don't chase a decimal. Trust the trend across waist, photos, strength and how clothes fit.</div>`},
 {id:'evidence',title:'08 · The evidence & disclaimer',html:`
-<p>The key principles are drawn from position stands and meta-analyses, not gym folklore:</p>
+<p>The main ideas come from expert reviews of the research, not gym folklore:</p>
 <ul>
 <li>ISSN Position Stand: Protein and Exercise (Jäger et al., 2017) — basis for 1.4–2.0 g/kg/day, higher when dieting; ~0.4 g/kg per meal.</li>
 <li>ISSN Position Stand: Diets and Body Composition (Aragon et al., 2017) — energy balance and deficit sizing.</li>
@@ -137,7 +134,8 @@ const PLAN_SECTIONS=[
 <li>Resistance-training dose-response meta-regressions (2024/25) — ~10+ hard sets per muscle per week, higher frequency.</li>
 <li>Midlife cardiorespiratory fitness &amp; long-term mortality (JACC 2018; 2025 review) — the case for cardio at midlife.</li>
 </ul>
-<p class="xs muted"><b>Disclaimer:</b> general fitness and nutrition guidance based on the information provided, not medical advice. It assumes good health with no injuries or conditions. Before a new heavy-lifting program or calorie deficit, a quick doctor check-in is worthwhile. Stop and seek advice for chest pain, dizziness, joint pain, or anything that doesn't feel right.</p>`},
+<h4>When to see a doctor</h4>
+<p>This is general fitness and nutrition guidance based on the information provided, not medical advice. It assumes good health with no injuries or conditions. Before a new heavy-lifting program or calorie deficit, a quick doctor check-in is worthwhile. Stop and seek advice for chest pain, dizziness, joint pain, or anything that doesn't feel right.</p>`},
 ];
 
 const PLAN_CONTEXT=`PROFILE: 45-year-old male, 1.72 m, 83 kg start weight, est. 20-25% body fat. Goal: body recomposition to ~15% body fat (~76-77 kg) over 12-16 weeks. Garage gym (barbell, dumbbells, kettlebells 16-32 kg, dip station, high/low pulley, bands, skipping rope). Trains Mon/Wed/Fri.
@@ -173,14 +171,15 @@ const NOTES_JULY={kcal:2150,protein:180,carbs:190,fat:75};
 let noteOpen=null,noteQ='',notesFrom='today';
 // The notes were written for the owner. A person who set up FitTrack as someone new is never the
 // owner (notesMine:false); profiles made before that flag existed are matched on the plan's own stats.
-function notesMine(){const p=typeof PROFILE!=='undefined'?PROFILE:null;if(!p)return true;if(p.notesMine===true||p.notesMine===false)return p.notesMine;
+function notesMine(){const p=typeof PROFILE!=='undefined'?PROFILE:null;if(!p)return !(SET&&SET.setupLater);if(p.notesMine===true||p.notesMine===false)return p.notesMine;
   return p.sex!=='female'&&Math.abs((+p.age||0)-45)<=3&&Math.abs((+p.heightCm||0)-172)<=3;}
 const nfmt=n=>Math.round(+n||0).toLocaleString('en-ZA').replace(/\u00a0|\s/g,',');
-function notesTargets(){const t=(SET&&SET.targets)||{};return{kcal:+t.kcal||0,protein:+t.protein||0,carbs:+t.carbs||0,fat:+t.fat||0};}
+function notesTargets(){const t=(SET&&SET.targets)||{},p=typeof PROFILE!=='undefined'&&PROFILE,n=p&&typeof nutritionTargets==='function'?nutritionTargets(p):{kcal:NOTES_JULY.kcal,protein:NOTES_JULY.protein,carbs:NOTES_JULY.carbs,fat:NOTES_JULY.fat};
+  return{kcal:+t.kcal||n.kcal,protein:+t.protein||n.protein,carbs:+t.carbs||n.carbs,fat:+t.fat||n.fat};}
 function noteNumbersHtml(mine){
   const t=notesTargets(),kv=(k,sub,v)=>`<div class="note-kv"><span class="note-k">${k}${sub?`<small>${sub}</small>`:''}</span><span class="note-v">${v}</span></div>`;
-  if(mine){const J=NOTES_JULY,changed=t.kcal!==J.kcal||t.protein!==J.protein;
-    return (changed?`<div class="note-box"><svg class="ic-s" aria-hidden="true"><use href="#i-info"/></svg><div><b>Your targets have changed since</b><span>Today you aim for ${nfmt(t.kcal)} kcal and ${t.protein} g protein. The notes below show the numbers from July.</span><button type="button" class="linkbtn" data-notetargets>See your targets</button></div></div>`
+  if(mine){const J=NOTES_JULY,changed=['kcal','protein','carbs','fat'].some(k=>t[k]!==J[k]);
+    return (changed?`<div class="note-box"><svg class="ic-s" aria-hidden="true"><use href="#i-info"/></svg><div><b>Your targets have changed since</b><span>Today you aim for ${nfmt(t.kcal)} kcal, ${t.protein} g protein, ${t.carbs} g carbs and ${t.fat} g fat. The notes below show the numbers from July.</span><button type="button" class="linkbtn" data-notetargets>See your targets</button></div></div>`
         :`<p class="note-ok">These still match your targets today.</p>`)
       +`<section><h3 class="note-h3">Each day, in July</h3>${kv('Calories','About 300 under what you burn',nfmt(J.kcal))}${kv('Protein','2.2 g for each kg you weigh',J.protein+' g')}${kv('Carbs','',J.carbs+' g')}${kv('Fat','',J.fat+' g')}</section>
       <section><h3 class="note-h3">How they were worked out</h3><ol class="note-ol"><li>At rest your body burns about 1,685 kcal a day, from your age, height and weight.</li><li>With daily life and three hard sessions a week, that is about 2,450 kcal.</li><li>Eating 300 less loses fat slowly enough to keep your muscle.</li><li>Protein protects muscle, fat stays above the healthy minimum, and carbs fill the rest and fuel training.</li></ol></section>
@@ -190,47 +189,56 @@ function noteNumbersHtml(mine){
   const delta={fatloss:'About 500 under what you burn, to lose fat',recomp:'About 300 under what you burn',health:'About what you burn',strength:'About what you burn',muscle:'About 200 over what you burn, to build muscle'}[goal]||'';
   const own=!n||t.kcal!==n.kcal; // changed by hand in Settings: don't explain numbers that aren't the setup's
   return `<section><h3 class="note-h3">Each day</h3>${kv('Calories',own?'Set in Settings':delta,nfmt(t.kcal))}${kv('Protein',kg?`About ${Math.round(t.protein/kg*10)/10} g for each kg you weigh`:'',t.protein+' g')}${kv('Carbs','',t.carbs+' g')}${kv('Fat','',t.fat+' g')}</section>
-    <section><h3 class="note-h3">How they were worked out</h3><ol class="note-ol">${n?`<li>At rest your body burns about ${nfmt(n.bmr)} kcal a day, from your age, height and weight.</li><li>With how active you are, that comes to about ${nfmt(n.tdee)} kcal.</li>`:`<li>From the age, height, weight and activity you gave in setup.</li>`}<li>The calories are set from your goal, and protein is kept high to protect muscle.</li><li>Fat stays above the healthy minimum, and carbs fill the rest and fuel training.</li></ol>
-    <p>Change them any time in Settings, under daily targets.</p><button type="button" class="linkbtn" data-notetargets>See your targets</button></section>`;
+    ${own&&n?`<section><h3 class="note-h3">Where they come from</h3><p>You changed these yourself in Settings. The coach can check them against your goal.</p><button type="button" class="linkbtn" data-notetargets>See your targets</button></section>`:`<section><h3 class="note-h3">How they were worked out</h3><ol class="note-ol">${n?`<li>At rest your body burns about ${nfmt(n.bmr)} kcal a day, from your age, height and weight.</li><li>With how active you are, that comes to about ${nfmt(n.tdee)} kcal.</li>`:`<li>From the age, height, weight and activity you gave in setup.</li>`}<li>The calories are set from your goal, and protein is kept high to protect muscle.</li><li>Fat stays above the healthy minimum, and carbs fill the rest and fuel training.</li></ol>
+    <p>Change them any time in Settings, under daily targets.</p><button type="button" class="linkbtn" data-notetargets>See your targets</button></section>`}`;
 }
-function notePersonal(html){ // general notes for someone else: their numbers, not the owner's
-  const t=notesTargets(),per=Math.round(t.protein/4/5)*5;
+function notePersonal(html){ // general notes for someone else: their numbers and goal, not the owner's
+  const t=notesTargets(),per=Math.round(t.protein/4/5)*5,p=typeof PROFILE!=='undefined'&&PROFILE,goal=p&&p.goal&&p.goal.type||'recomp',lose=goal==='fatloss'||goal==='recomp';
+  if(!lose)html=html.replace(/<h4>The adjustment rule[\s\S]*?<\/ul>/,`<h4>When to change your numbers (check every 2–3 weeks)</h4><ul><li><b>Weight and lifts moving the way your goal needs?</b> Change nothing.</li><li><b>Nothing changing for 2–3 weeks?</b> Ask the coach to look at your targets, or change them in Settings by about 150 kcal a day. One change, then wait.</li></ul>`)
+      .replace(/ on a deficit/g,'');
+  html=html.replace(/<p>The full 7-day set menu[\s\S]*?<\/p>/,'');
   return html.replace(/2,150/g,nfmt(t.kcal)).replace(/Makes 180 g\/day easy/g,`Makes ${t.protein} g a day easy`)
     .replace(/~40–45 g per meal across four meals/g,`about ${per} g per meal across four meals`)
     .replace(/<li><b>Near 15%[\s\S]*?<\/li>/g,'').replace(/Losing 0\.3–0\.6 kg\/week/g,'Losing slowly');
 }
 function notesList(){const mine=notesMine();
   return PLAN_SECTIONS.filter(s=>NOTE_META[s.id]&&(mine||!NOTE_META[s.id].mine)).map(s=>{const m=NOTE_META[s.id],t=notesTargets();
-    return{id:s.id,title:m.t,sub:s.id==='numbers'?(mine?`${nfmt(NOTES_JULY.kcal)} kcal · ${NOTES_JULY.protein} g protein · how they were worked out`:`${nfmt(t.kcal)} kcal · ${t.protein} g protein · from your setup`):m.s,
-      html:s.id==='numbers'?noteNumbersHtml(mine):(mine?s.html:notePersonal(s.html))};});}
+    return{id:s.id,title:m.t,sub:s.id==='nutrition'&&!mine?'What to eat most days, easy swaps':s.id==='numbers'?(mine?`${nfmt(NOTES_JULY.kcal)} kcal · ${NOTES_JULY.protein} g protein · how they were worked out`:`${nfmt(t.kcal)} kcal · ${t.protein} g protein · from your setup`):m.s,
+      html:s.id==='numbers'?noteNumbersHtml(mine):s.id==='training'?noteTrainingBox()+s.html:(mine?s.html:notePersonal(s.html))};});}
+function noteTrainingBox(){const p=typeof PROG!=='undefined'?PROG:null;if(p&&p.id==='plan-default'&&!p.up)return '';
+  return `<div class="note-box"><svg class="ic-s" aria-hidden="true"><use href="#i-info"/></svg><div><b>Your plan may have changed since July</b><span>This is the plan as it was written. What you train now is on Train.</span><button type="button" class="linkbtn" data-notetrain>Open Train</button></div></div>`;}
 const NOTE_CHEV='<span class="chev" aria-hidden="true">›</span>';
-function noteText(html){const d=document.createElement('div');d.innerHTML=html.replace(/<div class="note-box">[\s\S]*?<\/div><\/div>/,'').replace(/<\/(h3|section)>/g,'. ').replace(/<\/(p|li|tr|h4|div)>/g,'. ');return d.textContent.replace(/\s+/g,' ').replace(/(\.\s*){2,}/g,'. ').trim();}
+function noteText(html){const d=document.createElement('div');d.innerHTML=html.replace(/<div class="note-box">[\s\S]*?<\/div><\/div>/g,'').replace(/<tr><th>[\s\S]*?<\/tr>/g,'').replace(/<\/(td|span|small)>|<small>/g,'. ').replace(/<\/(h3|section)>/g,'. ').replace(/<\/(p|li|tr|h4|div)>/g,'. ');return d.textContent.replace(/\s+/g,' ').replace(/(\.\s*){2,}/g,'. ').trim();}
 function noteFind(q){
-  const toks=q.toLowerCase().split(/[^a-z0-9%]+/).filter(w=>w.length>1);if(!toks.length)return null;
+  const toks=q.toLowerCase().split(/[^a-z0-9%]+/).filter(w=>w.length>2);if(!toks.length)return null;
   const out=[];
   for(const n of notesList()){const txt=noteText(n.html),low=(n.title+' '+txt).toLowerCase();if(!toks.every(w=>low.includes(w)))continue;
     const sents=txt.split(/(?<=[.!?])\s+/),hit=sents.find(x=>toks.some(w=>x.toLowerCase().includes(w)))||sents[0]||'';
-    let snip=hit.length>140?hit.slice(0,137).replace(/\s\S*$/,'')+'…':hit;
-    let h=esc(snip);for(const w of toks)h=h.replace(new RegExp('('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'),'<mark>$1</mark>');
+    let snip=hit;if(snip.length>150){const at=Math.max(0,toks.map(w=>snip.toLowerCase().indexOf(w)).filter(x=>x>=0).sort((a,b)=>a-b)[0]||0);
+      const st=at>60?snip.lastIndexOf(' ',at-40)+1:0;snip=(st?'…':'')+snip.slice(st,st+140).replace(/\s\S*$/,'')+(st+140<hit.length?'…':'');}
+    const re=new RegExp('('+toks.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');
+    const h=snip.split(re).map((x,i)=>i%2?'<mark>'+esc(x)+'</mark>':esc(x)).join('');
     out.push({n,snip:h});}
   return{toks,out};
 }
 function notesListHtml(){
   const r=noteFind(noteQ);
-  if(!r)return `<div class="rowlist" role="list">${notesList().map(n=>`<button type="button" class="rowitem strow rowtap" data-note="${n.id}"><span class="rowmain"><span class="rowt">${esc(n.title)}</span><span class="rows">${esc(n.sub)}</span></span>${NOTE_CHEV}</button>`).join('')}</div>`;
-  if(!r.out.length)return `<p class="ms-empty">Nothing in your notes mentions \u201c${esc(noteQ.trim())}\u201d.</p>`;
-  return `<p class="ms-empty">Found in ${r.out.length} note${r.out.length===1?'':'s'}</p><div class="rowlist">${r.out.map(x=>`<button type="button" class="rowitem strow rowtap note-hit" data-note="${x.n.id}"><span class="rowmain"><span class="rowt">${esc(x.n.title)}</span><span class="rows">${x.snip}</span></span>${NOTE_CHEV}</button>`).join('')}</div>`;
+  if(!r)return `<div class="rowlist">${notesList().map(n=>`<button type="button" class="rowitem strow rowtap" data-note="${n.id}"><span class="rowmain"><span class="rowt">${esc(n.title)}</span><span class="rows">${esc(n.sub)}</span></span>${NOTE_CHEV}</button>`).join('')}</div>`;
+  if(!r.out.length)return `<p class="notes-status">Nothing in your notes mentions \u201c${esc(noteQ.trim())}\u201d.</p>`;
+  return `<p class="notes-status">Found in ${r.out.length} note${r.out.length===1?'':'s'}</p><div class="rowlist">${r.out.map(x=>`<button type="button" class="rowitem strow rowtap note-hit" data-note="${x.n.id}"><span class="rowmain"><span class="rowt">${esc(x.n.title)}</span><span class="rows">${x.snip}</span></span>${NOTE_CHEV}</button>`).join('')}</div>`;
 }
 function notesAskLabel(){const q=noteQ.trim();return q&&noteFind(q)?`Ask the coach about \u201c${esc(q.length>30?q.slice(0,30)+'…':q)}\u201d`:'Ask the coach about your plan';}
 function renderPlan(){
   const root=$('#planBody');if(!root)return;const mine=notesMine(),list=notesList();
   const title=$('#notesTitle'),crumb=$('#notesCrumb');
   const n=noteOpen&&list.find(x=>x.id===noteOpen);
+  $('#notesBack').setAttribute('aria-label',n?'Back to coaching notes':'Back');
   if(!n){noteOpen=null;title.classList.remove('hidden');crumb.classList.add('hidden');
     root.innerHTML=`<p class="ms-lead">${mine?'The plan written for you on 27 July 2026. The coach reads these too, so it answers with the same numbers.':'The basics behind your plan. Your numbers come from your setup answers, so they are yours alone.'}</p>
-      <label class="sh-fl" for="notesQ">Find in your notes<span class="notes-search"><svg class="ic-s" aria-hidden="true"><use href="#i-search"/></svg><input id="notesQ" type="search" autocomplete="off" placeholder="e.g. protein, sleep, alcohol" value="${esc(noteQ)}"></span></label>
+      <label class="sh-fl" for="notesQ">Find in your notes<span class="notes-search"><svg class="ic-s" aria-hidden="true"><use href="#i-search"/></svg><input id="notesQ" type="search" autocomplete="off" placeholder="e.g. protein, sleep, alcohol" value="${esc(noteQ)}"><button type="button" class="iconbtn notes-clear${noteQ?'':' hidden'}" id="notesClear" aria-label="Clear search"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button></span></label>
       <div id="notesList">${notesListHtml()}</div>
       ${mine?'':`<p class="ms-empty">Your training plan is on Train. The coach knows your goal and can explain any of it.</p>`}
+      <p class="notes-status${noteQ.trim()?'':' hidden'}" id="notesNotIt">Not what you were looking for?</p>
       <button type="button" class="btn-quiet" data-noteask id="notesAsk">${notesAskLabel()}</button>
       <p class="ms-empty notes-foot">General fitness guidance, not medical advice.</p>`;
     return;}
@@ -242,10 +250,12 @@ function renderPlan(){
     <button type="button" class="btn-quiet" data-noteask="${n.id}">Ask the coach about this</button>`;
 }
 function notesSearch(v){noteQ=v;const l=$('#notesList');if(!l)return;l.innerHTML=notesListHtml();const a=$('#notesAsk');if(a)a.innerHTML=notesAskLabel();
+  {const c=$('#notesClear');if(c)c.classList.toggle('hidden',!noteQ);const ni=$('#notesNotIt');if(ni)ni.classList.toggle('hidden',!noteQ.trim());}
   const r=noteFind(noteQ),live=$('#notesLive');if(live)live.textContent=!r?'':r.out.length?`Found in ${r.out.length} note${r.out.length===1?'':'s'}`:'Nothing found';}
 function noteGo(id){const from=noteOpen;noteOpen=id;renderPlan();window.scrollTo(0,0);setTimeout(()=>{const h=id?$('#noteH'):(from&&$(`#planBody [data-note="${from}"]`))||$('#notesTitle');if(h)h.focus({preventScroll:!!(id||!from)});},30);}
 function notesBack(){if(noteOpen)noteGo(null);else go(notesFrom&&notesFrom!=='plan'?notesFrom:'today');}
 function notesAsk(id){ // the Coach with the question started in its box; nothing is sent until you do
+  if(typeof coachAvailable==='function'&&!coachAvailable()){toast(navigator.onLine?'Sign in to ask the coach':'The coach needs an internet connection');return;}
   const n=id&&notesList().find(x=>x.id===id),q=noteQ.trim();
   const text=n?`About \u201c${n.title}\u201d in my coaching notes: `:q&&noteFind(q)?`About my coaching notes, ${q}: `:'';
   go('coach');setTimeout(()=>{const i=$('#coachInput');if(i&&i.offsetParent!==null){i.value=text;i.focus();try{i.setSelectionRange(text.length,text.length);}catch(e){}}},60);

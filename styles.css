@@ -1213,3 +1213,19 @@ button.strow{border-bottom:1px solid var(--line)}
 .note-next{border-top:1px solid var(--line)}
 .note-next .rows{order:-1}
 .note-hit{padding:var(--sp-3) 0}
+.notes-status{margin:0;font-size:var(--fs-caption);color:var(--muted)}
+.notes-search:focus-within{outline:2px solid var(--volt);outline-offset:1px}
+.notes-search input::-webkit-search-cancel-button{display:none}
+.notes-clear{background:none;border-color:transparent;color:var(--muted)}
+.note-body ul{padding-left:var(--sp-6);display:flex;flex-direction:column;gap:var(--sp-2)}
+.note-body .callout{margin:0;padding:var(--sp-3) var(--sp-4);font-size:var(--fs-body);line-height:1.55;background:none;border:1px solid var(--edge);border-radius:var(--r-md);color:var(--ink)}
+.note-body .tw{overflow-x:auto;margin:0}
+.note-body table{width:100%;border-collapse:collapse;font-size:var(--fs-caption)}
+.note-body th,.note-body td{text-align:left;vertical-align:top;padding:var(--sp-2);border-bottom:1px solid var(--line)}
+.note-body th{color:var(--muted);font-weight:600}
+.note-body td:first-child{font-weight:600;white-space:nowrap}
+.note-body ul.note-ex{list-style:none;padding:0;gap:0}
+.note-ex li{display:flex;flex-direction:column;gap:2px;padding:var(--sp-3) 0;border-bottom:1px solid var(--line)}
+.note-ex li span{font-size:var(--fs-caption);color:var(--muted)}
+.note-ex li span:nth-of-type(1){color:var(--ink)}
+.note-body .linkbtn{margin-left:calc(var(--sp-1) * -1)}

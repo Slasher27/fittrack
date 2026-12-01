@@ -167,7 +167,8 @@ async function obNext(){
   await finishOnboarding();
 }
 async function finishOnboarding(){
-  const d=OB.data;delete SET.setupLater;d.updatedAt=Date.now();if(!d.createdAt)d.createdAt=Date.now();
+  const d=OB.data;if(SET.setupLater&&!OB.editing)d.notesMine=false; // setup put off on this device: someone new, not the person the July notes were written for
+  delete SET.setupLater;d.updatedAt=Date.now();if(!d.createdAt)d.createdAt=Date.now();
   // equipment → EQUIP (commercial: everything available)
   const e=d.equip||{};
   const both=d.gymType==='both'||d.gymType==='commercial'; // a gym has everything; "Both" includes a gym

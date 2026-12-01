@@ -580,6 +580,10 @@ narrow phone screen.
   `m.onDismiss` for cleanup that must run however it closes (offerSharedPlan resolves there); `m.escBack`
   lets Escape step back a pane. Meals and recipes share `foodSetSheet(kind,id)`: recipe ingredients are
   `{foodId,g}` or `{foodId,n}` (a count, e.g. eggs). Exercise steps for seed.js entries live in `EX_CUES`.
+- **Coaching notes rebuilt (2026-12-01).** `#view-plan` = `renderPlan()` (app/plan.js) with state `noteOpen/noteQ/notesFrom`;
+  the July notes belong to the owner only (`notesMine()`); other people get `notePersonal()` versions. The old
+  ask box (`askClaude`, `localPlanSearch`, `#aiQ`) is gone: questions go to the Coach. `window.targetsFrom` makes the
+  targets screen return to the notes; `go()` clears it when you leave targets.
 - **Data from another user is never trusted**: a shared plan goes through
   `cleanSharedPlan()` (`app/share.js`) before it is shown or stored.
 

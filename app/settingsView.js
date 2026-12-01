@@ -130,14 +130,15 @@ function renderTargets(){
   const sum=()=>{const k=num('tgK'),p=num('tgP')||0,c=num('tgC')||0,f=num('tgF')||0,tot=Math.round(p*4+c*4+f*9);
     $('#tgSum').textContent=!(p||c||f)?'':!k?`These add up to ${fmtKcal(tot)} kcal.`:Math.abs(tot-k)<=Math.max(50,k*0.05)?`These add up to ${fmtKcal(tot)} kcal, close to your target.`:`These add up to ${fmtKcal(tot)} kcal, ${tot>k?'more':'less'} than your ${fmtKcal(k)} kcal target.`;};
   ['tgK','tgP','tgC','tgF'].forEach(id=>$('#'+id).addEventListener('input',sum));sum();
-  $('#tgBack').onclick=()=>{const f=window.targetsFrom||'settings';window.targetsFrom=null;go(f);};
+  $('#tgBack').onclick=()=>go(window.targetsFrom||'settings');
+  if(window.targetsFrom==='plan')$('#tgBack').setAttribute('aria-label','Back to coaching notes');
   const rc=$('#tgRecalc');if(rc)rc.onclick=()=>{const t=nutritionTargets(PROFILE);$('#tgK').value=t.kcal;$('#tgKT').value=t.kcalTrain||'';$('#tgP').value=t.protein;$('#tgC').value=t.carbs;$('#tgF').value=t.fat;if(t.goalWeight)$('#tgGW').value=t.goalWeight;sum();toast('Worked out again. Tap Save targets to keep them');};
   $('#view-targets .tgform').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();$('#tgSave').click();}});
   $('#tgSave').onclick=async()=>{const k=num('tgK');if(!(k>=800&&k<=6000)){const e=$('#tgErr'),i=$('#tgK');e.textContent='Enter a number between 800 and 6000';e.classList.remove('hidden');i.setAttribute('aria-invalid','true');i.setAttribute('aria-describedby','tgErr');i.focus();return;}
     const n=(id,d)=>{const x=num(id);return x>0?x:d;};
     SET.targets={kcal:Math.round(k),protein:Math.round(n('tgP',0)),carbs:Math.round(n('tgC',0)),fat:Math.round(n('tgF',0)),kcalTrain:num('tgKT')>0?Math.round(num('tgKT')):null};
     SET.startWeight=n('tgSW',SET.startWeight);SET.goalWeight=n('tgGW',SET.goalWeight);
-    await saveSettings();syncSoon();toast('Targets saved');go('settings');};
+    await saveSettings();syncSoon();toast('Targets saved');go(window.targetsFrom||'settings');};
 }
 async function exportData(){
   const data={version:1,exportedAt:new Date().toISOString(),
