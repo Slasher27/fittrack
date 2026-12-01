@@ -590,6 +590,10 @@ narrow phone screen.
   `.histfold`). `FOODTRAY` is the plate: "+" adds a serving, the name opens `logFoodModal` ("Add to plate" on Food, logs
   directly elsewhere), `plateModal()` logs it (`trayAdd`). `foodMeal` is reset when Food is entered other than via
   `[data-addfood]`. Search helpers: `foodNorm` (synonyms, plurals), `foodParseQ` (amount → `foodQtyHint`).
+- **Ready-made plans (2026-12-01).** `READY_PLANS` + `readyModal`/`renderReady`/`readyAdd` in app/plans.js; Train's
+  "New plan" and setup's "Choose a ready-made plan" open them. Every exercise swap in the app goes through
+  `pickSwap(c, usedInDay)` + `swapExTo(e, alt)` (app/library.js): same movement first, no repeats in a day, no
+  advanced moves, side/metric/reps/rest follow the new exercise. Never alias `DEFAULT_PROGRAM` into a plan: clone it.
 - **Foods can be `hidden:true`** (kept for old meals/recipes, never offered in lists or pickers). Never delete seed
   foods to "merge" them: a tombstone spreads to devices whose meals still use them. Show targets through
   `exTargetText()` (it says "max reps"); `exTargetRaw()` is the stored wording.

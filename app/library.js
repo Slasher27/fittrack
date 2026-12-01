@@ -173,7 +173,7 @@ async function libAddTo(id,ref){
    is one tap away for judgement calls. Shown on My gym and on the main plan's screen; Train carries a one-line pointer. */
 function planAffected(){
   const out=[];
-  for(const[k,d]of Object.entries(PROG.days||{}))d.ex.forEach((e,i)=>{const c=exFind(e.name);if(c&&!exAvailable(c)){const alt=exAlternatives(c,6).find(a=>exAvailable(a))||null;out.push({dayKey:k,idx:i,ex:e,cat:c,missing:exMissing(c),alt});}});
+  for(const[k,d]of Object.entries(PROG.days||{})){const used=new Set(d.ex.map(e=>exIdOf(e.name)));d.ex.forEach((e,i)=>{const c=exFind(e.name);if(c&&!exAvailable(c)){const alt=pickSwap(c,used);if(alt)used.add(alt.id);out.push({dayKey:k,idx:i,ex:e,cat:c,missing:exMissing(c),alt});}});}
   return out;
 }
 function renderAdaptCard(targetSel){
@@ -186,15 +186,22 @@ function renderAdaptCard(targetSel){
     <ul>${aff.map(a=>`<li><b>${esc(a.ex.name)}</b> <span class="muted">(${esc(planDayCount(PROG)>1?dayName(PROG.days[a.dayKey].title)+', ':'')}needs ${esc(a.missing.join(', '))})</span>${a.alt?` → <b>${esc(a.alt.name)}</b>`:' → no fitting alternative found'}</li>`).join('')}</ul>
     <div class="kitwarn-b"><button type="button" class="btn-quiet" data-adaptapply ${aff.some(a=>a.alt)?'':'disabled'}>Apply swaps</button><button type="button" class="btn-quiet" data-adaptcoach>Ask the coach</button>${open?'':`<button type="button" class="btn-quiet" id="kitGym">Open My gym</button>`}</div></details>`;
 }
-function swapExTo(e,alt){ // one exercise becomes another: sets and rest kept; side and reps/seconds follow the new one (My gym + ready-made plans)
-  e.name=alt.name;e.perSide=!!alt.unilateral;delete e.type;
-  if(alt.metric==='time'&&e.mode!=='time'){e.mode='time';e.tgt={sets:(e.tgt&&e.tgt.sets)||3,secs:40};}
-  else if(alt.metric!=='time'&&e.mode==='time'){e.mode='reps';e.tgt={sets:(e.tgt&&e.tgt.sets)||3,reps:{min:8,max:12}};}
+const SWAP_HARD=/handstand|archer|pistol|shrimp|nordic|dragon|crow|skin the cat|sissy|planche|muscle-up|one-arm/i; // never swapped in on someone's behalf
+function pickSwap(c,used){ // the closest exercise this gym can do: same movement, then same kind (reps or seconds), simplest name; never a repeat in the day
+  return exAlternatives(c,999).filter(a=>exAvailable(a)&&!(used&&used.has(a.id))&&!SWAP_HARD.test(a.name))
+    .sort((a,b)=>((b.pattern===c.pattern)-(a.pattern===c.pattern))*4+((b.metric===c.metric)-(a.metric===c.metric))*2+(exKey(a.name).split(' ').length-exKey(b.name).split(' ').length)*0.1)[0]||null;}
+function swapExTo(e,alt){ // one exercise becomes another: sets kept; side, reps/seconds and (when they no longer fit) reps and rest follow the new one
+  const was=e.mode||'reps';e.name=alt.name;e.perSide=!!alt.unilateral;delete e.type;
+  const sets=(e.tgt&&e.tgt.sets)||3;
+  if(alt.metric==='time'&&was!=='time'){e.mode='time';e.tgt={sets,secs:40};e.rest=alt.defaultRest;}
+  else if(alt.metric!=='time'&&was==='time'){e.mode='reps';e.tgt={sets,reps:{min:8,max:12}};e.rest=alt.defaultRest;}
+  if(/^bw/.test(alt.loadType||'')&&e.tgt&&e.tgt.reps&&e.tgt.reps!=='amrap'){ // bodyweight: 10–15 reps, never a barbell 5 or a swing's 20
+    if(e.tgt.reps.max<=8||e.tgt.reps.max>15)e.tgt.reps={min:10,max:15};if(e.rest>alt.defaultRest)e.rest=alt.defaultRest;}
   e.target=targetLabel(e.tgt,e.perSide?sideWord(alt):false);}
 async function applyAdaptSwaps(){
   const aff=planAffected().filter(a=>a.alt);if(!aff.length)return;
   const lines=aff.map(a=>`${a.ex.name} → ${a.alt.name}`);
-  if(!await uiConfirm(`Swap ${aff.length} exercise${aff.length>1?'s':''} for what your gym can do?\n\n${lines.join('\n')}\n\nSets, reps and rest are kept.`,{ok:'Swap exercises'}))return;
+  if(!await uiConfirm(`Swap ${aff.length} exercise${aff.length>1?'s':''} for what your gym can do?\n\n${lines.join('\n')}\n\nSets are kept; reps and rest change where the new exercise needs it.`,{ok:'Swap exercises'}))return;
   for(const a of aff)swapExTo(PROG.days[a.dayKey].ex[a.idx],a.alt);
   await saveProgram();toast('Plan adapted to your kit');
   renderAdaptCard('#gymAdapt');planRefresh();if(curView==='gym'){const h=$('#gymAdapt .scr-h');if(h){h.tabIndex=-1;h.focus();}} // whichever plan screen is open repaints from the stored plan

@@ -57,7 +57,7 @@ async function fresh(b,email){const ctx=await b.newContext({viewport:{width:390,
  await q.waitForSelector('#obDefault');
  // she has no barbell/rack: clear kit so the shared plan flags issues
  await q.evaluate(async()=>{EQUIP.bars=[];EQUIP.plates=[];EQUIP.gear=['pull-up bar'];await idbPut('kv',{k:'equipment',v:EQUIP});});
- await q.click('#obDefault');await q.waitForSelector('#shAdd',{timeout:8000});
+ await q.click('#obDefault');await q.waitForSelector('#modalRoot [data-readyplan]');await q.evaluate(()=>closeModal());await q.waitForSelector('#shAdd',{timeout:8000});
  const offer=await q.textContent('#modalRoot');
  ok(/owner@x\.com/.test(offer)&&/Default plan/.test(offer),'offer names the sender and the plan');
  ok(/Needs kit you don’t have/.test(offer)&&/Back Squat/.test(offer),'kit mismatch flagged in the offer');

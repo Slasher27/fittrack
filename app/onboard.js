@@ -245,12 +245,9 @@ async function adoptDefaultPlan(){
   // keep whatever plan is active (fresh devices already have plan-default); make sure it exists
   if(!PLANS.length){await loadProgram();}
   // the starter plan is the owner's barbell plan: swap what this person's kit can't do (sets, reps and rest kept)
-  const aff=(typeof planAffected==='function'?planAffected():[]).filter(a=>a.alt);
-  for(const a of aff)swapExTo(PROG.days[a.dayKey].ex[a.idx],a.alt);
-  if(aff.length)await saveProgram();
-  finishToApp('train');readyModal(); // a fitted plan is in place either way; they pick from the ready-made list
+  finishToApp('train');readyModal(); // they pick from the ready-made list; nothing is saved until they do (closing it keeps the starter plan as it is)
 }
-function finishToApp(view){OB.gen=null;document.body.classList.remove('ob-mode');go(view||'coach');renderCoachTab();setTimeout(()=>{if(typeof checkPlanShares==='function')checkPlanShares();},600);}
+function finishToApp(view){OB.gen=null;document.body.classList.remove('ob-mode');go(view||'coach');renderCoachTab();setTimeout(()=>{if(typeof checkPlanShares!=='function')return;const m=$('#modalRoot .modal');if(!m){checkPlanShares();return;}const od=m.onDismiss;m.onDismiss=()=>{if(od)od();setTimeout(checkPlanShares,300);};},600);} // a shared plan waits until the ready-made list is closed
 async function generatePlan(note){
   const out=$('#obGenOut'),token=OB.genToken=uid(),gb=$('#obGen');gb.disabled=true;gb.textContent='Making your plan\u2026';
   out.innerHTML='<p class="scr-note">This takes 20 to 60 seconds. <button type="button" class="linkbtn" id="obGenStop">Stop</button></p>';

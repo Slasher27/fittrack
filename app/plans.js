@@ -304,7 +304,7 @@ const READY_PLANS=[
 ];
 let readyOpen=null;
 // ticked only when this would be their first plan of their own, and never for a rest-day plan
-function readyMainDefault(rp){return rp.id!=='mobility'&&!PLANS.some(p=>p.source&&p.source!=='seed'&&!/^plan-(default|legacy)$/.test(p.id));}
+function readyMainDefault(rp){return rp.id!=='mobility'&&!PLANS.some(p=>p.up||(p.source&&p.source!=='seed'&&!/^plan-(default|legacy)$/.test(p.id)));} // a seed plan they've edited counts as theirs
 // a ready-made plan's days, fitted to your gym: [{key,title,ex:[…]}], plus the swaps made and anything still missing
 function readyBuild(rp){
   const src=rp.days?Object.entries(rp.days).map(([k,[title,list]])=>({key:k,title,ex:list.map(([name,target,rest])=>{const e={name,target,rest,...(/\d+\s*s$/.test(target)?{mode:'time'}:{})};normalizeTarget(e);return e;})})) // fresh copies, so normalising here is safe
@@ -314,27 +314,27 @@ function readyBuild(rp){
     for(const e of d.ex){const c=exFind(e.name);if(!c||e.mode==='rounds')continue;
       if((c.equipment||[]).some(t=>t!=='none'))needsKit=true;
       if(exAvailable(c))continue;
-      const alt=exAlternatives(c,16).filter(a=>exAvailable(a)&&!used.has(a.id)&&!READY_HARD.test(a.name)).sort((a,b)=>((b.pattern===c.pattern)-(a.pattern===c.pattern))*2+((b.metric===c.metric)-(a.metric===c.metric)))[0]; // same movement, then same kind (reps/seconds); never an advanced move
-      if(alt){swaps.push({from:exDisplay(c.name),to:exDisplay(alt.name),kit:exMissing(c)});e.swappedFrom=c.name;swapExTo(e,alt);used.add(alt.id);
-        if(/^bw/.test(alt.loadType||'')&&e.tgt&&e.tgt.reps&&e.tgt.reps.max<8){e.tgt.reps={min:10,max:15};e.target=targetLabel(e.tgt,e.perSide?sideWord(alt):false);}} // bodyweight: higher reps than a barbell 5 × 5
+      const alt=pickSwap(c,used);
+      if(alt){swaps.push({from:exDisplay(c.name),to:exDisplay(alt.name),kit:exMissing(c)});e.swappedFrom=c.name;swapExTo(e,alt);used.add(alt.id);}
       else{missing.push(exDisplay(c.name));e.needs=exMissing(c);}}}
   const seen=new Set();
   const total=src.reduce((n,d)=>n+d.ex.length,0),needKit=[...new Set(src.flatMap(d=>d.ex.flatMap(e=>e.needs||[])))];
   return{days:src,swaps:swaps.filter(x=>{const k=x.from+'>'+x.to;return !seen.has(k)&&seen.add(k);}),swapCount:swaps.length,missing:[...new Set(missing)],missingCount:missing.length,needKit,total,needsKit};
 }
-const READY_HARD=/handstand|archer|pistol|shrimp|nordic|dragon|crow|skin the cat|sissy|planche|muscle-up|one-arm/i; // never swapped in for a beginner
 const kitWords=ks=>gymListL([...new Set(ks)].map(k=>(typeof KIT_PLAIN!=='undefined'&&KIT_PLAIN[k])||k.replace(/-/g,' ')));
 function readyFitText(b){
   const n=b.swapCount,m=b.missingCount,parts=[];
   if(m)parts.push(`Needs ${kitWords(b.needKit)} for ${m} exercise${m===1?'':'s'}`);
   if(n)parts.push(`${n} swapped for you`);
-  if(!parts.length)return{t:b.needsKit?'Your gym can do all of it':'Nothing needed',warn:false,score:0};
-  return{t:parts.join(' · ')+((n+m)*2>b.total?'. Most of it doesn’t suit your gym':''),warn:true,score:n+m*3};
+  if(!parts.length)return{t:b.needsKit?'Your gym can do all of it':'Nothing needed',warn:false,score:0,kit:b.needsKit?1:0};
+  return{t:parts.join(' · ')+((n+m)*2>b.total?'. Most of it doesn’t suit your gym':''),warn:true,score:n+m*3,kit:b.needsKit?1:0};
 }
+function readyBest(list){const c=list.filter(x=>x.rp.id!=='mobility');if(c.every(x=>x.f.score===c[0].f.score))return null; // all equal: no tag
+  return c.slice().sort((a,b)=>a.f.score-b.f.score||(b.f.kit-a.f.kit))[0];}
 function readyModal(){
   const CHEV='<span class="chev" aria-hidden="true">›</span>';
   openModal(`${shHead('New plan','Start from a ready-made plan. You get your own copy to change.')}
-    <div class="rowlist">${READY_PLANS.map(rp=>({rp,f:readyFitText(readyBuild(rp))})).map((x,i,a)=>({...x,best:a.every(y=>y.f.score>=x.f.score)&&a.some(y=>y.f.score>x.f.score)})).map(({rp,f,best})=>{const have=PLANS.some(p=>p.readyId===rp.id);
+    <div class="rowlist">${READY_PLANS.map(rp=>({rp,f:readyFitText(readyBuild(rp))})).map((x,i,a)=>({...x,best:x===readyBest(a)})).map(({rp,f,best})=>{const have=PLANS.some(p=>p.readyId===rp.id);
       return `<button type="button" class="rowitem strow rowtap" data-readyplan="${rp.id}"><span class="rowmain"><span class="rowt">${esc(rp.name)}${best?' <span class="tagpill">Best fit for your gym</span>':''}</span><span class="rows">${esc(rp.freq)} · about ${rp.mins} min${have?' · you have this one':''}</span><span class="rows${f.warn?' readywarn':''}">${f.warn?'<svg class="ic-s" aria-hidden="true"><use href="#i-alert"/></svg> ':''}${esc(f.t)}</span></span>${CHEV}</button>`;}).join('')}</div>
     <div class="sh-links"><button type="button" class="linkbtn" data-planempty>Start an empty plan</button>${coachAvailable()?`<button type="button" class="linkbtn" data-planaskcoach>Ask the coach to build one</button>`:''}</div>`);
 }
@@ -346,7 +346,7 @@ function renderReady(){
     :foodFold(esc(dayName(d.title)),`${d.ex.length} exercises`,`<div class="rowlist">${d.ex.map(exRow).join('')}</div>`);
   root.innerHTML=`<h2 class="notes-h" id="readyH" tabindex="-1">${esc(rp.name)}</h2>
     <p class="ms-lead">${esc(rp.desc)} ${esc(rp.freq)}, about ${rp.mins} minutes.</p>
-    ${b.swaps.length||b.missing.length?`<div class="note-box"><svg class="ic-s" aria-hidden="true"><use href="#i-info"/></svg><div><b>${b.missing.length?'Some kit is missing':'Fitted to your gym'}</b><span>${b.swaps.length&&b.swaps.length<=3?b.swaps.map(x=>`${esc(x.from)} becomes ${esc(x.to)}`).join('. ')+'. ':b.swaps.length?`${b.swapCount} exercises swapped for ones your gym can do, marked below. `:''}${b.missing.length?`${b.missingCount} need${b.missingCount===1?'s':''} ${esc(kitWords(b.needKit))}: add it in My gym, or swap them after adding.`:''}</span></div></div>`:''}
+    ${b.swaps.length||b.missing.length?`<div class="note-box"><svg class="ic-s" aria-hidden="true"><use href="#i-info"/></svg><div><b>${b.missing.length?'Some kit is missing':'Fitted to your gym'}</b><span>${b.swaps.length&&b.swaps.length<=3?b.swaps.map(x=>`${esc(x.from)} becomes ${esc(x.to)}`).join('. ')+'. ':b.swaps.length?`${b.swapCount} exercises swapped for ones your gym can do, marked below. `:''}${b.missing.length?`${b.missingCount} need${b.missingCount===1?'s':''} ${esc(kitWords(b.needKit))}: add ${b.needKit.length>1?'them':'it'} in My gym, or swap them after adding.`:''}</span></div></div>`:''}
     <div class="readydays">${b.days.map(day).join('')}</div>
     ${PLANS.some(p=>p.readyId===rp.id)?`<p class="ms-empty">You already have this plan. Adding it again makes a second copy.</p>`:''}
     <label class="checkrow"><input type="checkbox" id="readyMain"${readyMainDefault(rp)?' checked':''}>Make it my main plan</label>
@@ -360,6 +360,6 @@ async function readyAdd(){
   for(const d of b.days){for(const e of d.ex){delete e.swappedFrom;normalizeTarget(e);}days[d.key]={title:d.title,ex:d.ex};}
   const n=PLANS.filter(x=>x.readyId===rp.id).length,p={id:'plan-'+uid(),name:n?`${rp.name} (${n+1})`:rp.name,description:rp.desc,days,schedule:{},source:'ready',readyId:rp.id,createdAt:Date.now()};
   await idbPut('plans',p);await loadProgram();if(main)await setActivePlan(p.id);
-  readyOpen=null;await go('train');toast(main?`Now following ${p.name}`:`Added ${p.name} to your plans`);setTimeout(()=>{const r=$(`#plList [data-plan="${p.id}"]`);if(r)r.focus();},150);
+  readyOpen=null;await go('train');toast(main?`Now following ${p.name}`:`Added ${p.name} to your plans`);setTimeout(()=>{const r=$(`#plList [data-plan="${p.id}"]`);if(r){const d=r.closest('details');if(d)d.open=true;r.focus();}},150);
   }catch(e){btn.disabled=false;toast('That didn’t save. Try again');}
 }
