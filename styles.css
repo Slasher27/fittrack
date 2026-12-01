@@ -1065,3 +1065,23 @@ button.strow{border-bottom:1px solid var(--line)}
 .stend .linkbtn{margin-left:calc(var(--sp-1) * -1)}
 .sh-amt.small .sh-unit{font-size:var(--fs-caption);color:var(--muted)}
 .dlg .btnrow .btn-quiet{min-height:48px;width:100%}
+
+/* ---------- WEIGHT (rebuilt 2026-12-01) ---------- */
+#bodyTop{margin-top:var(--sp-5)}
+.bodybig{display:flex;align-items:baseline;gap:var(--sp-2)}
+.bodybig b{font-family:var(--font-display);font-size:64px;line-height:1}
+.bodybig span{font-size:var(--fs-lg);font-weight:600;color:var(--muted)}
+.bodysince{margin-top:var(--sp-1)}
+.bodyempty-t{margin:var(--sp-3) 0 0;font-size:var(--fs-xl)}
+#bodyChart{margin-top:var(--sp-5)}
+.bodyrange{border:0;margin:0 0 var(--sp-3);padding:0;min-width:0}
+.bodyrange .sh-mealbtns button{min-height:44px}
+.bodyfig{margin:0}
+.bodyfig canvas{width:100%;height:auto;display:block}
+.bodyfig figcaption{margin-top:var(--sp-2)}
+.bodygo{width:100%;min-height:56px;margin-top:var(--sp-5)}
+.bodyphotos{margin-top:var(--sp-5);border-top:1px solid var(--line)}
+.bodyphotos .rowic{flex:none;color:var(--muted)}
+#bodyHist{margin-top:var(--sp-5)}
+.bodyrow .rowk{flex:none;font-weight:700;font-size:var(--fs-body)}
+#bodyHist .linkbtn{margin-top:var(--sp-2)}

@@ -78,7 +78,7 @@ document.addEventListener('click',async e=>{
     for(const en of prev)await idbPut('log',{...en,id:uid(),date:curDate,ts:Date.now()});
     buzz();toast(`Copied ${prev.length} item${prev.length>1?'s':''} from ${niceDate(prevDay)}`);renderToday();return;}
   const cr=t.closest('[data-crange]');if(cr){chartRange=+cr.dataset.crange;
-    $$('[data-crange]').forEach(b=>b.classList.toggle('on',b===cr));renderBody();return;}
+    renderBody();return;}
   const eme=t.closest('[data-editmeas]');if(eme){addMeasureModal(eme.dataset.editmeas);return;}
   const dme=t.closest('[data-delmeas]');if(dme){if(await uiConfirm('Delete this measurement?',{ok:'Delete',danger:true})){await idbDel('measurements',dme.dataset.delmeas);renderBody();}return;}
   const ph=t.closest('[data-photo]');if(ph){viewPhotoModal(ph.dataset.photo);return;}
@@ -174,7 +174,7 @@ document.addEventListener('click',async e=>{
   if(t.closest('#addFoodBtn')){addFoodModal();return;}
   if(t.closest('#addRecipeBtn')){recipeModal();return;}
   if(t.closest('#addMealBtn')){buildMealModal();return;}
-  if(t.closest('#addMeasureBtn')){addMeasureModal();return;}
+  if(t.closest('#addMeasureBtn')){weighInToday();return;}
   if(t.closest('#addPhotoBtn')){addPhotoModal();return;}
 });
 $('#dtlInput').addEventListener('input',()=>{if(curView==='food')renderFood();}); // the box is also the search

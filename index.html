@@ -113,23 +113,26 @@
 </div>
 
 <!-- BODY -->
-<div class="view hidden" id="view-body">
-  <div class="subhead"><button class="iconbtn" data-nav="today" aria-label="Back to Home" title="Back to Home"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt">Weight</h2><button class="pillbtn" data-nav="photos"><svg class="ic-s" aria-hidden="true"><use href="#i-camera"/></svg>Photos</button></div>
-  <div class="card" id="bodyStats"></div>
-  <div class="card">
-    <div class="seg" style="max-width:240px;margin-bottom:10px">
-      <button data-crange="30">30d</button>
-      <button data-crange="90" class="on">90d</button>
-      <button data-crange="0">All</button>
-    </div>
-    <div style="position:relative">
-      <canvas id="weightChart" width="600" height="240" role="img" aria-label="Bodyweight trend line chart with 7-day average and goal line"></canvas>
-      <div id="chartTip" class="charttip hidden"></div>
-    </div>
-    <div class="center xs muted" style="margin-top:6px">dots = weigh-ins · bright line = 7-day average · tap a point for details</div>
+<div class="view hidden scr" id="view-body">
+  <div class="subhead"><button class="iconbtn" data-nav="today" aria-label="Back to Home" title="Back to Home"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt">Weight</h2></div>
+  <div id="bodyTop"></div>
+  <div id="bodyChart">
+    <fieldset class="bodyrange"><legend class="sr-only">Show</legend><div class="sh-mealbtns three">
+      <button type="button" data-crange="30" aria-pressed="false">1 month</button>
+      <button type="button" data-crange="90" aria-pressed="true">3 months</button>
+      <button type="button" data-crange="0" aria-pressed="false">Everything</button>
+    </div></fieldset>
+    <figure class="bodyfig">
+      <div style="position:relative">
+        <canvas id="weightChart" width="600" height="240" role="img" aria-label="Your weight over time, with the average and your goal"></canvas>
+        <div id="chartTip" class="charttip hidden"></div>
+      </div>
+      <figcaption class="scr-note">Dots are your weigh-ins, the line is the average that smooths out daily ups and downs. Tap a dot for its date.</figcaption>
+    </figure>
   </div>
-  <button class="btn" id="addMeasureBtn" style="margin-bottom:14px">+ Add measurement</button>
-  <div id="measureList"></div>
+  <button type="button" class="btn bodygo" id="addMeasureBtn">Weigh in</button>
+  <div id="bodyPhotos"></div>
+  <section id="bodyHist"><h3 class="scr-h">History</h3><div id="measureList"></div></section>
 </div>
 
 <!-- PHOTOS -->

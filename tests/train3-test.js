@@ -45,7 +45,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  ok(/New personal best · heaviest ever: 65 kg × 5/.test(await p.textContent('#view-session [data-prline="0"]')),'PB line text');
  await p.click('#view-session .sets [data-setedit="0"]');await p.fill('#view-session .setrow.active input[data-f="weight"]','60');await p.click('[data-setdone]');await wt(250);
  ok(await p.$eval('#view-session [data-ex="0"] .sets .setrow:nth-child(1)',r=>r.classList.contains('done')&&!r.classList.contains('pr')),'tapping a done set reopens it; PB flag goes when the value drops');
- await p.click('#view-session .sets [data-setedit="0"]');await p.fill('#view-session .setrow.active input[data-f="reps"]','7');await p.click('[data-setdone]');await wt(250);
+ await p.click('#view-session .sets [data-setedit="0"]');await p.fill('#view-session .setrow.active input[data-f="reps"]','7');await wt(400);await p.click('[data-setdone]');await wt(250);
  ok(await p.$eval('#view-session [data-ex="0"] .sets .setrow:nth-child(1)',r=>r.classList.contains('pr')),'60×7 = rep PB at that weight');
  await p.click('#sesFinish');await wt(600);
  const w2=await p.evaluate(()=>idbGetAll('workouts').then(a=>a.sort((x,y)=>x.date<y.date?1:-1)[0]));

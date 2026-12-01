@@ -1,26 +1,43 @@
-/* ============================ BODY ============================ */
+/* ============================ WEIGHT (rebuilt 2026-12-01 from the approved design) ============================
+   One big number and a sentence, the chart, ONE "Weigh in" button, a photos row, history as plain rows
+   (tap one to change or remove it). */
+let bodyShowAll=false;
+const kgTxt=n=>(Math.round(n*10)/10).toFixed(1);
 async function renderBody(){
-  const list=(await idbGetAll('measurements')).sort((a,b)=>a.date<b.date?1:-1);
-  const withW=list.filter(m=>m.weight!=null);
-  const latest=withW[0];
-  // weekly average (last 7 days)
-  const now=new Date();const wk=withW.filter(m=>(now-parseD(m.date))/864e5<=7);
-  const avg=wk.length?wk.reduce((s,m)=>s+m.weight,0)/wk.length:null;
-  const goal=SET.goalWeight;
-  let stat='';
-  if(latest){
-    const start=SET.startWeight;const change=latest.weight-start;
-    stat=`<div class="row between" style="text-align:center">
-      <div style="flex:1"><div class="xs muted b">LATEST</div><div style="font-size:var(--fs-xl);font-weight:800">${latest.weight}<span class="sm muted"> kg</span></div></div>
-      <div style="flex:1"><div class="xs muted b">7-DAY AVG</div><div style="font-size:var(--fs-xl);font-weight:800;color:var(--brand)">${avg?avg.toFixed(1):'–'}<span class="sm muted"> kg</span></div></div>
-      <div style="flex:1"><div class="xs muted b">TO GOAL</div><div style="font-size:var(--fs-xl);font-weight:800">${(latest.weight-goal).toFixed(1)}<span class="sm muted"> kg</span></div></div>
-    </div><div class="center sm muted" style="margin-top:8px">Since start (${start} kg): <b style="color:${change<=0?'var(--good)':'var(--ink)'}">${change>0?'+':''}${change.toFixed(1)} kg</b> · Goal ${goal} kg</div>`;
-  } else stat=`<div class="empty" style="padding:14px"><span class="ic">⚖️</span>No measurements yet.</div>`;
-  $('#bodyStats').innerHTML=stat;
-  drawWeightChart(withW.slice().reverse());
-  // list
-  $('#measureList').innerHTML=list.length?list.map(m=>`<div class="card" style="padding:12px 14px"><div class="row between"><div><b>${niceDate(m.date)}</b> <span class="sm muted">${parseD(m.date).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}</span></div><div class="row" style="gap:7px"><button class="pillbtn" data-editmeas="${m.id}" aria-label="Edit measurement">✎</button><button class="pillbtn" data-delmeas="${m.id}" aria-label="Delete measurement">✕</button></div></div><div class="sm" style="margin-top:4px">${[m.weight!=null?`⚖️ ${m.weight} kg`:'',m.waist?`📏 waist ${m.waist} cm`:'',m.chest?`chest ${m.chest}`:'',m.arm?`arm ${m.arm}`:'',m.thigh?`thigh ${m.thigh}`:''].filter(Boolean).join(' · ')}</div>${m.notes?`<div class="sm muted" style="margin-top:3px">“${esc(m.notes)}”</div>`:''}</div>`).join(''):'';
+  const list=(await idbGetAll('measurements')).sort((a,b)=>a.date<b.date?1:(a.date>b.date?-1:(b.ts||0)-(a.ts||0)));
+  const withW=list.filter(m=>m.weight!=null&&m.weight!=='');
+  const latest=withW[0],goal=+SET.goalWeight||0,start=+SET.startWeight||0;
+  const photos=await idbGetAll('photos'),lastPhoto=photos.map(p=>p.date).sort().pop();
+  const camIcon='<svg class="ic-s rowic" aria-hidden="true"><use href="#i-camera"/></svg>';
+  const daysAgo=d=>{const n=Math.round((parseD(todayStr())-parseD(d))/864e5);return n<=0?'today':n===1?'yesterday':`${n} days ago`;};
+  $('#bodyPhotos').innerHTML=`<div class="rowlist bodyphotos"><button type="button" class="rowitem strow rowtap" data-nav="photos">${camIcon}<span class="rowmain"><span class="rowt">Progress photos</span><span class="rows">${photos.length?`${photos.length} photo${photos.length===1?'':'s'} · last one ${daysAgo(lastPhoto)}`:'Photos show changes the scale misses'}</span></span><svg class="ic-s chev" aria-hidden="true"><use href="#i-next"/></svg></button></div>`;
+  $('#bodyChart').classList.toggle('hidden',!latest);$('#bodyHist').classList.toggle('hidden',!list.length);
+  if(!latest){
+    $('#bodyTop').innerHTML=`<h3 class="bodyempty-t">No weigh-ins yet</h3><p class="ob-lead">Weigh yourself first thing in the morning, after the toilet and before eating, a few times a week. Daily weight goes up and down with water and food, so the app shows you the average trend, not single days.</p>`;
+  } else {
+    const w=+latest.weight;
+    // this week: today's weight against the last weigh-in from a week or more ago
+    const wkAgo=dstr(new Date(parseD(latest.date).getTime()-7*864e5)),prev=withW.find(m=>m.date<=wkAgo);
+    const wk=prev?Math.round((w-prev.weight)*10)/10:null;
+    const wkTxt=wk==null?'':Math.abs(wk)<0.1?'About the same as a week ago.':`${kgTxt(Math.abs(wk))} kg ${wk<0?'down':'up'} on a week ago.`;
+    const toGo=goal?Math.round((w-goal)*10)/10:null;
+    const goalTxt=toGo==null?'':Math.abs(toGo)<0.3?`You are at your goal of ${kgTxt(goal)} kg.`:`${kgTxt(Math.abs(toGo))} kg to go to ${kgTxt(goal)} kg.`;
+    const since=start?Math.round((w-start)*10)/10:null;
+    $('#bodyTop').innerHTML=`<div class="bodybig"><b>${kgTxt(w)}</b><span>kg</span></div>
+      <p class="ob-lead">${[wkTxt,goalTxt].filter(Boolean).join(' ')||'Keep weighing in to see your trend.'}</p>
+      <p class="scr-note bodysince">${esc(niceDate(latest.date))}${since!=null&&Math.abs(since)>=0.1?` · ${kgTxt(Math.abs(since))} kg ${since<0?'down':'up'} since you started at ${kgTxt(start)} kg`:''}</p>`;
+  }
+  $$('#bodyChart [data-crange]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.crange===chartRange));
+  if(latest)drawWeightChart(withW.slice().reverse());
+  const extra=m=>{const parts=[];for(const[k,l]of[['waist','Waist'],['chest','Chest'],['arm','Arm'],['thigh','Thigh']])if(m[k])parts.push(`${l} ${esc(String(m[k]))} cm`);if(m.notes)parts.push(`“${esc(m.notes)}”`);return parts.join(' · ');};
+  const shown=bodyShowAll?list:list.slice(0,6);
+  $('#measureList').innerHTML=list.length?`<div class="rowlist">${shown.map(m=>{const x=extra(m);
+    return `<button type="button" class="rowitem strow rowtap bodyrow" data-editmeas="${esc(m.id)}" aria-label="${esc(niceDate(m.date))}${m.weight!=null&&m.weight!==''?`, ${kgTxt(+m.weight)} kg`:''}. Tap to change"><span class="rowmain"><span class="rowt">${esc(niceDate(m.date))}</span>${x?`<span class="rows">${x}</span>`:''}</span><span class="rowk">${m.weight!=null&&m.weight!==''?`${kgTxt(+m.weight)} kg`:'–'}</span></button>`;}).join('')}</div>`
+    +(list.length>6?`<button type="button" class="linkbtn" id="bodyMore">${bodyShowAll?'Show fewer':`Show all ${list.length}`}</button>`:''):'';
+  const more=$('#bodyMore');if(more)more.onclick=()=>{bodyShowAll=!bodyShowAll;renderBody();};
 }
+/* "Weigh in" on this screen is always for today: today's weigh-in opens to change, otherwise a new one */
+async function weighInToday(){const m=(await idbByDate('measurements',todayStr()))[0];addMeasureModal(m?m.id:undefined,todayStr());}
 let chartPts=[]; // css-pixel positions of drawn weigh-ins, for the tap tooltip
 function drawWeightChart(data){
   const cv=$('#weightChart'),ctx=cv.getContext('2d');const W=cv.width=cv.clientWidth*2,H=cv.height=480;
@@ -39,10 +56,10 @@ function drawWeightChart(data){
   const X=t=>pad+(maxX===minX?0.5:(t-minX)/(maxX-minX))*(W-pad*1.4);
   const Y=w=>pad*0.5+(1-(w-minW)/(maxW-minW))*(H-pad*1.6);
   // goal line
-  ctx.strokeStyle=cssVar('--c');ctx.setLineDash([8,8]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(pad,Y(SET.goalWeight));ctx.lineTo(W-pad*0.4,Y(SET.goalWeight));ctx.stroke();ctx.setLineDash([]);
-  ctx.fillStyle=cssVar('--c');ctx.font='bold 20px sans-serif';ctx.textAlign='left';ctx.fillText('Goal '+SET.goalWeight+'kg',pad+4,Y(SET.goalWeight)-8);
+  ctx.strokeStyle=cssVar('--ink');ctx.setLineDash([8,8]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(pad,Y(SET.goalWeight));ctx.lineTo(W-pad*0.4,Y(SET.goalWeight));ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle=cssVar('--ink');ctx.font='bold 28px sans-serif';ctx.textAlign='left';ctx.fillText('Goal '+SET.goalWeight+' kg',pad+4,Y(SET.goalWeight)-8);
   // axis labels
-  ctx.fillStyle=cssVar('--muted');ctx.font='20px sans-serif';ctx.textAlign='right';
+  ctx.fillStyle=cssVar('--muted');ctx.font='28px sans-serif';ctx.textAlign='right';
   ctx.fillText(maxW.toFixed(1),pad-8,Y(maxW)+6);ctx.fillText(minW.toFixed(1),pad-8,Y(minW)+6);
   // raw weigh-ins: quiet line + dots
   ctx.strokeStyle=cssVar('--line2');ctx.lineWidth=2;ctx.beginPath();
@@ -52,7 +69,7 @@ function drawWeightChart(data){
     ctx.beginPath();ctx.arc(x,y,4.5,0,7);ctx.fill();
     chartPts.push({cssX:x/2,cssY:y/2,date:p.date,weight:p.weight});});
   // 7-day average: the bright volt line
-  ctx.strokeStyle=cssVar('--brand');ctx.lineWidth=4;ctx.shadowColor=cssVar('--brand');ctx.shadowBlur=10;ctx.beginPath();
+  ctx.strokeStyle=cssVar('--brand');ctx.lineWidth=5;ctx.beginPath();
   avg.forEach((p,i)=>{const x=X(parseD(p.date).getTime()),y=Y(p.weight);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();
   ctx.shadowBlur=0;
 }
@@ -72,7 +89,8 @@ async function addMeasureModal(editId,date){
       <div class="sh-grid">${fld('msWa','Waist (cm)',m?.waist)}${fld('msCh','Chest (cm)',m?.chest)}${fld('msAr','Arm (cm)',m?.arm)}${fld('msTh','Thigh (cm)',m?.thigh)}</div>
       <label class="sh-fl" for="msN">Note<textarea id="msN" placeholder="How you feel, energy, sleep">${m?esc(m.notes||''):''}</textarea></label>
       <label class="sh-fl" for="msDate">Day<input id="msDate" type="date" value="${day}"></label></details>
-    <button type="button" class="btn sh-go" id="msSave">Save weight</button>`);
+    <button type="button" class="btn sh-go" id="msSave">Save weight</button>
+    ${m?`<div class="sh-links"><span></span><button type="button" class="linkbtn danger" id="msDel">Remove this weigh-in</button></div>`:''}`);
   const delta=()=>{const w=parseFloat($('#msW').value),d=prev&&w?Math.round((w-prev.weight)*10)/10:null;
     $('#msDelta').textContent=d==null?'':d===0?'The same as last time':`${Math.abs(d)} kg ${d<0?'less':'more'} than last time`;};
   const label=()=>{$('#msSave').textContent=$('#msW').value?'Save weight':'Save';};
@@ -80,6 +98,8 @@ async function addMeasureModal(editId,date){
   $('#msDate').addEventListener('change',()=>{prev=prevFor($('#msDate').value||day);const s=$('#modalRoot .sh-h .sh-sub');if(s)s.textContent=prev?`Last time: ${prev.weight} kg on ${niceDate(prev.date)}`:'';delta();});
   setTimeout(()=>{const w=$('#msW');if(w){w.focus();w.select();}},80);
   $('#msW').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#msSave').click();}});
+  const del=$('#msDel');if(del)del.onclick=async()=>{await idbDel('measurements',m.id);closeModal();renderBody();renderToday();
+    toastAction(`Removed the weigh-in from ${dateInText(m.date)}`,'Undo',async()=>{await idbPut('measurements',m);renderBody();renderToday();});};
   $('#msSave').onclick=async()=>{const w=$('#msW').value,wa=+$('#msWa').value||null,ch=+$('#msCh').value||null,ar=+$('#msAr').value||null,th=+$('#msTh').value||null,n=$('#msN').value.trim();
     if(!w&&!wa&&!ch&&!ar&&!th&&!n){toast('Enter your weight');$('#msW').focus();return;}
     await idbPut('measurements',{id:m?m.id:uid(),date:$('#msDate').value||day,weight:w?+w:null,waist:wa,chest:ch,arm:ar,thigh:th,notes:n});
