@@ -35,6 +35,7 @@ async function renderToday(){
   const mealState=[];for(const m of planMeals)mealState.push({m,done:!!(grouped[SLOT_KEY[m.slot]]||[]).length,t:await mealMacros(m,fmap)});
   const next=mealState.find(x=>!x.done),later=mealState.filter(x=>!x.done&&x!==next);
   const rows=[];
+  if(!PROFILE&&SET.setupLater)rows.push(row('Setup',`Finish setting up`,`About 2 minutes. Until then these are example targets`,`<button type="button" class="btn-quiet sm" data-obstart>Finish</button>`));
   if(next)rows.push(row(`Next meal on your plan · ${esc(next.m.slot)}`,esc(next.m.name),`${rnd(next.t.kcal)} kcal · ${rnd(next.t.protein)} g protein`,`<button type="button" class="btn-quiet sm" data-logmeal="${esc(next.m.id)}">Log it</button>`)
     +(later.length?`<details class="moreplans"><summary>${later.length} more planned meal${later.length===1?'':'s'} today<span class="chev" aria-hidden="true">›</span></summary>${later.map(x=>row(esc(x.m.slot),esc(x.m.name),`${rnd(x.t.kcal)} kcal · ${rnd(x.t.protein)} g protein`,`<button type="button" class="btn-quiet sm" data-logmeal="${esc(x.m.id)}">Log it</button>`)).join('')}</details>`:''));
   const nxw=curDate===todayStr()&&!strengthToday.length?nextWorkout(await idbGetAll('workouts')):null; // the next workout in the plan's sequence, whatever the weekday

@@ -48,6 +48,8 @@ async function setActivePlan(id){await idbPut('kv',{k:'activePlan',v:id});await 
 /* My Gym is a page (not a modal): browse + manage the full inventory, auto-saved & synced. */
 function renderGym(){
   const eq=EQUIP;
+  const KIT_WORD={dumbbells:'dumbbells',kettlebells:'kettlebells',barbell:'barbell and plates',bands:'bands'};
+  const guess=(eq.unsized||[]).filter(k=>KIT_WORD[k]);
   const chip=(label,cat,i)=>`<span class="chip">${esc(String(label))}<button data-gyrm="${cat}:${i}" aria-label="Remove ${esc(String(label))}">✕</button></span>`;
   const none='<span class="sm muted">None yet</span>';
   const sec=(title,chipsHtml,addHtml)=>`<div class="card"><div class="meal-h" style="margin-top:0"><span>${title}</span></div><div class="chips">${chipsHtml}</div>${addHtml}</div>`;
@@ -55,7 +57,7 @@ function renderGym(){
   const mainBar=(eq.bars||[]).length?Math.max(...eq.bars.map(b=>b.kg)):0;
   const micro=(eq.plates||[]).length?Math.min(...eq.plates.map(p=>p.kg)):0;
   const kpi=(v,lab)=>`<div style="flex:1;text-align:center"><div style="font-family:var(--font-display);font-size:var(--fs-xl);font-weight:700">${v}</div><div class="xs muted" style="text-transform:uppercase;letter-spacing:.08em">${lab}</div></div>`;
-  $('#gymBody').innerHTML=`
+  $('#gymBody').innerHTML=(guess.length?`<div class="rowlist gymguess"><div class="rowitem"><span class="rowmain"><span class="rowt">Check your weights</span><span class="rows">Setup guessed your ${esc(guess.map(k=>KIT_WORD[k]).join(', '))}. Change them below to what you own.</span></span><button type="button" class="btn-quiet sm" data-gyconfirm>They’re right</button></div></div>`:'')+`
    <div class="card">
      <div class="row" style="gap:6px">${kpi((plateTot+mainBar)+' kg','max bar load')}${kpi(plateTot+' kg','plate total')}${kpi(micro+' kg','micro plate')}</div>
      <p class="xs muted center" style="margin:10px 0 0">Changes save instantly and sync to your devices. The Coach reads this to know what's maxed and what to suggest next.</p>
@@ -73,7 +75,8 @@ function renderGym(){
    ${sec('Machines &amp; stations',(eq.gear||[]).length?eq.gear.map((v,i)=>chip(v,'gear',i)).join(''):none,
      `<div class="chipadd"><input id="gyGrNew" placeholder="e.g. rowing machine" aria-label="New machine or station"><button class="btn sm sec" data-gyadd="gear">+ Add</button></div>`)}`;
 }
-async function saveEquip(){
+async function saveEquip(changed){ // `changed`: the kit category you just edited, so a setup guess for it counts as confirmed
+  const kitKey={dumbbells:'dumbbells',kettlebells:'kettlebells',bands:'bands',bars:'barbell',plates:'barbell'}[changed];if(kitKey&&EQUIP.unsized)EQUIP.unsized=EQUIP.unsized.filter(k=>k!==kitKey);
   EQUIP.plateKg=(EQUIP.plates||[]).reduce((s,p)=>s+p.kg*p.n,0);
   if((EQUIP.plates||[]).length)EQUIP.microPlateKg=Math.min(...EQUIP.plates.map(p=>p.kg));
   if((EQUIP.bars||[]).length)EQUIP.barKg=Math.max(...EQUIP.bars.map(b=>b.kg));

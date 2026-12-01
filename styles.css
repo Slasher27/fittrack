@@ -1003,4 +1003,16 @@ body.ob-mode #view-onboard{padding-top:calc(var(--sp-4) + env(safe-area-inset-to
 @media (max-width:359.9px){.obseg.three button,.obseg.two button{font-size:var(--fs-caption)}}
 .obtop+.obtitle{margin-top:var(--sp-5)}
 @media (max-width:359.9px){.obseg:not(.two):not(.three):not(.five){grid-template-columns:1fr 1fr}}
-@media (min-width:940px){body.ob-mode .obgo:not(.obplan){left:216px}}
+@media (min-width:940px){body.ob-mode{padding-left:0}body.ob-mode #view-onboard{max-width:600px}body.ob-mode .obgo:not(.obplan){left:0;max-width:600px}} /* setup: no sidebar, one centred column */
+
+/* after the setup reviews */
+html:has(#view-onboard:not(.hidden)){scroll-padding-bottom:calc(170px + env(safe-area-inset-bottom))} /* a focused field never sits under the bottom button */
+:root[data-theme="light"] .sh-amt:focus-within{border-color:var(--brand)}
+#view-onboard ::placeholder{color:var(--muted);opacity:1}
+.ob-err{margin:0;font-size:var(--fs-caption);font-weight:700;color:var(--danger)}
+.obseg.three button{font-size:var(--fs-caption)}
+.obseg.three.big button,.obseg.four button{font-size:var(--fs-body)}
+.obseg.centred button{justify-content:center;font-size:var(--fs-body)}
+.obgrid{align-items:end}
+.obtop .iconbtn{background:none;border-color:var(--edge)}
+.obplan #obGenOut .scr-note{margin:0}

@@ -48,7 +48,7 @@ async function coachContext(){
   const wk=weeklyVolume(workouts,2);const thisWk=wk[wk.length-1],lastWk=wk[0];
   const recent=sortedWorkouts(workouts).slice(-3).map(w=>({date:w.date,day:w.title.split('—')[0].trim(),sets:sessionSummary(w).sets,prs:(w.prs||[]).map(p=>p.name+': '+p.text)}));
   const plan={name:PROG.name,order:Object.keys(PROG.days),note:'Workouts are done in this order whenever the person trains; there are no fixed weekdays.',days:Object.fromEntries(Object.entries(PROG.days).map(([k,d])=>[k,{title:d.title,exercises:d.ex.map(e=>({name:e.name,target:exTargetText(e),rest:e.rest,mode:e.mode,items:e.items?itemsLabel(e.items):undefined}))}]))};
-  const eq={bars:(EQUIP.bars||[]).map(b=>`${b.name} ${b.kg}kg`),plates:(EQUIP.plates||[]).map(p=>`${p.n}×${p.kg}`),dumbbells:EQUIP.dumbbells,kettlebells:EQUIP.kettlebells,bands:EQUIP.bands,gear:EQUIP.gear};
+  const eq={bars:(EQUIP.bars||[]).map(b=>`${b.name} ${b.kg}kg`),plates:(EQUIP.plates||[]).map(p=>`${p.n}×${p.kg}`),dumbbells:EQUIP.dumbbells,kettlebells:EQUIP.kettlebells,bands:EQUIP.bands,gear:EQUIP.gear,...((EQUIP.unsized||[]).length?{weightsGuessedNotConfirmed:EQUIP.unsized}:{})}; // starter weights from setup: don't treat them as real
   const mealsAll=await idbGetAll('meals');const fmapAll=foodMap(await idbGetAll('foods'));
   const mealPlan={};for(const m of mealsAll){if(!m.day||!m.slot)continue;const t=await mealMacros(m,fmapAll);(mealPlan[m.day]=mealPlan[m.day]||[]).push(`${m.slot}: ${m.name} (${rnd(t.kcal)} kcal, P${rnd(t.protein)})`);}
   const foodToday=await idbByDate('log',todayStr());

@@ -23,7 +23,7 @@ Then run any suite with `node tests/<name>.js` (exit code 0 = green).
 | library-test.js | exercise catalog integrity, per-side labels, library view | 29 |
 | train3-test.js | workout recorder (one exercise open, Set done, rest bar, finish rules), PBs, exercise history, flat CSS | 77 |
 | coach-test.js | coach chat, tools, preview/accept/discard, transports, orphan-tool_use healing, new chat + archive | 48 |
-| onboard-test.js | onboarding, deterministic targets, AI plan generation + validation | 33 |
+| onboard-test.js | onboarding, deterministic targets, AI plan generation + validation | 41 |
 | share-test.js | invites, sign-up gate, plan sharing, kit adaptation | 21 |
 | food-test.js | describe-to-log, recipes, offline fallback, the "+" tray, Home rows | 30 |
 | stage7-test.js | nav collapse, weekly review, metering, photo cloud sync | 22 |

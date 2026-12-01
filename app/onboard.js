@@ -46,15 +46,25 @@ NUMBERS: BMR ${t.bmr} kcal, TDEE ~${t.tdee} kcal, target ${t.kcal} kcal (P ${t.p
 /* fresh=true → brand-new person: the kit step starts EMPTY (the seeded default gym is the owner's, not theirs).
    Otherwise (owner setting up a profile later, or editing) the existing gym is kept. */
 function startOnboarding(editing,fresh){
-  OB={step:0,editing:!!editing,gen:null,data:editing&&PROFILE?JSON.parse(JSON.stringify(PROFILE)):{sex:'male',goal:{type:'recomp'},training:{daysPerWeek:3,days:['Mon','Wed','Fri'],sessionMin:60,experience:'intermediate'},gymType:'home',diet:{protein:'meat'},lifestyle:{activity:'moderate'},reviewDay:'Sun',equip:null}};
+  OB={step:0,editing:!!editing,gen:null,data:editing&&PROFILE?JSON.parse(JSON.stringify(PROFILE)):{goal:{type:'recomp'},training:{daysPerWeek:3,days:['Mon','Wed','Fri'],sessionMin:60,experience:'intermediate'},gymType:'home',diet:{protein:'meat'},lifestyle:{activity:'moderate'},reviewDay:'Sun',equip:null}};
+  OB.fresh=!!fresh&&!editing;obDefaults(OB.data);
   if(!OB.data.equip)OB.data.equip=fresh?{bars:[],barKg:0,plates:[],dumbbells:[],kettlebells:[],bands:[],gear:[]}:JSON.parse(JSON.stringify(EQUIP));
   go('onboard');
+}
+function obDefaults(d){ // what the screens show as picked is what gets saved
+  d.goal=d.goal||{};d.goal.type=d.goal.type||'recomp';
+  const t=d.training=d.training||{};t.daysPerWeek=t.daysPerWeek||3;t.sessionMin=t.sessionMin||60;t.experience=t.experience||'intermediate';if(!t.days||!t.days.length)t.days=OB_DAYS[t.daysPerWeek]||['Mon','Wed','Fri'];
+  d.gymType=d.gymType||'home';
+  const f=d.diet=d.diet||{};f.protein=f.protein||'mixed';f.cooking=f.cooking||'some';f.budget=f.budget||'normal';
+  const l=d.lifestyle=d.lifestyle||{};l.activity=l.activity||'moderate';l.sleep=l.sleep||'7';l.alcohol=l.alcohol||'occasional';l.stress=l.stress||'normal';
+  d.reviewDay=d.reviewDay||'Sun';
 }
 function renderOnboard(){
   /* Rebuilt 2026-12-01 from the approved design: six short steps, big buttons in plain words,
      one "Next" button, the bottom menu hidden. Answers keep the profile's existing fields. */
   document.body.classList.add('ob-mode');
   const d=OB.data,i=OB.step,[key]=OB_STEPS[i]||['done'];
+  if(!d.equip)d.equip=JSON.parse(JSON.stringify(EQUIP)); // the kit was moved into EQUIP when the profile was saved: show (and edit) that
   const v=x=>x==null?'':esc(String(x));
   const TICK='<svg class="ic-s" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
   const opt=(name,val,label,sub,on)=>`<button type="button" class="obopt" data-obchip="${name}" data-val="${esc(String(val))}" aria-pressed="${!!on}"><span class="obopt-t"><span class="obopt-l">${label}</span>${sub?`<span class="obopt-s">${sub}</span>`:''}</span>${on?TICK:''}</button>`;
@@ -64,9 +74,10 @@ function renderOnboard(){
   const text=(id,label,val,ph,area)=>`<label class="sh-fl" for="${id}">${label}${area?`<textarea id="${id}" rows="2"${ph?` placeholder="${ph}"`:''}>${v(val)}</textarea>`:`<input id="${id}" autocomplete="off" value="${v(val)}"${ph?` placeholder="${ph}"`:''}>`}</label>`;
   const more=(title,sub,inner)=>`<details class="sh-more obmore"${OB.moreOpen?' open':''}><summary><span><span class="sh-mt">${title}</span><span class="sh-sub">${sub}</span></span><svg class="ic-s" aria-hidden="true"><use href="#i-next"/></svg></summary>${inner}</details>`;
   let title='',lead='',body='';
-  if(key==='you'){title='About you';lead='Your daily calories and protein are worked out from these. Only you and your coach see them.';
-    body=group('I am a',seg('sex',[['male','Man'],['female','Woman']],x=>(d.sex||'male')===x,'two ticks'))
-      +`<div class="obgrid">${big('ob_age','Age',d.age,'years','','numeric')}${big('ob_h','Height',d.heightCm,'cm')}${big('ob_w','Weight',d.weightKg,'kg')}${big('ob_bf','Body fat, if you know it',d.bodyFat,'%','Skip')}</div>`
+  if(key==='you'){title='About you';lead='Your daily calories and protein are worked out from these. Only you and your coach see them. We picked common answers on the next steps: change any that don\u2019t fit.';
+    body=group('I am a',seg('sex',[['male','Man'],['female','Woman']],x=>d.sex===x,'two centred'))
+      +`<div class="obgrid">${big('ob_age','Age',d.age,'years','','numeric')}${big('ob_h','Height',d.heightCm,'cm')}${big('ob_w','Weight',d.weightKg,'kg')}${big('ob_bf','Body fat (optional)',d.bodyFat,'%','Skip')}</div>`
+      +`<p class="ob-err hidden" id="obErr" role="alert"></p>`
       +text('ob_inj','Any injuries the coach should work around?',d.injuries,'e.g. left knee, no deep lunges');}
   else if(key==='goal'){title='What do you want most?';const g=d.goal?.type||'recomp';
     body=group('Main goal',[['fatloss','Lose fat','Eat a little less, keep training'],['recomp','Lose fat and keep muscle','Slowly leaner while getting stronger'],['muscle','Build muscle','Eat a little more, train for size'],['strength','Get stronger','Lift heavier, weight stays about the same'],['health','Feel fitter and healthier','Move well, sleep and eat better']].map(([k,l,s])=>opt('goalType',k,l,s,g===k)).join(''),true)
@@ -74,60 +85,65 @@ function renderOnboard(){
   else if(key==='training'){title='How do you like to train?';const t=d.training||{};const sm=+t.sessionMin||60;
     body=group('Workouts a week',seg('daysPerWeek',[2,3,4,5,6].map(n=>[n,n]),x=>(+t.daysPerWeek||3)===x,'five nums'))
       +group('Time for each workout',seg('sessionMin',[[30,'30 min'],[45,'45 min'],[60,'1 hour'],[90,'Longer']],x=>x===90?sm>60:sm===x,'four'))
-      +group('How long have you been lifting weights?',[['beginner','New to it, or less than a year'],['intermediate','One to three years'],['advanced','More than three years']].map(([k,l])=>opt('experience',k,l,'',(t.experience||'intermediate')===k)).join(''));}
+      +group('How long have you been lifting weights?',[['beginner','New to it, or less than a year'],['intermediate','One to three years'],['advanced','More than three years']].map(([k,l])=>opt('experience',k,l,'',(t.experience||'intermediate')===k)).join(''))
+      +more('More about your training','What you do now',text('ob_cur','What training you do now',t.current,'e.g. skipping, kettlebell swings, squats',true));}
   else if(key==='gym'){title='Where do you train?';const gt=d.gymType||'home';
-    body=group('Where you train',seg('gymType',[['home','At home'],['commercial','At a gym'],['both','Both']],x=>gt===x,'three'),true)
+    body=group('Where you train',seg('gymType',[['home','At home'],['commercial','At a gym'],['both','Both']],x=>gt===x,'three big'),true)
       +(gt==='commercial'?`<p class="ob-lead">A gym has everything, so the coach can use any exercise. If you also train at home, choose Both.</p>`
       :group(`What do you have${gt==='both'?' at home':''}? Tick all that apply`,`<div class="obseg two ticks">${OB_KIT.map(([k,l])=>{const on=kitOn(d.equip,k);return `<button type="button" data-obkit="${k}" aria-pressed="${on}">${on?TICK:''}${l}</button>`;}).join('')}</div>`)
-        +`<p class="ob-lead">You can add the exact weights you own later in My gym. The coach only picks exercises you can do with what you have.</p>`);}
+        +`<p class="scr-note">We assume a typical set of weights for what you tick. My gym will ask you to check them. The coach only picks exercises you can do with what you have.</p>`);}
   else if(key==='food'){title='How do you eat?';const df=d.diet||{};const pr=df.protein==='meat'?'mixed':(df.protein||'mixed');
     body=group('I eat',seg('protein',[['mixed','Everything'],['fish','Fish, no meat'],['vegetarian','Vegetarian'],['vegan','Vegan']],x=>pr===x,'two ticks'))
-      +text('ob_dis','Anything you don’t eat or can’t have?',df.dislikes,'e.g. mushrooms, lactose')
+      +text('ob_dis','Anything you don\u2019t eat or can\u2019t have? Include allergies',[df.dislikes,df.restrictions].filter(Boolean).join(', '),'e.g. mushrooms, lactose, halal only')
       +group('Cooking',seg('cooking',[['minimal','Keep it quick'],['some','Some cooking'],['love it','I love cooking']],x=>(df.cooking||'some')===x,'three'))
-      +more('More about food','Allergies, budget, where you shop, your own rules',
-        text('ob_restr','Allergies or must-avoid',df.restrictions,'e.g. gluten, halal only')
-        +group('Budget',seg('budget',[['tight','Tight'],['normal','Normal'],['flexible','Flexible']],x=>(df.budget||'normal')===x,'three'))
+      +more('More about food','Budget, where you shop, your own rules',
+        group('Budget',seg('budget',[['tight','Tight'],['normal','Normal'],['flexible','Flexible']],x=>(df.budget||'normal')===x,'three'))
         +text('ob_shops','Where you shop',df.shops,'e.g. Woolworths, Checkers')
         +text('ob_rules','Your own rules',df.rules,'e.g. no eating after 20:00'));}
   else if(key==='lifestyle'){title='What is a normal day like?';const l=d.lifestyle||{};
     const sl={'<6':'<6','6':'6','7':'7','8':'8','9+':'8'}[l.sleep||'7']||'7';
     body=group('Outside of training, I am',[['low','Mostly sitting','Desk job, drive most places'],['moderate','On my feet some of the day','Walks, errands, some standing'],['active','Active most of the day','On my feet at work, lots of walking'],['very','Very active','Physical job or sport most days']].map(([k,lb,s])=>opt('activity',k,lb,s,(l.activity||'moderate')===k)).join(''))
       +group('Sleep, most nights',seg('sleep',[['<6','Under 6 h'],['6','6 to 7 h'],['7','7 to 8 h'],['8','Over 8 h']],x=>sl===x,'four'))
-      +more('More for the coach','Alcohol, stress, your goal in your own words',
+      +more('More for the coach','Alcohol, stress, anything else',
         group('Alcohol',seg('alcohol',[['none','None'],['occasional','Now and then'],['weekly','Weekly'],['most days','Most days']],x=>(l.alcohol||'occasional')===x,'four'))
         +group('Stress',seg('stress',[['low','Low'],['normal','Normal'],['high','High']],x=>(l.stress||'normal')===x,'three'))
         +text('ob_target','Your goal in your own words',d.goal?.target,'e.g. 15% body fat and a double-bodyweight squat')
-        +text('ob_cur','What training you do now',d.training?.current,'e.g. skipping, kettlebell swings, squats',true)
         +text('ob_notes','Anything else the coach should know?',d.notes,'',true));}
   const n=OB_STEPS.length,last=i===n-1;
   $('#obBody').innerHTML=`<div class="obtop">${i>0?`<button type="button" class="iconbtn" data-obprev aria-label="Back"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button>`:''}<span class="obstep">Step ${i+1} of ${n}${OB.editing?' · editing your profile':''}</span><button type="button" class="linkbtn" data-obcancel>${OB.editing?'Cancel':'Do this later'}</button></div>
     <div class="obbar" role="progressbar" aria-label="Setup progress" aria-valuemin="1" aria-valuemax="${n}" aria-valuenow="${i+1}">${OB_STEPS.map((s,ix)=>`<i class="${ix<=i?'on':''}"></i>`).join('')}</div>
-    <h2 class="scr-title obtitle" tabindex="-1">${title}</h2>${lead?`<p class="ob-lead">${lead}</p>`:''}
+    <h1 class="scr-title obtitle" tabindex="-1">${title}</h1>${lead?`<p class="ob-lead">${lead}</p>`:''}
     <div class="obform">${body}</div>
     <div class="obgo"><button type="button" class="btn" data-obnext>${last?(OB.editing?'Save profile':'See my targets'):'Next'}</button></div>`;
   OB.moreOpen=false;
+  $('#obBody .obform').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();obNext();}});
   const det=$('#obBody .obmore');if(det)det.addEventListener('toggle',()=>{OB.moreOpen=det.open;});
 }
 /* equipment you tick in setup: the real weights are added later in My gym (marked `unsized` until then) */
 const OB_KIT=[['dumbbells','Dumbbells'],['kettlebells','Kettlebells'],['barbell','Barbell and plates'],['bench','Bench'],['rack','Squat rack'],['pullup','Pull-up bar'],['bands','Resistance bands'],['rope','Skipping rope']];
 const OB_GEAR={bench:['adjustable bench',/bench/i],rack:['squat rack',/rack/i],pullup:['pull-up bar',/pull.?up/i],rope:['skipping rope',/rope|skip/i]};
 function kitOn(e,k){e=e||{};if(OB_GEAR[k])return (e.gear||[]).some(g=>OB_GEAR[k][1].test(g));
-  return k==='barbell'?(e.bars||[]).length>0:(e[k]||[]).length>0;}
+  return k==='barbell'?(e.bars||[]).some(b=>!/ez|trap|hex/i.test(b.name||'')):(e[k]||[]).length>0;}
 function obKit(k){
-  obCollect();const e=OB.data.equip=OB.data.equip||{};const on=kitOn(e,k);e.unsized=e.unsized||[];
+  obCollect();OB.kitPrev=OB.kitPrev||{};const e=OB.data.equip=OB.data.equip||{};const on=kitOn(e,k);e.unsized=e.unsized||[];
   if(OB_GEAR[k]){const[name,re]=OB_GEAR[k];e.gear=on?(e.gear||[]).filter(g=>!re.test(g)):[...(e.gear||[]),name];}
-  else if(k==='barbell'){if(on){e.bars=[];e.barKg=0;e.plates=[];}else{e.bars=[{name:'Barbell',kg:20}];e.barKg=20;e.plates=[{kg:5,n:4},{kg:10,n:4},{kg:20,n:2}];e.unsized.push('barbell');}}
-  else{if(on)e[k]=[];else{e[k]={dumbbells:[5,10,15,20],kettlebells:[12,16,24],bands:['light','medium','heavy']}[k];e.unsized.push(k);}}
+  else if(k==='barbell'){const other=(e.bars||[]).filter(b=>/ez|trap|hex/i.test(b.name||''));
+    if(on){OB.kitPrev.barbell={bars:(e.bars||[]).filter(b=>!other.includes(b)),barKg:e.barKg,plates:e.plates};e.bars=other;e.barKg=other.length?Math.max(...other.map(b=>b.kg)):0;e.plates=other.length?e.plates:[];}
+    else if(OB.kitPrev.barbell){const p=OB.kitPrev.barbell;e.bars=[...p.bars,...other];e.barKg=p.barKg;e.plates=p.plates;}
+    else{e.bars=[{name:'Barbell',kg:20},...other];e.barKg=20;e.plates=(e.plates||[]).length?e.plates:[{kg:5,n:4},{kg:10,n:4},{kg:20,n:2}];e.unsized.push('barbell');}}
+  else{if(on){OB.kitPrev[k]=e[k];e[k]=[];}else if(OB.kitPrev[k]&&OB.kitPrev[k].length)e[k]=OB.kitPrev[k];else{e[k]={dumbbells:[5,10,15,20],kettlebells:[12,16,24],bands:['light','medium','heavy']}[k];e.unsized.push(k);}}
   if(on)e.unsized=e.unsized.filter(x=>x!==k);
   OB.moreOpen=false;renderOnboard();
+  const b=$(`#obBody [data-obkit="${k}"]`);if(b)b.focus({preventScroll:true}); // keyboard focus stays on the tick
 }
 function obCollect(){
   const d=OB.data,g=id=>{const el=$('#'+id);return el?el.value.trim():undefined;};
   const key=OB_STEPS[OB.step][0];
   if(key==='you'){d.age=+g('ob_age')||undefined;d.heightCm=+g('ob_h')||undefined;d.weightKg=+g('ob_w')||undefined;d.bodyFat=+g('ob_bf')||undefined;d.injuries=g('ob_inj');}
-  if(key==='goal'){d.goal=d.goal||{};d.goal.goalWeight=+g('ob_gw')||undefined;}
-  if(key==='food'){d.diet=d.diet||{};d.diet.dislikes=g('ob_dis');d.diet.restrictions=g('ob_restr');d.diet.rules=g('ob_rules');d.diet.shops=g('ob_shops');}
-  if(key==='lifestyle'){d.goal=d.goal||{};d.goal.target=g('ob_target');d.training=d.training||{};d.training.current=g('ob_cur');d.notes=g('ob_notes');}
+  if(key==='goal'){d.goal=d.goal||{};const gw=+g('ob_gw')||undefined;if(gw!==d.goal.goalWeight)delete d.goal.goalBodyFat;d.goal.goalWeight=gw;} // you changed the goal weight: an old body-fat goal (no longer shown) must not bring a different one back
+  if(key==='food'){d.diet=d.diet||{};const dis=g('ob_dis');if(dis!==undefined){d.diet.dislikes=dis;d.diet.restrictions='';}d.diet.rules=g('ob_rules');d.diet.shops=g('ob_shops');}
+  if(key==='training'){d.training=d.training||{};d.training.current=g('ob_cur');}
+  if(key==='lifestyle'){d.goal=d.goal||{};d.goal.target=g('ob_target');d.notes=g('ob_notes');}
 }
 const OB_DAYS={2:['Mon','Thu'],3:['Mon','Wed','Fri'],4:['Mon','Tue','Thu','Fri'],5:['Mon','Tue','Wed','Fri','Sat'],6:['Mon','Tue','Wed','Thu','Fri','Sat']};
 function obChip(name,val){
@@ -143,21 +159,28 @@ function obChip(name,val){
 async function obNext(){
   obCollect();
   const d=OB.data,key=OB_STEPS[OB.step][0];
-  if(key==='you'&&(!d.age||!d.heightCm||!d.weightKg)){toast('Age, height and weight are needed for your targets');const f=['ob_age','ob_h','ob_w'].find(id=>!$('#'+id).value);if(f)$('#'+f).focus();return;}
+  if(key==='you'){ // 10. needed, and in a sensible range (cm not m, kg not lb), said next to the field
+    const bad=!d.sex?['sex','Choose Man or Woman: the calorie formula differs']:!d.age||d.age<13||d.age>100?['ob_age','Enter your age in years (13 to 100)']:!d.heightCm||d.heightCm<120||d.heightCm>230?['ob_h','Enter your height in centimetres, e.g. 172']:!d.weightKg||d.weightKg<30||d.weightKg>300?['ob_w','Enter your weight in kilograms, e.g. 83']:null;
+    if(bad){const m=$('#obErr');if(m){m.textContent=bad[1];m.classList.remove('hidden');}
+      if(bad[0]==='sex'){const b=$('#obBody [data-obchip="sex"]');if(b)b.focus();}else{const f=$('#'+bad[0]);if(f){f.setAttribute('aria-invalid','true');f.setAttribute('aria-describedby','obErr');f.focus();}}return;}}
   if(OB.step<OB_STEPS.length-1){OB.step++;OB.moreOpen=false;renderOnboard();requestAnimationFrame(()=>{const h=$('#obBody .obtitle');if(h)h.focus({preventScroll:true});});return;}
   await finishOnboarding();
 }
 async function finishOnboarding(){
-  const d=OB.data;d.updatedAt=Date.now();if(!d.createdAt)d.createdAt=Date.now();
+  const d=OB.data;delete SET.setupLater;d.updatedAt=Date.now();if(!d.createdAt)d.createdAt=Date.now();
   // equipment → EQUIP (commercial: everything available)
   const e=d.equip||{};
-  Object.assign(EQUIP,{bars:e.bars||EQUIP.bars,barKg:e.barKg??EQUIP.barKg,plates:e.plates||EQUIP.plates,dumbbells:e.dumbbells||EQUIP.dumbbells,kettlebells:e.kettlebells||EQUIP.kettlebells,bands:e.bands||EQUIP.bands,gear:e.gear||EQUIP.gear,unsized:e.unsized||EQUIP.unsized||[],commercial:d.gymType==='commercial'});
+  const both=d.gymType==='both'||d.gymType==='commercial'; // a gym has everything; "Both" includes a gym
+  if(OB.fresh)for(const k of Object.keys(EQUIP))delete EQUIP[k]; // a new person's kit is theirs alone: none of the seeded gym's settings carry over
+  Object.assign(EQUIP,{bars:e.bars||EQUIP.bars,barKg:e.barKg??EQUIP.barKg,plates:e.plates||EQUIP.plates,dumbbells:e.dumbbells||EQUIP.dumbbells,kettlebells:e.kettlebells||EQUIP.kettlebells,bands:e.bands||EQUIP.bands,gear:e.gear||EQUIP.gear,unsized:e.unsized||EQUIP.unsized||[],commercial:both});
+  if(OB.fresh)EQUIP.plateKg=(EQUIP.plates||[]).reduce((s,p)=>s+p.kg*p.n,0);
   delete d.equip; // lives in EQUIP, not the profile
   await idbPut('kv',{k:'equipment',v:EQUIP});
   // targets (deterministic) → settings; the coach may refine them in the generated plan
-  const t=nutritionTargets(d);
-  SET.targets={kcal:t.kcal,protein:t.protein,carbs:t.carbs,fat:t.fat,kcalTrain:t.kcalTrain||null};
-  SET.startWeight=d.weightKg;if(t.goalWeight)SET.goalWeight=t.goalWeight;
+  const t=nutritionTargets(d),before=OB.editing&&PROFILE?nutritionTargets(PROFILE):null;
+  const moved=!before||['kcal','protein','carbs','fat','kcalTrain','goalWeight'].some(k=>before[k]!==t[k]);
+  if(moved){SET.targets={kcal:t.kcal,protein:t.protein,carbs:t.carbs,fat:t.fat,kcalTrain:t.kcalTrain||null};if(t.goalWeight)SET.goalWeight=t.goalWeight;} // editing without changing size, activity or goal keeps targets you or the coach set
+  if(!OB.editing||!SET.startWeight)SET.startWeight=d.weightKg;
   if(!SET.reviewDay||d.reviewDay)SET.reviewDay=d.reviewDay||'Sun';
   await saveSettings();
   await saveProfile(d);
@@ -196,19 +219,22 @@ const GOAL_WORDS={fatloss:'lose fat',recomp:'lose fat and keep muscle',muscle:'b
 function renderGenerate(){
   document.body.classList.add('ob-mode');
   const t=nutritionTargets(OB.data),d=OB.data,on=coachAvailable(),f=n=>Number(n).toLocaleString('en-ZA').replace(/ /g,',');
-  const w=+d.weightKg,gw=t.goalWeight,weeks=gw&&w?Math.round(Math.abs(w-gw)/0.5):0;
+  const w=+d.weightKg,gw=t.goalWeight,gt=d.goal?.type||'recomp';
+  const rate=gw&&w?(gw<w&&(gt==='fatloss'||gt==='recomp')?(gt==='fatloss'?0.5:0.35):gw>w&&gt==='muscle'?0.25:0):0;
+  const weeks=rate?Math.round(Math.abs(w-gw)/rate):0;
+  const gwText=gw&&Math.abs(w-gw)<0.5?'You are there already: the aim is to hold it':weeks?`About ${rate} kg a week, so roughly ${weeks} week${weeks===1?'':'s'}`:'The coach will help you get there';
   $('#obBody').innerHTML=`<div class="obtop"><button type="button" class="iconbtn" data-obresback aria-label="Back"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><span class="obstep">All set</span></div>
-    <h2 class="scr-title obtitle" tabindex="-1">Your daily targets</h2>
+    <h1 class="scr-title obtitle" tabindex="-1">Your daily targets</h1>
     <p class="ob-lead">Worked out from your size, your day and your goal: ${esc(GOAL_WORDS[d.goal?.type||'recomp']||'')}.</p>
     <div class="obkcal"><b>${f(t.kcal)}</b><span>calories a day${t.kcalTrain?`, ${f(t.kcalTrain)} on days you train`:''}</span></div>
     <div class="obmacros"><div><b>${t.protein} g</b><span>protein</span></div><div><b>${t.carbs} g</b><span>carbs</span></div><div><b>${t.fat} g</b><span>fat</span></div></div>
-    ${gw?`<div class="rowlist"><div class="rowitem"><span class="rowmain"><span class="rowt">Goal weight ${gw} kg</span><span class="rows">${weeks?`About 0.5 kg a week, so roughly ${weeks} week${weeks===1?'':'s'}`:'You are there already: the aim is to hold it'}</span></span></div></div>`:''}
+    ${gw?`<div class="rowlist"><div class="rowitem"><span class="rowmain"><span class="rowt">Goal weight ${gw} kg</span><span class="rows">${gwText}</span></span></div></div>`:''}
     <p class="scr-note">You can change any of this later in Settings. The coach checks how it’s going every week.</p>
-    <div id="obGenOut" aria-live="polite"></div>
-    <div class="obgo obplan"><h3 class="scr-h">Now, a training plan</h3>
+    ${on?'':'<div id="obGenOut" aria-live="polite"></div>'}
+    <div class="obgo obplan"><h2 class="scr-h">Now, a training plan</h2>
       ${on?`<details class="sh-more"><summary><span><span class="sh-mt">Add a note for the coach</span><span class="sh-sub">Optional, e.g. keep workouts short</span></span><svg class="ic-s" aria-hidden="true"><use href="#i-next"/></svg></summary><label class="sh-fl" for="obNote">Note<input id="obNote" autocomplete="off" placeholder="e.g. keep sessions under 45 min; I love kettlebells"></label></details>
-      <button type="button" class="btn" id="obGen">Make my plan with the coach</button><button type="button" class="btn-quiet" id="obDefault">Use the starter plan</button>`
-      :`<button type="button" class="btn" id="obDefault">Use the starter plan</button><p class="scr-note">The coach can build a plan just for you once you sign in. You can ask it later from the Coach screen.</p>`}</div>`;
+      <button type="button" class="btn" id="obGen">Make my plan with the coach</button><div id="obGenOut" aria-live="polite"></div><button type="button" class="btn-quiet" id="obDefault">Use the starter plan</button><p class="scr-note">The starter plan: 3 full-body workouts a week, matched to your equipment.</p>`
+      :`<button type="button" class="btn" id="obDefault">Use the starter plan</button><p class="scr-note">3 full-body workouts a week, matched to your equipment. ${navigator.onLine?'Sign in from the account menu and the coach can make a plan just for you.':'The coach needs an internet connection: ask it later from the Coach screen.'}</p>`}</div>`;
   if(on)$('#obGen').onclick=()=>generatePlan(($('#obNote')||{value:''}).value.trim());
   $('#obDefault').onclick=async()=>{await adoptDefaultPlan();};
   window.scrollTo(0,0);requestAnimationFrame(()=>{const h=$('#obBody .obtitle');if(h)h.focus({preventScroll:true});});
@@ -216,11 +242,18 @@ function renderGenerate(){
 async function adoptDefaultPlan(){
   // keep whatever plan is active (fresh devices already have plan-default); make sure it exists
   if(!PLANS.length){await loadProgram();}
-  toast('Using the default plan — ask the coach to tailor it any time');finishToApp();
+  // the starter plan is the owner's barbell plan: swap what this person's kit can't do (sets, reps and rest kept)
+  const aff=(typeof planAffected==='function'?planAffected():[]).filter(a=>a.alt);
+  for(const a of aff){const e=PROG.days[a.dayKey].ex[a.idx];e.name=a.alt.name;e.perSide=a.alt.unilateral;if(a.alt.metric==='time'&&e.mode==='reps'){e.mode='time';e.tgt={sets:e.tgt?.sets||8,secs:40};}e.target=targetLabel(e.tgt,e.perSide?sideWord(e.name):false);}
+  if(aff.length)await saveProgram();
+  toast(aff.length?`Using the starter plan, with ${aff.length} exercise${aff.length>1?'s':''} swapped for your equipment`:'Using the starter plan. Ask the coach to tailor it any time');finishToApp();
 }
 function finishToApp(){OB.gen=null;document.body.classList.remove('ob-mode');go('coach');renderCoachTab();setTimeout(()=>{if(typeof checkPlanShares==='function')checkPlanShares();},600);}
 async function generatePlan(note){
-  const out=$('#obGenOut');out.innerHTML='<p class="scr-note">Building your plan. This takes 20 to 60 seconds.</p>';$('#obGen').disabled=true;const dflt=$('#obDefault');if(dflt)dflt.disabled=true;
+  const out=$('#obGenOut'),token=OB.genToken=uid(),gb=$('#obGen');gb.disabled=true;gb.textContent='Making your plan\u2026';
+  out.innerHTML='<p class="scr-note">This takes 20 to 60 seconds. <button type="button" class="linkbtn" id="obGenStop">Stop</button></p>';
+  $('#obGenStop').onclick=()=>{OB.genToken=null;OB.genBusy=false;renderGenerate();};const dflt=$('#obDefault');if(dflt)dflt.disabled=true;const bk=$('#obBody [data-obresback]');if(bk)bk.disabled=true;
+  OB.genBusy=true;const still=()=>curView==='onboard'&&document.contains(out)&&OB.genToken===token; // the targets screen is still the one showing
   try{
     const prof=profileSummary(PROFILE||OB.data);
     const res=await coachRequest({kind:'onboard',effort:'high',max_tokens:8000,system:[{type:'text',text:generateSystem()}],
@@ -229,16 +262,19 @@ async function generatePlan(note){
     const use=(res.content||[]).find(b=>b.type==='tool_use');
     if(!use)throw new Error('The coach did not return a plan — try again.');
     const v=validateGeneratedPlan(use.input);
-    OB.gen=v;renderPlanPreview(v);
-  }catch(e){out.innerHTML=`<p class="scr-note err">${esc(e.message)}</p>`;$('#obGen').disabled=false;const dflt=$('#obDefault');if(dflt)dflt.disabled=false;}
+    OB.gen=v;if(still())renderPlanPreview(v);
+  }catch(e){if(still()){const busy=/overload|529|503|rate|429|timeout|fetch|network/i.test(e.message);
+      out.innerHTML=`<p class="scr-note err" tabindex="-1">${busy?'The coach is busy right now.':'The coach couldn\u2019t make a plan this time.'} Try again, or use the starter plan and ask the coach later.</p>`;
+      for(const s of ['#obGen','#obDefault','#obBody [data-obresback]']){const b=$(s);if(b)b.disabled=false;}gb.textContent='Try again';out.querySelector('p').focus();}}
+  finally{if(OB.genToken===token)OB.genBusy=false;}
 }
 /* Resolve names to the catalog, fix per-side, flag anything the gym can't do. Never trust the model blindly. */
 function validateGeneratedPlan(inp){
   const warnings=[];const days={};const order=[];
   for(const d of inp.days||[]){const key=String(d.key||'').trim().toUpperCase()||nextFreeKey(days);order.push(key);
     const ex=(d.exercises||[]).map(x=>{const e=toolExToProgEx(x);const c=exFind(e.name);
-      if(!c)warnings.push(`"${e.name}" is not in the catalog — kept as a custom exercise`);
-      else if(!exAvailable(c))warnings.push(`${c.name} needs ${exMissing(c).join(', ')} you don't have`);
+      if(!c)warnings.push(`${e.name} isn\u2019t in the exercise list, so it\u2019s kept as your own exercise`);
+      else if(!exAvailable(c))warnings.push(`${c.name} needs ${exMissing(c).join(', ')}, which you didn\u2019t tick. Swap it later in the plan if you don\u2019t have it`);
       return e;});
     days[key]={title:d.title||`Day ${key}`,ex};}
   const schedule={};for(const[wd,k]of Object.entries(inp.schedule||{})){const K=String(k).toUpperCase();if(DAY_ORDER.includes(wd)&&days[K])schedule[wd]=K;}
@@ -250,15 +286,15 @@ function validateGeneratedPlan(inp){
 }
 function nextFreeKey(days){for(const c of 'ABCDEFGH')if(!days[c])return c;return 'X';}
 function renderPlanPreview(v){
-  $('#obBody').innerHTML=`<div class="obtop"><button type="button" class="iconbtn" data-obresback aria-label="Back to your targets"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><span class="obstep">Your plan</span></div>
-    <h2 class="scr-title obtitle" tabindex="-1">${esc(v.name)}</h2>${v.description?`<p class="ob-lead">${esc(v.description)}</p>`:''}
-    <section><h3 class="scr-h">Why this plan</h3><div class="obwhy">${mdLite(v.rationale)}</div>${v.weeklyFocus.length?`<ul class="obfocus">${v.weeklyFocus.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''}</section>
-    <section><h3 class="scr-h">Targets</h3><p class="ob-lead">${v.targets.kcal} kcal · ${v.targets.protein} g protein · ${v.targets.carbs} g carbs · ${v.targets.fat} g fat${v.targets.kcalTrain?` · ${v.targets.kcalTrain} kcal on training days`:''}${v.goalWeight?` · goal ${v.goalWeight} kg`:''}</p></section>
-    ${Object.entries(v.days).map(([k,d])=>`<section><h3 class="scr-h">${esc(dayTitle(d.title))}</h3><div class="rowlist">${d.ex.map(e=>`<div class="rowitem"><span class="rowmain"><span class="rowt">${esc(e.name)}</span><span class="rows">${esc(exTargetText(e))} · rest ${restLabel(e.rest)}${e.items?` · ${esc(itemsLabel(e.items))}`:''}</span></span></div>`).join('')}</div></section>`).join('')}
-    ${v.warnings.length?`<section class="obwarn"><h3 class="scr-h">Check these</h3><ul>${v.warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></section>`:''}
+  $('#obBody').innerHTML=`<div class="obtop"><button type="button" class="iconbtn" data-obtargets aria-label="Back to your targets"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><span class="obstep">Your plan</span></div>
+    <h1 class="scr-title obtitle" tabindex="-1">${esc(v.name)}</h1>${v.description?`<p class="ob-lead">${esc(v.description)}</p>`:''}
+    ${v.warnings.length?`<section class="obwarn"><h2 class="scr-h">Worth checking</h2><ul>${v.warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></section>`:''}
+    <section><h2 class="scr-h">Why this plan</h2><div class="obwhy">${mdLite(v.rationale)}</div>${v.weeklyFocus.length?`<ul class="obfocus">${v.weeklyFocus.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''}</section>
+    <section><h2 class="scr-h">Targets</h2><p class="ob-lead">${v.targets.kcal} kcal · ${v.targets.protein} g protein · ${v.targets.carbs} g carbs · ${v.targets.fat} g fat${v.targets.kcalTrain?` · ${v.targets.kcalTrain} kcal on training days`:''}${v.goalWeight?` · goal ${v.goalWeight} kg`:''}</p></section>
+    ${Object.entries(v.days).map(([k,d])=>`<section><h2 class="scr-h">${esc(dayTitle(d.title))}</h2><div class="rowlist">${d.ex.map(e=>`<div class="rowitem"><span class="rowmain"><span class="rowt">${esc(e.name)}</span><span class="rows">${esc(exTargetText(e))} · rest ${restLabel(e.rest)}${e.items?` · ${esc(itemsLabel(e.items))}`:''}</span></span></div>`).join('')}</div></section>`).join('')}
     <div id="obRedoBox" class="hidden"><label class="sh-fl" for="obRedoNote">What should change?<input id="obRedoNote" autocomplete="off" placeholder="e.g. no deadlifts, shorter workouts"></label><button type="button" class="btn-quiet" id="obRedoGo">Make it again</button></div>
     <div class="obgo"><button type="button" class="btn" id="obAccept">Use this plan</button><button type="button" class="btn-quiet" id="obRedo">Change something</button></div>`;
-  window.scrollTo(0,0);
+  window.scrollTo(0,0);requestAnimationFrame(()=>{const h=$('#obBody .obtitle');if(h)h.focus({preventScroll:true});});
   $('#obAccept').onclick=()=>acceptGeneratedPlan(v);
   $('#obRedo').onclick=()=>{$('#obRedoBox').classList.toggle('hidden');if(!$('#obRedoBox').classList.contains('hidden'))$('#obRedoNote').focus();};
   $('#obRedoGo').onclick=()=>{const n=$('#obRedoNote').value.trim();renderGenerate();const o=$('#obNote');if(o)o.value=n;generatePlan(n);};

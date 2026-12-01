@@ -556,6 +556,14 @@ narrow phone screen.
   Past chats live in the ⋯ menu (`#coachMore` → `#coachMenu`); the chat box
   (`#coachForm`) is hidden when `coachAvailable()` is false, and
   `saveSettings()` repaints the Coach so a newly added key shows it.
+- **First-time setup rebuilt (2026-12-01).** `renderOnboard()` draws six steps
+  from the same profile fields as before; options are `[data-obchip][data-val]`
+  buttons with `aria-pressed`, kit ticks are `[data-obkit]` → `obKit()` (ticking
+  with no weights gives a starter set and records the key in `equip.unsized`).
+  `go()` toggles `body.ob-mode`, which hides the menu and header, so tests that
+  sign up a new person must leave setup (`[data-obcancel]`) before using the menu.
+  Fields the new UI no longer shows (goal body fat, timeframe, weekdays, review
+  day) are kept in the profile, never cleared.
 - **Data from another user is never trusted**: a shared plan goes through
   `cleanSharedPlan()` (`app/share.js`) before it is shown or stored.
 

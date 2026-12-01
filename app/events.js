@@ -119,9 +119,10 @@ document.addEventListener('click',async e=>{
   if(t.closest('[data-adaptcoach]')){askCoachAboutKit();return;}
   const oc=t.closest('[data-obchip]');if(oc){obChip(oc.dataset.obchip,oc.dataset.val);return;}
   if(t.closest('[data-obnext]')){obNext();return;}
-  if(t.closest('[data-obprev]')){obCollect();OB.step=Math.max(0,OB.step-1);renderOnboard();return;}
-  if(t.closest('[data-obcancel]')){go(PROFILE?'coach':'today');return;}
-  if(t.closest('[data-obresback]')){renderOnboard();return;}
+  if(t.closest('[data-obprev]')){obCollect();OB.step=Math.max(0,OB.step-1);renderOnboard();requestAnimationFrame(()=>{const h=$('#obBody .obtitle');if(h)h.focus({preventScroll:true});});return;}
+  if(t.closest('[data-obcancel]')){if(!OB.editing&&!PROFILE){SET.setupLater=true;saveSettings();}go(PROFILE?'coach':'today');return;}
+  if(t.closest('[data-obresback]')){if(OB.genBusy)return;renderOnboard();requestAnimationFrame(()=>{const h=$('#obBody .obtitle');if(h)h.focus({preventScroll:true});});return;}
+  if(t.closest('[data-obtargets]')){renderGenerate();return;}
   const ok2=t.closest('[data-obkit]');if(ok2){obKit(ok2.dataset.obkit);return;}
   if(t.closest('[data-obstart]')){startOnboarding(!!PROFILE);return;}
   if(t.closest('[data-review]')){runWeeklyReview();return;}
@@ -139,8 +140,9 @@ document.addEventListener('click',async e=>{
   const lp=t.closest('[data-libpat]');if(lp){libPattern=lp.dataset.libpat;renderLibrary();return;}
   const lg=t.closest('[data-libgo]');if(lg){libOpen=lg.dataset.libgo;libQ='';libPattern='';renderLibrary();const el=document.querySelector(`[data-libex="${CSS.escape(libOpen)}"]`);if(el)el.scrollIntoView({block:'center'});return;}
   const lx=t.closest('[data-libex]');if(lx){libOpen=libOpen===lx.dataset.libex?null:lx.dataset.libex;renderLibrary();return;}
+  if(t.closest('[data-gyconfirm]')){EQUIP.unsized=[];await saveEquip();renderGym();toast('Thanks. The coach now uses these weights');return;}
   const gyr=t.closest('[data-gyrm]');if(gyr){
-    const[cat,i]=gyr.dataset.gyrm.split(':');EQUIP[cat].splice(+i,1);await saveEquip();toast('Removed');return;}
+    const[cat,i]=gyr.dataset.gyrm.split(':');EQUIP[cat].splice(+i,1);await saveEquip(cat);toast('Removed');return;}
   const gya=t.closest('[data-gyadd]');if(gya){
     const cat=gya.dataset.gyadd;
     if(cat==='bars'){const name=$('#gyBarName').value.trim(),kg=+$('#gyBarKg').value;
@@ -159,7 +161,7 @@ document.addEventListener('click',async e=>{
     else{const v=$(cat==='bands'?'#gyBdNew':'#gyGrNew').value.trim();
       if(!v)return toast('Type a name');
       EQUIP[cat].push(v);}
-    await saveEquip();toast('Added ✓');return;}
+    await saveEquip(cat);toast('Added');return;}
   if(t.closest('[data-discarddraft]')){
     if(await uiConfirm('Discard the unfinished session? Nothing you logged in it is kept.',{ok:'Discard session',cancel:'Keep it',danger:true})){await idbDel('kv','woDraft');renderTrainStart();toast('Discarded');}return;}
   const sd=t.closest('[data-startday]');if(sd){closeModal();startSession(sd.dataset.startday,null,sd.dataset.startplan);return;}

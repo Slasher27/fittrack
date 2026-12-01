@@ -102,7 +102,7 @@ async function start() {
   $('#calTarget').textContent = window.SET.targets.kcal;
   // brand-new person (no data, no profile): the onboarding conversation is the front door
   if (window.needsOnboarding(await hasUserData())) window.startOnboarding(false, true); else window.go('today'); // checked AFTER restore + seed: a restored account has logs → no onboarding; seed foods don't count
-  if (!empty && auth.signedIn()) syncNow().then(n => { if (n) window.go(window.curView); }).catch(e => { if (e.signedOut) showAuth('Your session expired — sign in again.'); });
+  if (!empty && auth.signedIn()) syncNow().then(n => { if (n && window.curView !== 'onboard') window.go(window.curView); }).catch(e => { if (e.signedOut) showAuth('Your session expired — sign in again.'); });
   if (!booted) {
     booted = true;
     if ('serviceWorker' in navigator) { try { await navigator.serviceWorker.register('service-worker.js'); } catch (e) {} }
@@ -119,7 +119,7 @@ document.addEventListener('ft:synced', async e => {
   const d = e.detail || {};
   if (d.exApplied) await window.loadExercises();
   if (d.kvApplied || d.applied) await window.loadProgram(); // plans arrive as records too: reload so open screens show them
-  if (d.applied && document.body.dataset.ready && !document.body.classList.contains('auth-mode') && window.curView !== 'session') window.go(window.curView); // never repaint (and scroll) the recorder mid-workout
+  if (d.applied && document.body.dataset.ready && !document.body.classList.contains('auth-mode') && window.curView !== 'session' && window.curView !== 'onboard') window.go(window.curView); // never repaint (and scroll) the recorder mid-workout, or setup mid-answer
 });
 
 document.addEventListener('ft:photo', () => { if (window.curView === 'photos') window.renderPhotos(); });
