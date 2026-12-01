@@ -66,7 +66,7 @@ async function renderToday(){const seq=++todaySeq,stale=()=>seq!==todaySeq; // �
   const waterMl=(await idbByDate('water',curDate)).reduce((s,w)=>s+w.ml,0);
   const litres=(waterMl/1000).toFixed(2).replace(/\.?0+$/,'')||'0';
   if(stale())return;
-  $('#todayWater').innerHTML=`<div class="rowitem todayrow waterrow"><span class="rowmain"><span class="rowt">Water</span><span class="rows">${litres} of ${WATER_TARGET_ML/1000} litres${waterMl>=WATER_TARGET_ML?' · done':''}</span></span>${waterMl?`<button type="button" class="btn-quiet sm" data-water="undo" aria-label="Undo last water entry">Undo</button>`:''}<button type="button" class="btn-quiet sm" data-water="250">Add a glass</button></div>`;
+  $('#todayWater').innerHTML=`<div class="rowitem todayrow waterrow"><span class="rowmain"><span class="rowt">Water</span><span class="rows">${litres} of ${WATER_TARGET_ML/1000} litres${waterMl>=WATER_TARGET_ML?' · done':''}</span></span>${waterMl?`<button type="button" class="btn-quiet sm" data-water="undo" aria-label="Undo last water entry">Undo</button>`:''}<button type="button" class="btn-quiet sm" data-wateradd>Add water</button></div>`;
   if(curDate===todayStr()){const wk=await weekGlance();if(stale())return;
     $('#todayWater').insertAdjacentHTML('beforeend',`<div class="rowitem todayrow"><button type="button" class="rowmain rowtap" data-coachweek><span class="rows">This week</span><span class="rowt">${esc(wk.title)}</span>${wk.sub?`<span class="rows">${esc(wk.sub)}</span>`:''}<span class="sr-only">. Open the coach</span></button><span class="chev" aria-hidden="true">›</span></div>`);}
   renderCoach();
@@ -79,4 +79,18 @@ async function weekGlance(){
   const title=[`${n}${ppw?' of '+ppw:''} workout${(ppw||n)===1?'':'s'}`,st.kcal7!=null?`${rnd(st.kcal7)} kcal a day`:''].filter(Boolean).join(' · ');
   const tr=st.trend,sub=tr!=null?(Math.abs(tr)<0.05?'Weight steady this week':`Weight ${Math.abs(tr).toFixed(1)} kg ${tr<0?'down':'up'} a week`):'';
   return{title,sub};
+}
+
+/* water: one tap for a usual size, or type any amount */
+function waterModal(){
+  openModal(`${shHead('Add water',curDate!==todayStr()?esc('For '+niceDate(curDate)):'')}
+    <fieldset class="sh-meals"><legend>Usual sizes</legend><div class="sh-mealbtns">${[100,250,330,500].map(v=>`<button type="button" data-waterq="${v}">${v} ml</button>`).join('')}</div></fieldset>
+    ${shAmount('waterMl','Or type how much','','ml','10')}
+    <button type="button" class="btn sh-go" id="waterGo">Add</button>`);
+  const add=async ml=>{ml=Math.round(+ml||0);if(!(ml>0&&ml<=3000)){toast('Enter an amount between 1 and 3000 ml');$('#waterMl').focus();return;}
+    const rec={id:uid(),date:curDate,ml,ts:Date.now()};await idbPut('water',rec);closeModal();renderToday();
+    toastAction(`Added ${ml} ml of water`,'Undo',async()=>{await idbDel('water',rec.id);renderToday();});};
+  $('#modalRoot .modal').addEventListener('click',e=>{const q=e.target.closest('[data-waterq]');if(q)add(q.dataset.waterq);});
+  $('#waterGo').onclick=()=>add($('#waterMl').value);
+  $('#waterMl').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add($('#waterMl').value);}});
 }

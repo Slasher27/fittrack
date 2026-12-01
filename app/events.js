@@ -72,6 +72,7 @@ document.addEventListener('click',async e=>{
   const lm=t.closest('[data-logmeal]');if(lm){logMealModal(lm.dataset.logmeal);return;}
   const dl=t.closest('[data-dellog]');if(dl){const e=await idbGet('log',dl.dataset.dellog);if(!e){renderToday();return;}await idbDel('log',e.id);renderToday();
     toastAction(`Removed ${e.name}`,'Undo',async()=>{await idbPut('log',e);renderToday();});return;}
+  if(t.closest('[data-wateradd]')){waterModal();return;}
   const wa=t.closest('[data-water]');if(wa){
     if(wa.dataset.water==='undo'){const list=(await idbByDate('water',curDate)).sort((a,b)=>b.ts-a.ts);if(list[0])await idbDel('water',list[0].id);}
     else await idbPut('water',{id:uid(),date:curDate,ml:+wa.dataset.water,ts:Date.now()});
