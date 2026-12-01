@@ -1359,3 +1359,11 @@ body.session-mode .view{padding-bottom:calc(var(--sp-10) + 88px)}
 .togtiles .dtile{display:flex;flex-direction:column;gap:var(--sp-1);min-width:0}
 .togexrow{min-height:var(--sp-12);cursor:default}
 .togcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:var(--sp-1) var(--sp-3)}
+
+/* ---------- READY-MADE PLANS (2026-12-01, canvas row 12) ---------- */
+.readybody{display:flex;flex-direction:column;gap:var(--sp-5)}
+.readybody section{display:flex;flex-direction:column;gap:var(--sp-1)}
+.readyex{min-height:var(--sp-12)}
+.readyfrom{font-weight:500;color:var(--muted)}
+.readywarn{color:var(--c-ink)}
+.readydays{display:flex;flex-direction:column;gap:var(--sp-2)}

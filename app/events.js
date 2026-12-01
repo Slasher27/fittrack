@@ -30,6 +30,7 @@ function go(view){
   if(view==='photos')renderPhotos();
   if(view==='train')renderTrainStart();
   if(view==='history')renderHistory();
+  if(view==='ready'){renderReady();setTimeout(()=>{const h=$('#readyH');if(h)h.focus({preventScroll:true});},80);}
   if(view==='togdone')renderTogDone();
   if(view==='plan')renderPlan();
   if(view==='planview')renderPlanView();
@@ -116,7 +117,12 @@ document.addEventListener('click',async e=>{
   if(t.closest('#emptyStart')){startEmptySession();return;}
   if(t.closest('#actLog')){activityModal(null,'walk');return;}
   const hf=t.closest('[data-histf]');if(hf){histFilter=hf.dataset.histf;await renderHistory();const b=$(`[data-histf="${histFilter}"]`);if(b)b.focus({preventScroll:true});return;}
-  if(t.closest('#plNew')){planNew();return;}
+  if(t.closest('#plNew')){readyModal();return;}
+  if(t.closest('[data-planempty]')){closeModal();planNew();return;}
+  if(t.closest('[data-planaskcoach]')){closeModal();go('coach');setTimeout(()=>{const i=$('#coachInput');if(i&&i.offsetParent!==null){i.value='Build me a new training plan for my goal and my gym.';i.focus();}else toast(navigator.onLine?'Sign in to ask the coach':'The coach needs an internet connection');},60);return;}
+  {const rd=t.closest('[data-readyplan]');if(rd){readyOpen=rd.dataset.readyplan;closeModal();go('ready');return;}}
+  if(t.closest('#readyBack')){readyOpen=null;go('train');readyModal();return;}
+  if(t.closest('#readyAdd')){readyAdd();return;}
   if(t.closest('#pvBack')){go('train');return;}
   if(t.closest('#deBack')){deBack();return;}
   if(t.closest('#deAdd')){dePick();return;}

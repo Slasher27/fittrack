@@ -34,7 +34,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('  â
   await p.waitForSelector('#plList [data-plan]');
   ok((await p.textContent('#plList')).includes('main plan'), 'Train lists the plans and marks the main one');
   ok(await p.evaluate(() => { const t = document.querySelector('#trainBody'); return t.querySelectorAll('.btn').length === 1 && !t.querySelector('[data-editday]') && !/\((Mon|Wed|Fri)\)/.test(t.textContent); }), 'Train has one main button, no per-day list and no weekday labels');
-  await p.click('#plNew'); await p.waitForSelector('#view-dayedit:not(.hidden) #deAdd'); await p.waitForTimeout(200);
+  await p.click('#plNew'); await p.waitForSelector('#modalRoot [data-planempty]'); await p.click('#modalRoot [data-planempty]'); await p.waitForSelector('#view-dayedit:not(.hidden) #deAdd'); await p.waitForTimeout(200);
   ok(await p.evaluate(() => PLANS.length === 2 && curView === 'dayedit' && PROG.id === 'plan-legacy' && planById(DE.planId).name === 'Beginner plan' && document.querySelector('#deTitle').textContent === 'Beginner plan'), 'a new plan opens straight on its (empty) exercise list; the main plan is unchanged');
   ok((await p.textContent('#deBody')).includes('No exercises yet') && !(await p.$('#deStart')), 'empty plan says what to do; no Start button yet');
   await p.click('#deAdd'); await p.waitForSelector('#pickDone');

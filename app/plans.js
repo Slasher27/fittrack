@@ -280,3 +280,72 @@ async function activityModal(id,type){
     toastAction('Activity deleted','Undo',async()=>{await idbPut('workouts',ex);activityRefresh();});activityRefresh();};
 }
 async function activityRefresh(){if(curView==='train')await renderTrainStart();if(curView==='history')await renderHistory();renderToday();}
+
+/* ---------- Ready-made plans (2026-12-01, canvas row 12) ----------
+   A short list anyone can start from. Adding one makes YOUR copy (source 'ready'), fitted to your gym:
+   an exercise your kit can't do is swapped for the closest one it can (same idea as My gym's "Swap"). */
+const READY_PLANS=[
+ {id:'barbell',name:'Full body, barbell',freq:'3 days a week',mins:60,desc:'Three full-body days built on the squat, bench press, deadlift and overhead press. The programme the app was built around.'},
+ {id:'dumbbell',name:'Full body, dumbbells',freq:'3 days a week',mins:45,desc:'Three full-body days with dumbbells and a bench. Good for a home gym.',days:{
+   A:['Day A',[['DB Goblet Squat','3 × 10–12',90],['DB Bench Press','3 × 8–10',90],['DB Row','3 × 10',75],['DB Romanian Deadlift','3 × 10',90],['DB Shoulder Press','3 × 10',75],['Plank','3 × 40s',45]]],
+   B:['Day B',[['DB Split Squat','3 × 10',75],['Incline DB Press','3 × 10',90],['DB Row','3 × 12',75],['Glute Bridge','3 × 12',60],['DB Curl','3 × 12',60],['Triceps Kickback','3 × 12',60]]],
+   C:['Day C',[['DB Squat','3 × 10',90],['DB Floor Press','3 × 10',90],['DB Romanian Deadlift','3 × 12',90],['Incline Rear-delt Fly','3 × 15',60],['DB Shrug','3 × 12',60],['Dead Bug','3 × 10',45]]]}},
+ {id:'upperlower',name:'Upper and lower',freq:'4 days a week',mins:50,desc:'Four days a week: two upper body, two lower body. Good for building strength once full body feels easy.',days:{
+   A:['Upper A',[['Bench Press','4 × 6–8',120],['Barbell Row','4 × 8–10',90],['Overhead Press','3 × 8–10',90],['Lat Pulldown','3 × 10–12',75],['DB Curl','3 × 10–12',60]]],
+   B:['Lower A',[['Back Squat','4 × 5',150],['Romanian Deadlift','3 × 8–10',90],['DB Split Squat','3 × 10',75],['Calf Raise','3 × 15',45],['Hanging Leg Raise','3 × 10–15',60]]],
+   C:['Upper B',[['Overhead Press','4 × 6–8',120],['Incline DB Press','3 × 8–10',90],['Pull-ups','3 × 6–10',90],['DB Row','3 × 10',75],['Triceps Pushdown','3 × 12',60]]],
+   D:['Lower B',[['Deadlift','4 × 4–5',150],['Front Squat','3 × 6–8',120],['Hip Thrust','3 × 8–10',90],['Calf Raise','3 × 15',45],['Plank','3 × 45s',45]]]}},
+ {id:'beginner',name:'Beginner, no equipment',freq:'3 days a week',mins:30,desc:'Three short sessions with your own bodyweight. A good start, or for when you are away from the gym.',days:{
+   A:['Day A',[['Bodyweight Squat','3 × 12',60],['Push-up','3 × 8–12',60],['Glute Bridge','3 × 12',60],['Superman Hold','3 × 20s',45],['Plank','3 × 30s',45]]],
+   B:['Day B',[['Wall Sit','3 × 30s',60],['Pike Push-up','3 × 6–10',60],['Single-leg Glute Bridge','3 × 10',60],['Bird Dog','3 × 10',45],['Side Plank','3 × 20s',45]]],
+   C:['Day C',[['Jump Squat','3 × 10',60],['Diamond Push-up','3 × 6–10',60],['Back Extension','3 × 12',60],['Dead Bug','3 × 10',45],['Mountain Climber','3 × 30s',45]]]}},
+ {id:'mobility',name:'Mobility and core',freq:'Any day',mins:20,desc:'One short session for stiff hips, back and shoulders, plus core work. Do it on rest days or after a workout.',days:{
+   A:['Mobility and core',[['World’s Greatest Stretch','2 × 5',30],['90/90 Hip Switch','2 × 8',30],['Couch Stretch','2 × 40s',30],['Thoracic Rotation (open book)','2 × 8',30],['Cat–Cow','2 × 10',30],['Dead Bug','3 × 10',45],['Side Plank','3 × 20s',45],['Bird Dog','2 × 10',30]]]}},
+];
+let readyOpen=null;
+// a ready-made plan's days, fitted to your gym: [{key,title,ex:[…]}], plus the swaps made and anything still missing
+function readyBuild(rp){
+  const src=rp.days?Object.entries(rp.days).map(([k,[title,list]])=>({key:k,title,ex:list.map(([name,target,rest])=>({name,target,rest,...(/\d+\s*s$/.test(target)?{mode:'time'}:{})}))}))
+    :Object.entries(DEFAULT_PROGRAM.days).map(([k,d])=>({key:k,title:d.title,ex:JSON.parse(JSON.stringify(d.ex))}));
+  const swaps=[],missing=[];let needsKit=false;
+  for(const d of src)for(const e of d.ex){const c=exFind(e.name);if(!c||e.mode==='rounds')continue;
+    if((c.equipment||[]).some(t=>t!=='none'))needsKit=true;
+    if(exAvailable(c))continue;
+    const alt=exAlternatives(c,8).find(exAvailable);
+    if(alt){swaps.push({from:exDisplay(c.name),to:exDisplay(alt.name),kit:exMissing(c)});e.swappedFrom=c.name;e.name=alt.name;}else missing.push(exDisplay(c.name));}
+  return{days:src,swaps,missing,needsKit};
+}
+function readyFitText(b){
+  if(b.missing.length)return{t:`Needs kit you don’t have for ${gymListL(b.missing)}`,warn:true};
+  if(b.swaps.length){const kit=[...new Set(b.swaps.flatMap(x=>x.kit))].map(k=>(typeof KIT_PLAIN!=='undefined'&&KIT_PLAIN[k])||k);return{t:`${b.swaps.length} exercise${b.swaps.length===1?' needs':'s need'} ${gymListL(kit)} · swapped for you`,warn:true};}
+  return{t:b.needsKit?'Your gym can do all of it':'Nothing needed',warn:false};
+}
+function readyModal(){
+  const CHEV='<span class="chev" aria-hidden="true">›</span>';
+  openModal(`${shHead('New plan','Start from a ready-made plan. You get your own copy to change.')}
+    <div class="rowlist">${READY_PLANS.map(rp=>{const f=readyFitText(readyBuild(rp));
+      return `<button type="button" class="rowitem strow rowtap" data-readyplan="${rp.id}"><span class="rowmain"><span class="rowt">${esc(rp.name)}</span><span class="rows">${esc(rp.freq)} · about ${rp.mins} min</span><span class="rows${f.warn?' readywarn':''}">${esc(f.t)}</span></span>${CHEV}</button>`;}).join('')}</div>
+    <div class="sh-links"><button type="button" class="linkbtn" data-planempty>Start an empty plan</button><button type="button" class="linkbtn" data-planaskcoach>Ask the coach to build one</button></div>`);
+}
+function renderReady(){
+  const rp=READY_PLANS.find(x=>x.id===readyOpen),root=$('#readyBody');if(!rp||!root)return;
+  const b=readyBuild(rp);
+  const exRow=e=>`<div class="rowitem readyex"><span class="rowmain"><span class="rowt">${esc(exDisplay(e.name))}${e.swappedFrom?` <span class="readyfrom">· instead of ${esc(exDisplay(e.swappedFrom))}</span>`:''}</span><span class="rows">${esc(e.target)}${e.rest?` · rest ${esc(restLabel(e.rest))}`:''}</span></span></div>`;
+  const day=(d,i)=>i===0?`<section><h3 class="exh-h">${esc(dayName(d.title))}</h3><div class="rowlist">${d.ex.map(exRow).join('')}</div></section>`
+    :foodFold(esc(dayName(d.title)),`${d.ex.length} exercises`,`<div class="rowlist">${d.ex.map(exRow).join('')}</div>`);
+  root.innerHTML=`<h2 class="notes-h" id="readyH" tabindex="-1">${esc(rp.name)}</h2>
+    <p class="ms-lead">${esc(rp.desc)}</p><p class="ms-empty">${esc(rp.freq)} · about ${rp.mins} min a session</p>
+    ${b.swaps.length||b.missing.length?`<div class="note-box"><svg class="ic-s" aria-hidden="true"><use href="#i-info"/></svg><div><b>${b.missing.length?'Some kit is missing':'Fitted to your gym'}</b><span>${b.swaps.map(x=>`${esc(x.from)} becomes ${esc(x.to)}`).join('. ')}${b.swaps.length?'. ':''}${b.missing.length?`Your gym can’t do ${esc(gymListL(b.missing))} yet: change My gym, or swap them after adding.`:''}</span></div></div>`:''}
+    <div class="readydays">${b.days.map(day).join('')}</div>
+    <label class="checkrow"><input type="checkbox" id="readyMain" checked>Make it my main plan</label>
+    <button type="button" class="btn sh-go" id="readyAdd">Add to my plans</button>
+    <p class="ms-empty">Your copy is yours: change any exercise, sets or days after adding it.</p>`;
+}
+async function readyAdd(){
+  const rp=READY_PLANS.find(x=>x.id===readyOpen);if(!rp)return;const btn=$('#readyAdd');if(btn.disabled)return;btn.disabled=true;
+  const b=readyBuild(rp),main=$('#readyMain').checked,days={};
+  for(const d of b.days){for(const e of d.ex){delete e.swappedFrom;normalizeTarget(e);}days[d.key]={title:d.title,ex:d.ex};}
+  const p={id:'plan-'+uid(),name:rp.name,description:rp.desc,days,schedule:{},source:'ready',readyId:rp.id,createdAt:Date.now()};
+  await idbPut('plans',p);await loadProgram();if(main)await setActivePlan(p.id);
+  readyOpen=null;go('train');toast(main?`Now following ${rp.name}`:`Added ${rp.name} to your plans`);
+}

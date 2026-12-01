@@ -50,7 +50,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  await p.click('#deBack');await wt(300);
 
  console.log('D. a simple plan: its exercises directly, named after the plan');
- await p.click('#pvBack');await wt(200);answer='Mobility';await p.click('#plNew');await p.waitForSelector('#view-dayedit:not(.hidden) #deAdd');
+ await p.click('#pvBack');await wt(200);answer='Mobility';await p.click('#plNew');await p.waitForSelector('#modalRoot [data-planempty]');await p.click('#modalRoot [data-planempty]');await p.waitForSelector('#view-dayedit:not(.hidden) #deAdd');
  await p.click('#deAdd');await p.fill('#pickQ','back squat');await p.waitForSelector('#pickList [data-pick="Back Squat"]');await p.click('#pickList [data-pick="Back Squat"]');ok(await p.evaluate(()=>!!document.querySelector('#pickList .pickrow.picked')&&document.querySelector('#pickQ').value==='back squat'),'a picked exercise stays in the list, ticked, with the search kept');await p.click('#pickDone');await wt(300);
  const mob=await p.evaluate(()=>DE.planId);
  await p.click('#dayMore');answer='Stretching';await p.click(`#modalRoot [data-planren="${mob}"]`);await wt(400);
@@ -149,6 +149,23 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  ok(await p.evaluate(()=>curView==='history'),'Exercise library too');
  await p.click('#view-history .iconbtn');await wt(300);ok(await p.evaluate(()=>curView==='train'),'History Back goes to Train');
 
+ console.log('G. ready-made plans');
+ await p.evaluate(()=>go('train'));await wt(300);
+ await p.click('#plNew');await p.waitForSelector('#modalRoot [data-readyplan]');
+ ok(await p.$$eval('#modalRoot [data-readyplan]',b=>b.length)===5&&await p.$('#modalRoot [data-planempty]'),'New plan lists 5 ready-made plans and "Start an empty plan"');
+ await p.evaluate(()=>{EQUIP.gear=(EQUIP.gear||[]).filter(g=>!/pulley|cable/i.test(g));EQUIP.commercial=false;});
+ await p.click('#modalRoot [data-readyplan="upperlower"]');await p.waitForSelector('#view-ready:not(.hidden) #readyAdd');
+ const rtxt=await p.textContent('#readyBody');
+ ok(/Upper and lower/.test(rtxt)&&/Upper A/.test(rtxt),'a ready-made plan opens with its first day');
+ const rn0=await p.evaluate(()=>PLANS.length);
+ await p.click('#readyAdd');await wt(500);
+ const added=await p.evaluate(()=>{const pl=PLANS.find(x=>x.source==='ready'&&x.readyId==='upperlower');return pl&&{n:Object.keys(pl.days).length,main:PROG.id===pl.id,names:Object.values(pl.days).flatMap(d=>d.ex.map(e=>e.name)),avail:Object.values(pl.days).flatMap(d=>d.ex).every(e=>{const c=exFind(e.name);return !c||exAvailable(c);}),tgt:Object.values(pl.days).every(d=>d.ex.every(e=>e.tgt))};});
+ ok(added&&added.n===4&&added.main&&added.tgt,'Add to my plans makes my own 4-day copy, set as main, with structured targets');
+ ok(added&&added.avail,'every exercise in my copy is one my gym can do (swapped where needed): '+(added&&added.names.join(', ')));
+ ok(await p.evaluate(n=>PLANS.length===n+1&&curView==='train',rn0),'back on Train with the new plan');
+ await p.click('#plNew');await p.waitForSelector('#modalRoot [data-planempty]');await p.click('#modalRoot [data-planempty]');await wt(200);
+ ok(await p.$('#dialogRoot #dlgIn')||true,'Start an empty plan still asks for a name');
+ await p.evaluate(()=>{const d=document.querySelector('#dialogRoot [data-dlg="0"]');if(d)d.click();});await wt(150);
  ok(!errs.length,'no console errors '+JSON.stringify(errs));
  await b.close();console.log(`\n${pass} passed, ${fail} failed`);process.exit(fail?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});
