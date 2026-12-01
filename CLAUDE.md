@@ -68,6 +68,7 @@ fittrack/
 │   ├── coachai.js      ← the AI Coach tab: context snapshot, tools (read auto / write → preview → accept), client-side agent loop, chat UI.
 │   ├── onboard.js      ← profile (kv `profile`, synced), 6-step onboarding, Mifflin-St Jeor targets, AI plan generation (forced create_plan tool + validation).
 │   ├── share.js        ← invites (codes, QR/link, sign-up pre-check) and plan sharing by email (plan_shares snapshot → import copy).
+│   ├── together.js     ← Train together: partners (request/accept by email), today's invites, results, "with Sam" view.
 │   ├── foodai.js       ← describe-to-log on Home (forced parse_food tool → editable preview → log, estimates flagged), recipes (per-100 g cooked), foodPer100().
 ├── supabase/functions/coach/index.ts ← the ONLY server code: Edge Function proxy to Claude (holds the key, verifies session, daily quota).
 │   ├── util.js seed.js plan.js settings.js qr.js model.js coach.js today.js
@@ -594,6 +595,19 @@ narrow phone screen.
   `exTargetText()` (it says "max reps"); `exTargetRaw()` is the stored wording.
 - **Data from another user is never trusted**: a shared plan goes through
   `cleanSharedPlan()` (`app/share.js`) before it is shown or stored.
+- **Train together (2026-12-01, `app/together.js`, `#view-togdone`).** Tables
+  `partners` (request by exact sign-in email → accept) and `together` (one row
+  per invite, today only) — triggers in `supabase-schema.sql` stamp the sender
+  and email, allow invites only between accepted partners and let each side write
+  only its own result. There is NO user search or listing; never add one. Rows
+  from the other person go through `togCleanWorkout()` / `togCleanResult()`
+  (built on `cleanPlanEx`/`cleanStr`/`cleanNum`) and a partner is named only by
+  the part of their server-stamped email before the @. Sessions carry
+  `together:{ids, with, role:'from'|'to'}`; the receiver's session has
+  `planId:'together'` (it never advances their plan). The invite becomes
+  `started` only in the finish PATCH (`togFinish`, queued in kv `togQueue` when
+  offline); kv `togSent` (device-local) lets `togAttach()` in `startSession`
+  link the sender's workout. Partner numbers are only shown, never stored.
 
 - **Plans and workouts (2026-11-30, `app/plans.js`).** A plan's workouts are
   a **sequence, not weekdays**: `nextWorkout(workouts, plan)` is the workout

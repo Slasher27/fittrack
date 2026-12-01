@@ -111,6 +111,23 @@ through Storage — and a device you sign in on fetches them (a "syncing…" til
 shows until the image arrives). Settings → Account also shows **coach usage
 this month** (requests, tokens, approximate cost) from `ai_usage`.
 
+## 9. Train together (2026-12-01) — run once
+
+1. Open Supabase → **SQL Editor** → **New query**.
+2. In `supabase-schema.sql`, find the block headed **TRAIN TOGETHER** (near the
+   end). Copy from that heading to the end of the file, paste it, press **Run**.
+   It is safe to run again.
+3. That's it. In the app: Train → **Train together** → *Add a training partner*
+   (their exact FitTrack sign-in email). They accept on their Home or Train
+   screen; after that you can invite each other to the day's workout.
+
+What it creates: a `partners` table (requests and who accepted) and a
+`together` table (one row per invite, holding the workout and, once each
+person finishes, a short summary of their own sets). The database itself
+stamps who sent each row, only lets you invite someone who accepted you, and
+only lets each person write their own side. There is no way to search or list
+other users.
+
 ## Notes
 
 - **Conflicts:** last write wins per record. Deletes obey the same rule.

@@ -261,6 +261,7 @@ function wireSession(){
     delete session.lastAct;delete session.cur;
     await idbPut('workouts',session);
     if(drafting)await idbDel('kv','woDraft');
+    if(session.together)togFinish(session); // my side's summary for the partner (app/together.js); never blocks the finish
     buzz();toastClear();
     toast(prs.length?`Workout saved · ${prs.length} PB${prs.length>1?'s':''}`:'Workout saved');
     SESDONE=sessionDoneInfo(session,prs,drafting); // summary on Train (sets, load, PBs, plan changes)
@@ -350,7 +351,7 @@ function sessionDoneInfo(session,prs,drafting){
     const reordered=!added.length&&!removed.length&&plan.join('|')!==ses.join('|');
     if(session.exercises.length&&(added.length||removed.length||reordered))diff={added,removed,reordered};
   }
-  return{title:dayTitle(session.title),planId:drafting?session.planId:null,dayKey:session.dayKey,exercises:session.exercises,sets:sum.sets,tonnage:sum.tonnage,prs,mins:mins>0&&mins<360?mins:0,diff};
+  return{id:session.id,together:!!session.together,title:dayTitle(session.title),planId:drafting?session.planId:null,dayKey:session.dayKey,exercises:session.exercises,sets:sum.sets,tonnage:sum.tonnage,prs,mins:mins>0&&mins<360?mins:0,diff};
 }
 function sesDonePlanDay(d){return d&&PROG&&d.planId&&PROG.id===d.planId&&PROG.days[d.dayKey]||null;} // the plan day a finished session belongs to
 function sessionDoneCard(){
@@ -361,6 +362,7 @@ function sessionDoneCard(){
   return `<section class="sesdone" id="sesDone">
     <div class="scr-row"><h3 class="scr-h">Workout saved</h3><button type="button" class="btn-quiet sm" data-sesdone="close">Close</button></div>
     <p class="sesdone-s">${esc(d.title)} · ${facts}</p>
+    ${d.together?`<button type="button" class="linkbtn" data-togdone="${esc(d.id)}">See how you did together</button>`:''}
     ${d.prs.length?`<ul class="sesdone-pb">${d.prs.map(p=>`<li><b>${esc(p.name)}</b> · ${esc(p.text)}</li>`).join('')}</ul>`:''}
     ${d.planId==='free'&&d.exercises.length?`<div class="sesdone-plan"><p><b>Want to repeat this workout?</b> Save it as a plan.</p><div class="btnrow"><button type="button" class="btn-quiet" data-sesdone="saveplan">Save as a new plan</button><button type="button" class="btn-quiet" data-sesdone="close">No thanks</button></div></div>`:''}
     ${df?`<div class="sesdone-plan"><p><b>Save today's changes to your plan?</b> You ${parts}.</p><div class="btnrow"><button type="button" class="btn-quiet" data-sesdone="update">Update my plan</button><button type="button" class="btn-quiet" data-sesdone="keep">Keep plan as is</button></div></div>`:''}

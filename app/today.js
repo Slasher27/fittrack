@@ -48,9 +48,12 @@ async function renderToday(){const seq=++todaySeq,stale=()=>seq!==todaySeq; // â
   $('#todaySetup').innerHTML=!PROFILE&&SET.setupLater?`<div class="dtile setuptile"><span class="rowmain"><span class="rowt">Finish setting up</span><span class="rows">About 2 minutes. Until then these are example targets</span></span><button type="button" class="btn-quiet sm" data-obstart>Finish</button></div>`:'';
   // training and body: two tiles
   const nxw=curDate===todayStr()&&!strengthToday.length?nextWorkout(await idbGetAll('workouts')):null;
+  const tog=curDate===todayStr()?await togHome():{html:'',inv:null}; // Train together: invites and partner requests (app/together.js)
+  const togWith=nxw&&!tog.inv?await togWithText(PROG.id,nxw.key):'';
   let tr;
   if(strengthToday.length){const w=strengthToday[0],n=setsDone(w);tr=`<span class="dlab">Trained</span><span class="dtile-t">${esc(dayTitle(w.title))}</span><span class="rows">${n} set${n===1?'':'s'}${w.mins?` Â· ${w.mins} min`:''}</span><button type="button" class="btn-quiet sm" data-openwo="${esc(w.id)}">View</button>`;}
-  else if(nxw){const d=PROG.days[nxw.key],multi=planDayCount(PROG)>1;tr=`<span class="dlab">Next workout</span><span class="dtile-t">${esc(multi?dayTitle(d.title):PROG.name)}</span><span class="rows">${d.ex.length} exercise${d.ex.length===1?'':'s'}</span><button type="button" class="btn-quiet sm" data-startday="${esc(nxw.key)}">Start</button>`;}
+  else if(tog.inv)tr=`<span class="dlab">Next workout</span><span class="dtile-t">${esc(tog.inv.title)}</span><span class="rows">With ${esc(tog.inv.name)} today</span><button type="button" class="btn-quiet sm" data-togstart="${esc(tog.inv.id)}">Start</button>`;
+  else if(nxw){const d=PROG.days[nxw.key],multi=planDayCount(PROG)>1;tr=`<span class="dlab">Next workout</span><span class="dtile-t">${esc(multi?dayTitle(d.title):PROG.name)}</span><span class="rows">${togWith?esc(togWith):`${d.ex.length} exercise${d.ex.length===1?'':'s'}`}</span><button type="button" class="btn-quiet sm" data-startday="${esc(nxw.key)}">Start</button>`;}
   else tr=curDate===todayStr()?`<span class="dlab">Training</span><span class="dtile-t">Nothing planned</span><span class="rows">Rest, or pick a workout</span><button type="button" class="btn-quiet sm" data-nav="train">Open Train</button>`
     :`<span class="dlab">Training</span><span class="dtile-t">No workout this day</span><span class="rows"></span><button type="button" class="btn-quiet sm" data-nav="history">History</button>`;
   const acts=wos.filter(isActivity);
@@ -62,6 +65,7 @@ async function renderToday(){const seq=++todaySeq,stale=()=>seq!==todaySeq; // â
   if(stale())return;
   tr=tr.replace(/^<span class="dlab">([^<]*)<\/span>([\s\S]*?)<button/,(m,l,body)=>`<button type="button" class="dtile-open" data-nav="train"><span class="dlab">${l}<span class="chev" aria-hidden="true">â€º</span></span>${body}</button><button`); // the top of a tile opens its screen
   $('#todayNext').innerHTML=`<div class="dtile">${tr}</div><div class="dtile">${wtile}</div>`;
+  $('#todayTog').innerHTML=tog.html;
   // water: a tile beside Add food
   const waterMl=(await idbByDate('water',curDate)).reduce((s,w)=>s+w.ml,0);
   const litres=(waterMl/1000).toFixed(2).replace(/\.?0+$/,'')||'0';
@@ -72,6 +76,7 @@ async function renderToday(){const seq=++todaySeq,stale=()=>seq!==todaySeq; // â
     $('#todayWeek').innerHTML=`<button type="button" class="dtile dtile-link" data-coachweek><span class="rowmain"><span class="dlab">This week</span><span class="dtile-t">${esc(wk.title)}</span>${wk.sub?`<span class="rows">${esc(wk.sub)}</span>`:''}</span><span class="sr-only">. Open the coach</span><span class="chev" aria-hidden="true">â€º</span></button>`;}
   else $('#todayWeek').innerHTML='';
   renderCoach();
+  if(curDate===todayStr())togRefresh();
   $('#todayCoach').classList.toggle('hidden',curDate!==todayStr()); // today's advice under a past date would mislead
 }
 

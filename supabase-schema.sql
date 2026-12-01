@@ -130,3 +130,152 @@ drop policy if exists "photos own" on storage.objects;
 create policy "photos own" on storage.objects for all to authenticated
   using (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text)
   with check (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ============================================================================
+-- TRAIN TOGETHER (2026-12-01) — paste this whole block into the SQL editor once.
+-- Safe to run again. Two tables:
+--   partners : a request from one person to another (by their exact sign-in email). The
+--              other person accepts or declines. Nothing here lists or searches users.
+--   together : "do today's workout with me", sent only to an ACCEPTED partner. Each person
+--              logs their own workout; when they finish, each writes a small summary of
+--              their own side (from_result / to_result). Nothing else is ever shared.
+-- Everything a client could fake (who sent it, from which email, the status, the other
+-- side's result) is forced by the triggers below, and row-level security limits every row
+-- to its two people.
+-- ============================================================================
+create table if not exists public.partners (
+  id         uuid        primary key default gen_random_uuid(),
+  from_user  uuid        not null default auth.uid(),
+  from_email text,
+  to_email   text        not null,
+  status     text        not null default 'pending' check (status in ('pending','accepted','declined')),
+  created_at timestamptz not null default now(),
+  unique (from_user, to_email)
+);
+alter table public.partners enable row level security;
+
+create or replace function public.partners_before_insert() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'NOT_SIGNED_IN'; end if;
+  new.from_user  := auth.uid();
+  new.from_email := lower(coalesce(auth.email(), ''));
+  new.to_email   := lower(trim(coalesce(new.to_email, '')));
+  new.status     := 'pending';
+  new.created_at := now();
+  if new.to_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then raise exception 'BAD_EMAIL'; end if;
+  if new.to_email = new.from_email then raise exception 'CANNOT_PARTNER_YOURSELF'; end if;
+  return new;
+end $$;
+drop trigger if exists partners_before_insert_trg on public.partners;
+create trigger partners_before_insert_trg before insert on public.partners
+  for each row execute function public.partners_before_insert();
+
+-- only the addressee can update (RLS below), and only to answer a pending request
+create or replace function public.partners_before_update() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.id <> old.id or new.from_user <> old.from_user or new.from_email is distinct from old.from_email
+     or new.to_email <> old.to_email or new.created_at <> old.created_at then
+    raise exception 'ONLY_STATUS_CAN_CHANGE';
+  end if;
+  if old.status <> 'pending' or new.status not in ('accepted','declined') then
+    raise exception 'ONLY_PENDING_TO_ACCEPTED_OR_DECLINED';
+  end if;
+  return new;
+end $$;
+drop trigger if exists partners_before_update_trg on public.partners;
+create trigger partners_before_update_trg before update on public.partners
+  for each row execute function public.partners_before_update();
+
+drop policy if exists "partners read" on public.partners;
+create policy "partners read" on public.partners for select to authenticated
+  using (from_user = auth.uid() or to_email = lower(coalesce(auth.email(), '')));
+drop policy if exists "partners ask" on public.partners;
+create policy "partners ask" on public.partners for insert to authenticated
+  with check (from_user = auth.uid());
+drop policy if exists "partners answer" on public.partners;
+create policy "partners answer" on public.partners for update to authenticated
+  using (to_email = lower(coalesce(auth.email(), '')))
+  with check (to_email = lower(coalesce(auth.email(), '')));
+drop policy if exists "partners remove" on public.partners;
+create policy "partners remove" on public.partners for delete to authenticated
+  using (from_user = auth.uid() or to_email = lower(coalesce(auth.email(), '')));
+
+create table if not exists public.together (
+  id          uuid        primary key default gen_random_uuid(),
+  from_user   uuid        not null default auth.uid(),
+  from_email  text,
+  to_email    text        not null,
+  day         date        not null,
+  workout     jsonb       not null,
+  status      text        not null default 'pending' check (status in ('pending','started','declined')),
+  from_result jsonb,
+  to_result   jsonb,
+  created_at  timestamptz not null default now()
+);
+create index if not exists together_to_idx on public.together (to_email, day);
+create index if not exists together_from_idx on public.together (from_user, day);
+alter table public.together enable row level security;
+
+create or replace function public.together_before_insert() returns trigger
+language plpgsql set search_path = public as $$
+declare me text := lower(coalesce(auth.email(), ''));
+begin
+  if auth.uid() is null then raise exception 'NOT_SIGNED_IN'; end if;
+  new.from_user   := auth.uid();
+  new.from_email  := me;
+  new.to_email    := lower(trim(coalesce(new.to_email, '')));
+  new.status      := 'pending';
+  new.from_result := null;
+  new.to_result   := null;
+  new.created_at  := now();
+  if new.day is null or new.day < current_date - 1 or new.day > current_date + 1 then raise exception 'INVITE_IS_FOR_TODAY'; end if;
+  if jsonb_typeof(new.workout) is distinct from 'object' or length(new.workout::text) > 20000 then raise exception 'WORKOUT_TOO_BIG'; end if;
+  if not exists (select 1 from public.partners p where p.status = 'accepted' and (
+        (p.from_user = auth.uid() and p.to_email = new.to_email)
+     or (p.to_email = me and p.from_email = new.to_email))) then
+    raise exception 'NOT_A_PARTNER';
+  end if;
+  return new;
+end $$;
+drop trigger if exists together_before_insert_trg on public.together;
+create trigger together_before_insert_trg before insert on public.together
+  for each row execute function public.together_before_insert();
+
+-- the sender may only write from_result; the addressee only answers (status) and writes to_result
+create or replace function public.together_before_update() returns trigger
+language plpgsql set search_path = public as $$
+declare me text := lower(coalesce(auth.email(), ''));
+begin
+  if new.id <> old.id or new.from_user <> old.from_user or new.from_email is distinct from old.from_email
+     or new.to_email <> old.to_email or new.day <> old.day or new.workout <> old.workout or new.created_at <> old.created_at then
+    raise exception 'READ_ONLY_FIELDS';
+  end if;
+  if auth.uid() = old.from_user then
+    if new.status <> old.status or new.to_result is distinct from old.to_result then raise exception 'SENDER_WRITES_ONLY_FROM_RESULT'; end if;
+  elsif me = old.to_email then
+    if new.from_result is distinct from old.from_result then raise exception 'ADDRESSEE_CANNOT_WRITE_FROM_RESULT'; end if;
+    if new.status <> old.status and not (old.status = 'pending' and new.status in ('started','declined')) then raise exception 'BAD_STATUS_CHANGE'; end if;
+    if new.to_result is not null and new.status <> 'started' then raise exception 'RESULT_NEEDS_STARTED'; end if;
+  else
+    raise exception 'NOT_YOURS';
+  end if;
+  if length(coalesce(new.from_result::text, '')) > 20000 or length(coalesce(new.to_result::text, '')) > 20000 then raise exception 'RESULT_TOO_BIG'; end if;
+  return new;
+end $$;
+drop trigger if exists together_before_update_trg on public.together;
+create trigger together_before_update_trg before update on public.together
+  for each row execute function public.together_before_update();
+
+drop policy if exists "together read" on public.together;
+create policy "together read" on public.together for select to authenticated
+  using (from_user = auth.uid() or to_email = lower(coalesce(auth.email(), '')));
+drop policy if exists "together send" on public.together;
+create policy "together send" on public.together for insert to authenticated
+  with check (from_user = auth.uid());
+drop policy if exists "together update" on public.together;
+create policy "together update" on public.together for update to authenticated
+  using (from_user = auth.uid() or to_email = lower(coalesce(auth.email(), '')))
+  with check (from_user = auth.uid() or to_email = lower(coalesce(auth.email(), '')));
+-- (no delete policy: an invite simply runs out with its day)
