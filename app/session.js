@@ -16,7 +16,7 @@ function sesPlanRowHtml(ex,ei,si){return `<div class="setrow plan" data-si="${si
 // what a past workout looks like, to tell whether Back has anything to save (re-opening a set and saving it unchanged is not a change)
 function sesSig(s){return JSON.stringify([s.date,(s.notes||'').trim(),s.exercises.map(e=>[e.name,e.sets.map(x=>[String(x.weight??''),String(x.reps??''),String(x.secs??''),String(x.rest??''),!!x.done])])]);}
 async function drawSession(session,lastMap,drafting){
-  wakeOn();SESDONE=null;lastMap=lastMap||{};
+  wakeOn();SESDONE=null;lastMap=lastMap||Object.create(null);
   restHide(); // a rest from an earlier workout never shows on this one
   const workouts=await idbGetAll('workouts');
   // sessions saved before modes existed: pull mode/rest/items from today's program
@@ -53,7 +53,7 @@ function sesActiveSet(ei){ // the set that has the input fields: the one being e
 function sesMetaText(){
   const{session,drafting}=SES,n=session.exercises.length;
   const mins=drafting&&session.ts&&session.date===todayStr()?Math.max(0,Math.round((Date.now()-session.ts)/60000)):null;
-  return (n?`Exercise ${Math.min(SES.cur+1,n)} of ${n}`:'No exercises yet')+(mins!=null&&mins>=1&&mins<600?` · ${mins} min`:'')+(drafting?'':` · ${niceDate(session.date)}`);
+  return (n?`Exercise ${Math.min(SES.cur+1,n)} of ${n}`:'No exercises yet')+(mins!=null&&mins>=1&&mins<600?` · ${mins} min`:'')+(session.together?` · with ${togNames(session.together.with)}`:'')+(drafting?'':` · ${niceDate(session.date)}`);
 }
 function phFor(ex,si){ // what last time suggests for this set (shown as the plan; used when a field is left empty)
   const prev=((SES.lastMap&&SES.lastMap[ex.name])||[])[si]||{};
@@ -261,6 +261,7 @@ function wireSession(){
     delete session.lastAct;delete session.cur;
     await idbPut('workouts',session);
     if(drafting)await idbDel('kv','woDraft');
+    if(session.together)togFinish(session); // my side's summary for the partner (app/together.js); never blocks the finish
     buzz();toastClear();
     toast(prs.length?`Workout saved · ${prs.length} PB${prs.length>1?'s':''}`:'Workout saved');
     SESDONE=sessionDoneInfo(session,prs,drafting); // summary on Train (sets, load, PBs, plan changes)
@@ -350,7 +351,7 @@ function sessionDoneInfo(session,prs,drafting){
     const reordered=!added.length&&!removed.length&&plan.join('|')!==ses.join('|');
     if(session.exercises.length&&(added.length||removed.length||reordered))diff={added,removed,reordered};
   }
-  return{title:dayTitle(session.title),planId:drafting?session.planId:null,dayKey:session.dayKey,exercises:session.exercises,sets:sum.sets,tonnage:sum.tonnage,prs,mins:mins>0&&mins<360?mins:0,diff};
+  return{id:session.id,together:!!session.together,title:dayTitle(session.title),planId:drafting?session.planId:null,dayKey:session.dayKey,exercises:session.exercises,sets:sum.sets,tonnage:sum.tonnage,prs,mins:mins>0&&mins<360?mins:0,diff};
 }
 function sesDonePlanDay(d){return d&&PROG&&d.planId&&PROG.id===d.planId&&PROG.days[d.dayKey]||null;} // the plan day a finished session belongs to
 function sessionDoneCard(){
@@ -361,6 +362,7 @@ function sessionDoneCard(){
   return `<section class="sesdone" id="sesDone">
     <div class="scr-row"><h3 class="scr-h">Workout saved</h3><button type="button" class="btn-quiet sm" data-sesdone="close">Close</button></div>
     <p class="sesdone-s">${esc(d.title)} · ${facts}</p>
+    ${d.together?`<button type="button" class="linkbtn" data-togdone="${esc(d.id)}">See how you did together</button>`:''}
     ${d.prs.length?`<ul class="sesdone-pb">${d.prs.map(p=>`<li><b>${esc(p.name)}</b> · ${esc(p.text)}</li>`).join('')}</ul>`:''}
     ${d.planId==='free'&&d.exercises.length?`<div class="sesdone-plan"><p><b>Want to repeat this workout?</b> Save it as a plan.</p><div class="btnrow"><button type="button" class="btn-quiet" data-sesdone="saveplan">Save as a new plan</button><button type="button" class="btn-quiet" data-sesdone="close">No thanks</button></div></div>`:''}
     ${df?`<div class="sesdone-plan"><p><b>Save today's changes to your plan?</b> You ${parts}.</p><div class="btnrow"><button type="button" class="btn-quiet" data-sesdone="update">Update my plan</button><button type="button" class="btn-quiet" data-sesdone="keep">Keep plan as is</button></div></div>`:''}
@@ -420,7 +422,7 @@ async function openWorkout(id){const w=await idbGet('workouts',id);if(!w)return 
   if(SES&&SES.drafting&&(curView==='session'||curView==='exhist')){toast('Finish or leave your current workout first');return;} // never swap out a live workout
   if(SES&&!SES.drafting&&SES.session.id!==id&&SES.isChanged&&SES.isChanged()){toast('Save or discard your changes to this workout first');return;} // nor unsaved corrections to a past one
   if(curView==='exhist')exhistKeep=exhistFrom; // Back from this workout returns to the history, which keeps its own way back
-  sesFrom=curView==='session'?'history':curView;const all=(await idbGetAll('workouts')).filter(x=>!isActivity(x)&&x.dayKey===w.dayKey&&(!x.planId||!w.planId||x.planId===w.planId)&&x.date<w.date).sort((a,b)=>a.date<b.date?1:-1);const lastMap={};if(all[0])all[0].exercises.forEach(e=>lastMap[e.name]=e.sets);drawSession(w,lastMap,false);}
+  sesFrom=curView==='session'?'history':curView;const all=(await idbGetAll('workouts')).filter(x=>!isActivity(x)&&x.dayKey===w.dayKey&&(!x.planId||!w.planId||x.planId===w.planId)&&x.date<w.date).sort((a,b)=>a.date<b.date?1:-1);const lastMap=w.together?togLastMap(await idbGetAll('workouts'),w):Object.create(null);if(!w.together&&all[0])all[0].exercises.forEach(e=>lastMap[e.name]=e.sets);drawSession(w,lastMap,false);}
 // Screen wake lock: keep the phone awake while a session is open.
 // The OS releases the lock whenever the tab is hidden, so re-acquire on return.
 let wakeLock=null,wantWake=false;

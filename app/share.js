@@ -63,10 +63,13 @@ async function checkPlanShares(force){
    malformed is dropped. (Text is still escaped wherever it is shown; this guards the fields
    that are used as numbers or looked up as keys.) */
 function cleanStr(v,n){return (typeof v==='string'||typeof v==='number'?String(v):'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,n||80);}
+/* A name that is also a property of every object ('constructor', '__proto__', 'toString'…) would
+   break lookups like map[name] across the app, so names from another person must never be one. */
+function protoName(n){n=String(n);return n in Object.prototype||exKey(n) in Object.prototype||exKey(n).replace(/ /g,'') in Object.prototype;}
 function cleanNum(v,lo,hi,def){v=Math.round(+v);return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):def;}
 function cleanPlanEx(e){
   if(!e||typeof e!=='object')return null;
-  const name=cleanStr(e.name,80);if(!name)return null;
+  const name=cleanStr(e.name,80);if(!name||protoName(name))return null;
   const mode=['reps','time','rounds'].includes(e.mode)?e.mode:'reps';
   const out={name,mode,perSide:e.perSide===true,type:EX_TYPES.includes(e.type)?e.type:'other'};
   const t=e.tgt&&typeof e.tgt==='object'?e.tgt:null;
@@ -78,7 +81,7 @@ function cleanPlanEx(e){
   }else out.target=cleanStr(e.target,40); // old free-text target; normalizeTarget() parses it
   const rest=cleanNum(e.rest,0,900,0);if(rest)out.rest=rest;
   if(Array.isArray(e.items)){
-    out.items=e.items.slice(0,12).map(i=>{if(!i||typeof i!=='object')return null;const nm=cleanStr(i.name,60);if(!nm)return null;
+    out.items=e.items.slice(0,12).map(i=>{if(!i||typeof i!=='object')return null;const nm=cleanStr(i.name,60);if(!nm||protoName(nm))return null;
       const it={name:nm,perSide:i.perSide===true};if(i.secs!=null)it.secs=cleanNum(i.secs,1,3600,30);else if(i.reps!=null)it.reps=cleanNum(i.reps,1,200,10);return it;}).filter(Boolean);
     if(!out.items.length)delete out.items;
   }

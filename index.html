@@ -84,6 +84,7 @@
   <div class="scr-row todayhead"><h2 class="scr-title" id="dayLabel">Today</h2>
     <div class="daynav"><button class="iconbtn" id="prevDay" aria-label="Previous day" title="Previous day"><svg class="ic-s" aria-hidden="true"><use href="#i-prev"/></svg></button><button class="iconbtn" id="nextDay" aria-label="Next day" title="Next day"><svg class="ic-s" aria-hidden="true"><use href="#i-next"/></svg></button></div></div>
   <div id="todaySetup"></div>
+  <div id="todayTog" class="togslot"></div>
 <div class="dsec">
   <section class="calblock dtile" aria-label="Calories">
     <div class="calbig"><span class="calnum" id="calRemain">2150</span><span class="callab" id="calLab">calories left</span></div>
@@ -188,6 +189,12 @@
   <div id="exhBody"></div>
 </div>
 
+<!-- TRAIN TOGETHER: how you both did (app/together.js) -->
+<div class="view hidden scr" id="view-togdone">
+  <div class="subhead"><button class="iconbtn" id="tdBack" aria-label="Back" title="Back"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><div class="tdhead"><h2 class="vt" id="tdTitle" tabindex="-1">Together</h2><span class="rows" id="tdSub"></span></div></div>
+  <div id="tdBody"></div>
+</div>
+
 <!-- GYM (equipment inventory — a page, not a modal) -->
 <div class="view hidden scr" id="view-settings"></div>
 <div class="view hidden scr" id="view-targets"></div>
@@ -270,6 +277,7 @@
 <script src="app/coachai.js"></script>
 <script src="app/onboard.js"></script>
 <script src="app/share.js"></script>
+<script src="app/together.js"></script>
 <script src="app/foodai.js"></script>
 <script src="app/library.js"></script>
 <script src="app/settingsView.js"></script>

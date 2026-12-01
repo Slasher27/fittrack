@@ -73,7 +73,7 @@ async function computeStats(){
   const since=ds=>ds?Math.round((parseD(todayStr())-parseD(ds))/864e5):null;
   const lastPhoto=photos.map(p=>p.date).sort().pop()||null;
   const sorted=wos.filter(w=>!isActivity(w)).sort((a,b)=>a.date<b.date?-1:1); // walks, runs etc. are activities, not training sessions
-  const perLift={};
+  const perLift=Object.create(null);
   sorted.forEach(wo=>wo.exercises.forEach(ex=>{const done=ex.sets.filter(s=>+s.reps>0);if(!done.length)return;
     (perLift[ex.name]=perLift[ex.name]||[]).push({date:wo.date,target:ex.target,sets:done,max:Math.max(...done.map(s=>+s.weight||0))});}));
   const weekKey=d=>{const x=parseD(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return dstr(x);};

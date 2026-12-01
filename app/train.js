@@ -8,13 +8,15 @@ async function renderTrainStart(){
   const nx=nextWorkout(workouts),multi=planDayCount(PROG)>1,today=todayStr();
   const doneToday=workouts.some(w=>w.date===today&&!isActivity(w)&&doneSets((w.exercises||[]).flatMap(e=>e.sets||[])).length);
   const kit=planAffected().length;
+  const togTiles=draft?'':await togTrainTiles(),tog=nx&&!draft?await togHeroInfo(PROG.id,nx.key):{line:'',btn:''}; // Train together (app/together.js): invites above, your own workout stays the hero
   let hero;
   if(draft)hero=`<section class="hero2"><div class="hero2-l">Unfinished workout</div><div class="hero2-t">${esc(dayTitle(draft.title))}</div><div class="hero2-s">${(n=>n?`${n} set${n===1?'':'s'} done so far`:'Nothing logged yet')((draft.exercises||[]).reduce((t,e)=>t+(e.sets||[]).filter(s=>s.done).length,0))} · started ${dateInText(draft.date)}</div>
       <button type="button" class="btn" data-resumedraft>Resume workout</button><button type="button" class="btn-quiet" data-discarddraft>Discard it</button></section>`;
   else if(nx){const d=PROG.days[nx.key];
     hero=`<section class="hero2"><div class="hero2-l">${doneToday?'Trained today · next up':'Next up'}${multi?' · '+esc(PROG.name):''}</div><div class="hero2-t">${esc(multi?dayTitle(d.title):PROG.name)}</div>
-      <div class="hero2-s">${d.ex.length} exercise${d.ex.length===1?'':'s'}${nx.last?` · last workout: ${esc(multi?dayName(nx.last.title):PROG.name)}, ${dateInText(nx.last.date)}`:''}</div>
+      <div class="hero2-s">${d.ex.length} exercise${d.ex.length===1?'':'s'}${tog.line?` · ${esc(tog.line)}`:nx.last?` · last workout: ${esc(multi?dayName(nx.last.title):PROG.name)}, ${dateInText(nx.last.date)}`:''}</div>
       <button type="button" class="btn" data-startday="${esc(nx.key)}">Start workout</button>
+      ${tog.btn}
       ${kit?`<button type="button" class="hero2-warn" data-plan="${esc(PROG.id)}">${kit} exercise${kit===1?' needs':'s need'} kit you don’t have. Review</button>`:''}</section>`;}
   else hero=`<section class="hero2"><div class="hero2-l">Your main plan is empty</div><div class="hero2-t">${esc(PROG.name)}</div><div class="hero2-s">Add its exercises, then start training.</div>
       <button type="button" class="btn" data-plan="${esc(PROG.id)}">Add exercises</button></section>`;
@@ -23,10 +25,11 @@ async function renderTrainStart(){
   const ordered=[PROG,...PLANS.filter(p=>p.id!==PROG.id)],SHOW=4;
   const rows=ordered.slice(0,SHOW).map(planRow).join('')+(ordered.length>SHOW?`<details class="moreplans"><summary>${ordered.length-SHOW} more plan${ordered.length-SHOW===1?'':'s'}<span class="chev" aria-hidden="true">›</span></summary>${ordered.slice(SHOW).map(planRow).join('')}</details>`:'');
   el.innerHTML=`<h2 class="scr-title">Train</h2>
-    ${sessionDoneCard()}${hero}
+    ${sessionDoneCard()}${togTiles}${hero}
     <section><div class="scr-row"><h3 class="scr-h">My plans</h3><button type="button" class="btn-quiet sm" id="plNew">New plan</button></div>
       <div class="rowlist" id="plList">${rows}</div></section>
     <div class="quietgrid"><button type="button" class="btn-quiet wide" id="emptyStart">Start an empty workout</button><button type="button" class="btn-quiet" id="actLog">Log a walk, run or sport</button><button type="button" class="btn-quiet" data-nav="history">History</button></div>`;
+  togRefresh();
 }
 /* This week: sessions vs plan, hard sets by region, tonnage; last-4-weeks by muscle behind a disclosure. */
 function renderWeekCard(workouts){
@@ -162,12 +165,14 @@ function histRowHtml(w){
   const act=isActivity(w),s=act?null:sessionSummary(w),prs=(w.prs||[]).length,d=parseD(w.date);
   const pl=act?null:planById(w.planId),plName=pl&&planDayCount(pl)>1&&PLANS.length>1?pl.name+' · ':'';
   const meta=act?`${+w.mins||0} min · ≈${+w.kcal||0} kcal`:`${plName}${s.sets} set${s.sets===1?'':'s'}${s.tonnage?` · ${fmtKg(s.tonnage)}`:''}${w.mins?` · ${w.mins} min`:''}`;
-  return `<button type="button" class="rowitem histrow" ${act?'data-openact':'data-openwo'}="${esc(w.id)}">
+  const tog=!act&&w.together; // a workout done together opens how you both did
+  return `<button type="button" class="rowitem histrow" ${act?'data-openact':tog?'data-togdone':'data-openwo'}="${esc(w.id)}">
     <span class="histday"><b>${d.getDate()}</b><span>${d.toLocaleDateString(undefined,{weekday:'short'})}</span></span>
-    <span class="rowmain"><span class="rowt">${esc(act?w.title:dayTitle(w.title))}${prs?` <span class="badge">${prs} PB${prs>1?'s':''}</span>`:''}</span><span class="rows">${esc(meta)}</span></span>
+    <span class="rowmain"><span class="rowt">${esc(act?w.title:tog?dayName(w.title)+', with '+togNames(w.together.with):dayTitle(w.title))}${prs?` <span class="badge">${prs} PB${prs>1?'s':''}</span>`:''}</span><span class="rows">${esc(meta)}</span></span>
     <span class="chev" aria-hidden="true">›</span></button>`;
 }
 async function renderHistory(){
+  await togNamesLoad(); // "…, with Sam" uses the names you gave your partners
   const all=histSort(await idbGetAll('workouts'));
   renderWeekCard(all);
   const list=all.filter(w=>histFilter==='all'||(histFilter==='activities')===isActivity(w));
@@ -198,11 +203,11 @@ async function startEmptySession(){
 }
 function lastSetsMap(workouts,dayKey,planId,exceptId){ // exercise → sets from the last session of this workout (for prefill)
   const last=workouts.filter(w=>!isActivity(w)&&w.dayKey===dayKey&&(!w.planId||!planId||w.planId===planId)&&w.id!==exceptId).sort((a,b)=>a.date<b.date?1:-1)[0];
-  const m={};if(last)last.exercises.forEach(e=>m[e.name]=e.sets);return m;}
+  const m=Object.create(null);if(last)last.exercises.forEach(e=>m[e.name]=e.sets);return m;}
 // The unfinished session is self-contained (it carries its own exercises), so it can be resumed even if its plan or workout was deleted since.
 async function resumeDraft(){
   const draft=(await idbGet('kv','woDraft'))?.v;if(!draft){renderTrainStart();return;}
-  toast('Resumed your unfinished workout');drawSession(draft,lastSetsMap(await idbGetAll('workouts'),draft.dayKey,draft.planId,draft.id),true);}
+  toast('Resumed your unfinished workout');const all=await idbGetAll('workouts');drawSession(draft,draft.together?togLastMap(all,draft):lastSetsMap(all,draft.dayKey,draft.planId,draft.id),true);}
 async function startSession(dayKey,existing,planId){
   const plan=planById(planId||(existing&&existing.planId))||PROG; // any plan's workout can be started, not only the main plan's
   const prog=plan.days[dayKey];if(!prog)return toast('That workout no longer exists');
@@ -222,6 +227,7 @@ async function startSession(dayKey,existing,planId){
       const n=Math.max(planned,prev?prev.length:0); // the plan's sets at least: stopping early last time (unfinished sets are not saved) must not shrink it
       return{name:e.name,target:e.target,tgt:e.tgt,items:e.items,mode:e.mode||'reps',rest:e.rest,perSide:!!e.perSide,
         sets:Array.from({length:n},(_,i)=>e.mode==='time'||e.mode==='rounds'?{secs:''}:{weight:prev?(prev[Math.min(i,prev.length-1)]||{}).weight||'':'',reps:''})};})};
+  if(!existing)await togAttach(session); // invited a partner to this workout today? (app/together.js)
   drawSession(session,lastMap,!existing);
 }
 /* The logger, rest timer, wake lock and exercise history live in app/session.js (v3 stage 3). */
