@@ -1184,3 +1184,32 @@ button.strow{border-bottom:1px solid var(--line)}
 .modal ::placeholder{color:var(--muted);opacity:1}
 #invOut:empty,#invList:empty{display:none}
 @media (max-width:360px){.exmoves{grid-template-columns:1fr 1fr}.exmoves .danger{grid-column:1/-1}}
+
+/* ---------- COACHING NOTES (rebuilt 2026-12-01, canvas row 8) ---------- */
+#planBody{display:flex;flex-direction:column;gap:var(--sp-5)}
+.notes-crumb{font-size:var(--fs-caption);font-weight:600;color:var(--muted)}
+.notes-search{display:flex;align-items:center;gap:var(--sp-2);min-height:52px;padding:0 var(--sp-2) 0 var(--sp-4);border:1px solid var(--edge);border-radius:var(--r-md);background:var(--bg);color:var(--muted)}
+.notes-search:focus-within{border-color:var(--volt)}
+.notes-search input{flex:1;min-width:0;border:0;background:none;padding:0;min-height:48px;font-size:var(--fs-body);color:var(--ink);outline:none}
+#view-plan ::placeholder{color:var(--muted);opacity:1}
+.note-hit .rows{color:var(--ink)}
+.note-hit mark{background:none;color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.notes-foot{text-align:center}
+.notes-h{margin:0;font-family:var(--font-display);font-size:var(--fs-3xl);font-weight:700;line-height:1.1}
+.note-body{display:flex;flex-direction:column;gap:var(--sp-4);font-size:var(--fs-body);line-height:1.55}
+.note-body p,.note-body ul,.note-body ol{margin:0}
+.note-body section{display:flex;flex-direction:column;gap:var(--sp-2)}
+.note-h3,.note-body h4{margin:0;font-size:var(--fs-lg);font-weight:700;text-transform:none;letter-spacing:0}
+.note-kv{display:flex;align-items:baseline;gap:var(--sp-3);min-height:52px;border-bottom:1px solid var(--line)}
+.note-k{flex:1;font-size:var(--fs-body)}
+.note-k small{display:block;font-size:var(--fs-caption);color:var(--muted)}
+.note-v{font-family:var(--font-display);font-size:var(--fs-xl);font-weight:700}
+.note-ol{padding-left:var(--sp-6);display:flex;flex-direction:column;gap:var(--sp-2)}
+.note-box{display:flex;gap:var(--sp-3);align-items:flex-start;padding:var(--sp-3) var(--sp-4);border:1px solid var(--edge);border-radius:var(--r-md)}
+.note-box svg{margin-top:2px}
+.note-box>div{display:flex;flex-direction:column;gap:var(--sp-1)}
+.note-box span{font-size:var(--fs-caption)}
+.note-ok{font-size:var(--fs-caption);color:var(--muted)}
+.note-next{border-top:1px solid var(--line)}
+.note-next .rows{order:-1}
+.note-hit{padding:var(--sp-3) 0}

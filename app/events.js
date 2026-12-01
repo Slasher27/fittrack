@@ -6,6 +6,7 @@ function go(view){
   if(view==='exhist')exhistFrom=curView==='exhist'?exhistFrom:curView;
   if(view==='body'&&curView!=='body')bodyShowAll=false;
   if(view==='gym'&&curView!=='gym')gymEdit=null;
+  if(view==='plan'&&curView!=='plan'&&curView!=='targets'&&curView!=='coach'){noteOpen=null;noteQ='';notesFrom=curView||'today';}
   if(view==='library'&&curView!=='library'&&!(curView==='exhist'&&exhistFrom==='library')){libOpen=null;libCounts=null;libLimit=60;libFocus='#view-library .subhead .vt';} // opening the library: focus its title // the library opens on its list (coming back from an exercise's history keeps the exercise) // My gym always opens on its list // the history starts short each visit
   curView=view;
   document.body.classList.toggle('ob-mode',view==='onboard'); // setup hides the menu and header
@@ -181,7 +182,10 @@ document.addEventListener('click',async e=>{
   const sd=t.closest('[data-startday]');if(sd){closeModal();startSession(sd.dataset.startday,null,sd.dataset.startplan);return;}
   const ow=t.closest('[data-openwo]');if(ow){if(curView==='history')histScroll=window.scrollY;openWorkout(ow.dataset.openwo);return;}
   if(t.closest('#helpBtn')){go('plan');return;}
-  if(t.closest('#aiAsk')){askPlan();return;}
+  if(t.closest('#notesBack')){notesBack();return;}
+  {const nb=t.closest('[data-note]');if(nb){noteGo(nb.dataset.note);return;}}
+  {const na=t.closest('[data-noteask]');if(na){notesAsk(na.dataset.noteask);return;}}
+  if(t.closest('[data-notetargets]')){window.targetsFrom='plan';go('targets');return;}
   if(t.closest('#gearBtn')){settingsModal();return;}
   if(t.closest('#addFoodBtn')){addFoodModal();return;}
   if(t.closest('#addRecipeBtn')){recipeModal();return;}
@@ -191,7 +195,6 @@ document.addEventListener('click',async e=>{
 });
 $('#dtlInput').addEventListener('input',()=>{if(curView==='food')renderFood();}); // the box is also the search
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='trayMeal'){foodMeal=e.target.value;renderFood();}});
-$('#aiQ').addEventListener('keydown',e=>{if(e.key==='Enter')askPlan();});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&$('#modalRoot').children.length){sheetDismiss(true);return;}
   if(e.key==='Escape'&&!$('#acctMenu').classList.contains('hidden')){acctMenu(false);$('#acctBtn').focus();return;}

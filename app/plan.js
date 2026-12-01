@@ -25,10 +25,10 @@ const PLAN_SECTIONS=[
 <li><b>Protein at every meal</b> — ~40–45 g per meal across four meals. Muscle-building is maximised at ~0.4 g/kg per meal, so spreading beats loading it all at dinner.</li>
 <li><b>Protein is non-negotiable; carbs & fat flex.</b> On a busy day hit protein first. If you overshoot calories, trim carbs or fat — never protein.</li>
 <li><b>Volume eating.</b> Lean meat, eggs, potatoes, rice, fruit and plenty of veg keep you full at 2,150. Vegetables at lunch and dinner are "free" — fill half the plate.</li>
-<li><b>Time carbs around training.</b> On Mon/Wed/Fri put the bigger carb meals before and after the session.</li>
+<li><b>Time carbs around training.</b> On training days put the bigger carb meals before and after the session.</li>
 </ul>
 <div class="callout"><b>Weigh your food for the first 2–3 weeks.</b> A kitchen scale turns "eating healthy" into "eating exactly 2,150". After a few weeks you'll eyeball portions accurately.</div>
-<p>The full 7-day set menu lives in this app under <b>Food → Meals</b>, and each day's meals appear on the Today screen.</p>
+<p>The full 7-day set menu lives in this app under <b>Food → Meal plan</b>, and the next planned meal shows on Home.</p>
 <h4>Swap list — keep it flexible (roughly equal portions)</h4>
 <div class="tw"><table>
 <tr><th>Category</th><th>Interchangeable options</th></tr>
@@ -105,10 +105,10 @@ const PLAN_SECTIONS=[
 <div class="callout"><b>Beyond fat loss:</b> cardiorespiratory fitness has one of the steepest dose-response relationships with all-cause mortality in the literature. At 45, this is a longevity investment, not just a physique one.</div>`},
 {id:'lifestyle',title:'06 · Lifestyle: sleep, recovery & multipliers',html:`
 <ul>
-<li><b>😴 Sleep 7–9 h</b> — the single biggest recovery lever. Short sleep raises hunger hormones, saps performance, and shifts weight loss toward muscle instead of fat. Fixed wake time, cool dark room, no screens 30 min before bed, no caffeine after ~2 pm.</li>
-<li><b>🍺 Alcohol — minimise.</b> The quiet plan-killer: empty calories, blunted muscle repair, worse sleep, lowered food inhibition. Doesn't need to be zero — keep it occasional and count it.</li>
-<li><b>🧘 Stress management</b> — chronic cortisol encourages fat storage (especially central) and hampers recovery. Training and walks help; add 5–10 min of daily breathing or anything that reliably down-shifts you.</li>
-<li><b>🚶 Daily movement (NEAT)</b> — stairs, walks after meals (great for blood sugar), stand and move hourly. Often burns more per day than the workout.</li>
+<li><b>Sleep 7–9 h</b> — the single biggest recovery lever. Short sleep raises hunger hormones, saps performance, and shifts weight loss toward muscle instead of fat. Fixed wake time, cool dark room, no screens 30 min before bed, no caffeine after ~2 pm.</li>
+<li><b>Alcohol — minimise.</b> The quiet plan-killer: empty calories, blunted muscle repair, worse sleep, lowered food inhibition. Doesn't need to be zero — keep it occasional and count it.</li>
+<li><b>Stress management</b> — chronic cortisol encourages fat storage (especially central) and hampers recovery. Training and walks help; add 5–10 min of daily breathing or anything that reliably down-shifts you.</li>
+<li><b>Daily movement (NEAT)</b> — stairs, walks after meals (great for blood sugar), stand and move hourly. Often burns more per day than the workout.</li>
 </ul>
 <div class="callout"><b>Consistency beats perfection.</b> A "B+" plan followed 90% of the time crushes an "A+" plan followed 60%. Miss a workout or a meal? Don't compensate or spiral — return to plan at the next opportunity.</div>`},
 {id:'tracking',title:'07 · Tracking & how to adjust',html:`
@@ -153,77 +153,101 @@ LIFESTYLE: sleep 7-9 h (fixed wake time, cool dark room, no screens 30 min befor
 TRACKING: weigh daily, judge weekly average only (same time, morning). Waist weekly at navel. Photos every 2 weeks (same light/pose, front/side/back). Log every set. Adjust every 2-3 weeks: losing 0.3-0.6 kg/wk with lifts holding = change nothing; stalled 2-3 weeks = -150 kcal OR +1,500 steps (one lever); losing >0.7 kg/wk or strength/energy dropping = +150 kcal back; near 15% = reverse toward maintenance +100 kcal/week and shift goal to strength. Don't trust home body-fat gadgets; trust waist+photos+strength+clothes.
 EVIDENCE: ISSN protein position stand (Jager 2017: 1.4-2.0 g/kg, ~0.4 g/kg/meal), ISSN diets & body composition (Aragon 2017), Schoenfeld & Aragon 2018 per-meal protein, volume meta-regressions (10+ sets/muscle/week), midlife cardiorespiratory fitness & mortality (JACC 2018).`;
 
-const AI_SYSTEM=`You are the built-in assistant of FitTrack, a personal fitness-tracking app. The user is the person the plan below was written for. Answer their questions using the plan as your primary source; quote its specific numbers where relevant. If a question goes beyond the plan, give brief, evidence-based general guidance and say it's general. Keep answers short and practical: a few sentences, or a short list if genuinely needed. No greetings or sign-offs. You are not a doctor; for pain, injury or medical concerns, briefly advise seeing a professional.
-
-THE PLAN:
-${PLAN_CONTEXT}`;
-
-function renderPlan(){
-  const root=$('#planSecs');
-  if(!root.children.length)
-    root.innerHTML=PLAN_SECTIONS.map(s=>`<details class="plansec" data-psec="${s.id}"><summary>${s.title}</summary><div class="psb">${s.html}</div></details>`).join('');
-  $('#aiHint').textContent=SET.aiKey
-    ?'Answered by Claude using your plan. Works offline too (falls back to plan search). Not medical advice.'
-    :'Offline mode: Ask searches the plan below. Add an Anthropic API key in ⚙️ Settings for AI answers.';
-}
-
 function mdLite(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')
   .split(/\n{2,}/).map(p=>`<p>${p.replace(/^[-•] /gm,'· ').replace(/\n/g,'<br>')}</p>`).join('');}
-
-async function askClaude(q){
-  const res=await fetch('https://api.anthropic.com/v1/messages',{
-    method:'POST',
-    headers:{
-      'content-type':'application/json',
-      'x-api-key':SET.aiKey,
-      'anthropic-version':'2023-06-01',
-      'anthropic-dangerous-direct-browser-access':'true'
-    },
-    body:JSON.stringify({
-      model:'claude-opus-5',
-      max_tokens:1500,
-      output_config:{effort:'low'},
-      system:[{type:'text',text:AI_SYSTEM,cache_control:{type:'ephemeral'}}],
-      messages:[{role:'user',content:q}]
-    })
-  });
-  if(!res.ok){
-    const err=await res.json().catch(()=>null);
-    throw new Error(err?.error?.message||('request failed ('+res.status+')'));
-  }
-  const data=await res.json();
-  if(data.stop_reason==='refusal')throw new Error('the assistant declined this question');
-  return data.content.filter(b=>b.type==='text').map(b=>b.text).join('\n')||'(no answer)';
+/* ---------- Coaching notes (rebuilt 2026-12-01 from the approved design, canvas row 8) ----------
+   A list of notes as plain rows, a search that works offline, each note on its own page with
+   "Next" and "Ask the coach about this". The owner (the person the July plan was written for)
+   sees all eight with the July numbers and a box when their targets have changed since; anyone
+   else in the family sees only the general notes, with their own numbers from setup. */
+const NOTE_META={
+  strategy:{t:'The plan in one sentence',s:'Small deficit, high protein, lift 3 days, move daily',mine:1},
+  numbers:{t:'Your numbers'},
+  nutrition:{t:'Food: rules and swaps',s:'What to eat most days, easy swaps, supplements'},
+  training:{t:'Training, 3 days a week',s:'The full-body days and how to add weight',mine:1},
+  mobility:{t:'Mobility and cardio',s:'Daily walking, skipping and a few minutes of mobility',mine:1},
+  lifestyle:{t:'Sleep and recovery',s:'The things that make the rest work'},
+  tracking:{t:'Tracking and adjusting',s:'What to measure, and when to change the numbers'},
+  evidence:{t:'The evidence',s:'The research behind it, and when to see a doctor'}};
+const NOTES_JULY={kcal:2150,protein:180,carbs:190,fat:75};
+let noteOpen=null,noteQ='',notesFrom='today';
+// The notes were written for the owner. A person who set up FitTrack as someone new is never the
+// owner (notesMine:false); profiles made before that flag existed are matched on the plan's own stats.
+function notesMine(){const p=typeof PROFILE!=='undefined'?PROFILE:null;if(!p)return true;if(p.notesMine===true||p.notesMine===false)return p.notesMine;
+  return p.sex!=='female'&&Math.abs((+p.age||0)-45)<=3&&Math.abs((+p.heightCm||0)-172)<=3;}
+const nfmt=n=>Math.round(+n||0).toLocaleString('en-ZA').replace(/\u00a0|\s/g,',');
+function notesTargets(){const t=(SET&&SET.targets)||{};return{kcal:+t.kcal||0,protein:+t.protein||0,carbs:+t.carbs||0,fat:+t.fat||0};}
+function noteNumbersHtml(mine){
+  const t=notesTargets(),kv=(k,sub,v)=>`<div class="note-kv"><span class="note-k">${k}${sub?`<small>${sub}</small>`:''}</span><span class="note-v">${v}</span></div>`;
+  if(mine){const J=NOTES_JULY,changed=t.kcal!==J.kcal||t.protein!==J.protein;
+    return (changed?`<div class="note-box"><svg class="ic-s" aria-hidden="true"><use href="#i-info"/></svg><div><b>Your targets have changed since</b><span>Today you aim for ${nfmt(t.kcal)} kcal and ${t.protein} g protein. The notes below show the numbers from July.</span><button type="button" class="linkbtn" data-notetargets>See your targets</button></div></div>`
+        :`<p class="note-ok">These still match your targets today.</p>`)
+      +`<section><h3 class="note-h3">Each day, in July</h3>${kv('Calories','About 300 under what you burn',nfmt(J.kcal))}${kv('Protein','2.2 g for each kg you weigh',J.protein+' g')}${kv('Carbs','',J.carbs+' g')}${kv('Fat','',J.fat+' g')}</section>
+      <section><h3 class="note-h3">How they were worked out</h3><ol class="note-ol"><li>At rest your body burns about 1,685 kcal a day, from your age, height and weight.</li><li>With daily life and three hard sessions a week, that is about 2,450 kcal.</li><li>Eating 300 less loses fat slowly enough to keep your muscle.</li><li>Protein protects muscle, fat stays above the healthy minimum, and carbs fill the rest and fuel training.</li></ol></section>
+      <section><h3 class="note-h3">What to expect</h3><p>About 0.3 to 0.5 kg of fat a week. Reaching 15% body fat means losing roughly 6 to 7 kg, which takes 12 to 16 weeks. Slow on purpose.</p></section>`;}
+  const p=(typeof PROFILE!=='undefined'&&PROFILE)||null,n=p&&typeof nutritionTargets==='function'?nutritionTargets(p):null;
+  const kg=p&&+p.weightKg,goal=p&&p.goal&&p.goal.type||'recomp';
+  const delta={fatloss:'About 500 under what you burn, to lose fat',recomp:'About 300 under what you burn',health:'About what you burn',strength:'About what you burn',muscle:'About 200 over what you burn, to build muscle'}[goal]||'';
+  const own=!n||t.kcal!==n.kcal; // changed by hand in Settings: don't explain numbers that aren't the setup's
+  return `<section><h3 class="note-h3">Each day</h3>${kv('Calories',own?'Set in Settings':delta,nfmt(t.kcal))}${kv('Protein',kg?`About ${Math.round(t.protein/kg*10)/10} g for each kg you weigh`:'',t.protein+' g')}${kv('Carbs','',t.carbs+' g')}${kv('Fat','',t.fat+' g')}</section>
+    <section><h3 class="note-h3">How they were worked out</h3><ol class="note-ol">${n?`<li>At rest your body burns about ${nfmt(n.bmr)} kcal a day, from your age, height and weight.</li><li>With how active you are, that comes to about ${nfmt(n.tdee)} kcal.</li>`:`<li>From the age, height, weight and activity you gave in setup.</li>`}<li>The calories are set from your goal, and protein is kept high to protect muscle.</li><li>Fat stays above the healthy minimum, and carbs fill the rest and fuel training.</li></ol>
+    <p>Change them any time in Settings, under daily targets.</p><button type="button" class="linkbtn" data-notetargets>See your targets</button></section>`;
 }
-
-function localPlanSearch(q,out){
-  const words=q.toLowerCase().split(/[^a-z0-9%]+/).filter(w=>w.length>2);
-  const scored=PLAN_SECTIONS.map(s=>{
-    const txt=(s.title+' '+s.html).toLowerCase();
-    return{s,n:words.reduce((n,w)=>n+(txt.split(w).length-1),0)};
-  }).filter(x=>x.n>0).sort((a,b)=>b.n-a.n).slice(0,2);
-  $$('#planSecs details').forEach(d=>d.open=false);
-  if(!scored.length){out.innerHTML=`<div class="aians">No matching section found — try different words, or browse the sections below.</div>`;return;}
-  out.innerHTML=`<div class="aians">Opened the most relevant section${scored.length>1?'s':''}: ${scored.map(x=>`<b>${esc(x.s.title)}</b>`).join(' and ')} ↓</div>`;
-  for(const x of scored)$(`#planSecs [data-psec="${x.s.id}"]`).open=true;
-  $(`#planSecs [data-psec="${scored[0].s.id}"]`).scrollIntoView({behavior:reducedMotion()?'auto':'smooth',block:'start'});
+function notePersonal(html){ // general notes for someone else: their numbers, not the owner's
+  const t=notesTargets(),per=Math.round(t.protein/4/5)*5;
+  return html.replace(/2,150/g,nfmt(t.kcal)).replace(/Makes 180 g\/day easy/g,`Makes ${t.protein} g a day easy`)
+    .replace(/~40–45 g per meal across four meals/g,`about ${per} g per meal across four meals`)
+    .replace(/<li><b>Near 15%[\s\S]*?<\/li>/g,'').replace(/Losing 0\.3–0\.6 kg\/week/g,'Losing slowly');
 }
-
-async function askPlan(){
-  const q=$('#aiQ').value.trim();if(!q)return;
-  const out=$('#aiA');
-  if(SET.aiKey&&navigator.onLine){
-    const btn=$('#aiAsk');btn.disabled=true;btn.textContent='…';
-    out.innerHTML=`<div class="sm muted" style="margin-top:10px">Thinking…</div>`;
-    try{
-      out.innerHTML=`<div class="aians">${mdLite(await askClaude(q))}</div>`;
-    }catch(err){
-      out.innerHTML=`<div class="aians" style="border-left:3px solid var(--danger)">Couldn't get an AI answer (${esc(err.message)}). Showing plan search instead:</div>`;
-      const fb=document.createElement('div');out.appendChild(fb);localPlanSearch(q,fb);
-    }
-    btn.disabled=false;btn.textContent='Ask';
-  }else{
-    localPlanSearch(q,out);
-  }
+function notesList(){const mine=notesMine();
+  return PLAN_SECTIONS.filter(s=>NOTE_META[s.id]&&(mine||!NOTE_META[s.id].mine)).map(s=>{const m=NOTE_META[s.id],t=notesTargets();
+    return{id:s.id,title:m.t,sub:s.id==='numbers'?(mine?`${nfmt(NOTES_JULY.kcal)} kcal · ${NOTES_JULY.protein} g protein · how they were worked out`:`${nfmt(t.kcal)} kcal · ${t.protein} g protein · from your setup`):m.s,
+      html:s.id==='numbers'?noteNumbersHtml(mine):(mine?s.html:notePersonal(s.html))};});}
+const NOTE_CHEV='<span class="chev" aria-hidden="true">›</span>';
+function noteText(html){const d=document.createElement('div');d.innerHTML=html.replace(/<div class="note-box">[\s\S]*?<\/div><\/div>/,'').replace(/<\/(h3|section)>/g,'. ').replace(/<\/(p|li|tr|h4|div)>/g,'. ');return d.textContent.replace(/\s+/g,' ').replace(/(\.\s*){2,}/g,'. ').trim();}
+function noteFind(q){
+  const toks=q.toLowerCase().split(/[^a-z0-9%]+/).filter(w=>w.length>1);if(!toks.length)return null;
+  const out=[];
+  for(const n of notesList()){const txt=noteText(n.html),low=(n.title+' '+txt).toLowerCase();if(!toks.every(w=>low.includes(w)))continue;
+    const sents=txt.split(/(?<=[.!?])\s+/),hit=sents.find(x=>toks.some(w=>x.toLowerCase().includes(w)))||sents[0]||'';
+    let snip=hit.length>140?hit.slice(0,137).replace(/\s\S*$/,'')+'…':hit;
+    let h=esc(snip);for(const w of toks)h=h.replace(new RegExp('('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'),'<mark>$1</mark>');
+    out.push({n,snip:h});}
+  return{toks,out};
 }
-
+function notesListHtml(){
+  const r=noteFind(noteQ);
+  if(!r)return `<div class="rowlist" role="list">${notesList().map(n=>`<button type="button" class="rowitem strow rowtap" data-note="${n.id}"><span class="rowmain"><span class="rowt">${esc(n.title)}</span><span class="rows">${esc(n.sub)}</span></span>${NOTE_CHEV}</button>`).join('')}</div>`;
+  if(!r.out.length)return `<p class="ms-empty">Nothing in your notes mentions \u201c${esc(noteQ.trim())}\u201d.</p>`;
+  return `<p class="ms-empty">Found in ${r.out.length} note${r.out.length===1?'':'s'}</p><div class="rowlist">${r.out.map(x=>`<button type="button" class="rowitem strow rowtap note-hit" data-note="${x.n.id}"><span class="rowmain"><span class="rowt">${esc(x.n.title)}</span><span class="rows">${x.snip}</span></span>${NOTE_CHEV}</button>`).join('')}</div>`;
+}
+function notesAskLabel(){const q=noteQ.trim();return q&&noteFind(q)?`Ask the coach about \u201c${esc(q.length>30?q.slice(0,30)+'…':q)}\u201d`:'Ask the coach about your plan';}
+function renderPlan(){
+  const root=$('#planBody');if(!root)return;const mine=notesMine(),list=notesList();
+  const title=$('#notesTitle'),crumb=$('#notesCrumb');
+  const n=noteOpen&&list.find(x=>x.id===noteOpen);
+  if(!n){noteOpen=null;title.classList.remove('hidden');crumb.classList.add('hidden');
+    root.innerHTML=`<p class="ms-lead">${mine?'The plan written for you on 27 July 2026. The coach reads these too, so it answers with the same numbers.':'The basics behind your plan. Your numbers come from your setup answers, so they are yours alone.'}</p>
+      <label class="sh-fl" for="notesQ">Find in your notes<span class="notes-search"><svg class="ic-s" aria-hidden="true"><use href="#i-search"/></svg><input id="notesQ" type="search" autocomplete="off" placeholder="e.g. protein, sleep, alcohol" value="${esc(noteQ)}"></span></label>
+      <div id="notesList">${notesListHtml()}</div>
+      ${mine?'':`<p class="ms-empty">Your training plan is on Train. The coach knows your goal and can explain any of it.</p>`}
+      <button type="button" class="btn-quiet" data-noteask id="notesAsk">${notesAskLabel()}</button>
+      <p class="ms-empty notes-foot">General fitness guidance, not medical advice.</p>`;
+    return;}
+  const i=list.indexOf(n),next=list[i+1];
+  title.classList.add('hidden');crumb.classList.remove('hidden');crumb.textContent=`Coaching notes · ${i+1} of ${list.length}`;
+  root.innerHTML=`<h2 class="notes-h" id="noteH" tabindex="-1">${esc(n.title)}</h2>
+    <div class="psb note-body">${n.html}</div>
+    ${next?`<button type="button" class="rowitem strow rowtap note-next" data-note="${next.id}"><span class="rowmain"><span class="rows">Next</span><span class="rowt">${esc(next.title)}</span></span>${NOTE_CHEV}</button>`:''}
+    <button type="button" class="btn-quiet" data-noteask="${n.id}">Ask the coach about this</button>`;
+}
+function notesSearch(v){noteQ=v;const l=$('#notesList');if(!l)return;l.innerHTML=notesListHtml();const a=$('#notesAsk');if(a)a.innerHTML=notesAskLabel();
+  const r=noteFind(noteQ),live=$('#notesLive');if(live)live.textContent=!r?'':r.out.length?`Found in ${r.out.length} note${r.out.length===1?'':'s'}`:'Nothing found';}
+function noteGo(id){const from=noteOpen;noteOpen=id;renderPlan();window.scrollTo(0,0);setTimeout(()=>{const h=id?$('#noteH'):(from&&$(`#planBody [data-note="${from}"]`))||$('#notesTitle');if(h)h.focus({preventScroll:!!(id||!from)});},30);}
+function notesBack(){if(noteOpen)noteGo(null);else go(notesFrom&&notesFrom!=='plan'?notesFrom:'today');}
+function notesAsk(id){ // the Coach with the question started in its box; nothing is sent until you do
+  const n=id&&notesList().find(x=>x.id===id),q=noteQ.trim();
+  const text=n?`About \u201c${n.title}\u201d in my coaching notes: `:q&&noteFind(q)?`About my coaching notes, ${q}: `:'';
+  go('coach');setTimeout(()=>{const i=$('#coachInput');if(i&&i.offsetParent!==null){i.value=text;i.focus();try{i.setSelectionRange(text.length,text.length);}catch(e){}}},60);
+}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='notesQ')notesSearch(e.target.value);});

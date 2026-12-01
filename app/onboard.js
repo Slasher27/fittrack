@@ -183,6 +183,7 @@ async function finishOnboarding(){
   if(!OB.editing||!SET.startWeight)SET.startWeight=d.weightKg;
   if(!SET.reviewDay||d.reviewDay)SET.reviewDay=d.reviewDay||'Sun';
   await saveSettings();
+  if(OB.fresh)d.notesMine=false; // the July coaching notes were written for someone else
   await saveProfile(d);
   $('#calTarget').textContent=SET.targets.kcal;
   if(OB.editing){toast('Profile saved');go(OB.from||'coach');

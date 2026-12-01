@@ -86,6 +86,14 @@ const PLAN={planName:'Recomp 3-day',description:'Full body, Mon/Wed/Fri',targets
  for(let i=0;i<6;i++){await p.click('[data-obnext]');await wt(120);}
  await wt(300);ok(await p.evaluate(()=>SET.targets.kcal===2111),'saving a profile without changing size, activity or goal keeps your targets');
  await wt(10);ok(await p.evaluate(()=>curView==='settings'),'saving a profile edited from Settings returns to Settings');
+ console.log('D2. coaching notes: someone new sees the general notes with their own numbers');
+ ok(await p.evaluate(()=>PROFILE&&PROFILE.notesMine===false),'a new person is marked as not the owner of the July notes');
+ await p.evaluate(()=>go('plan'));await wt(200);
+ const ids=await p.$$eval('#planBody [data-note]',b=>b.map(x=>x.dataset.note));
+ ok(ids.join()==='numbers,nutrition,lifestyle,tracking,evidence','only the general notes: '+ids.join());
+ await p.click('[data-note="numbers"]');await wt(150);
+ ok(await p.evaluate(()=>document.querySelector('#planBody').textContent.includes(SET.targets.kcal.toLocaleString('en-ZA').replace(/\s/g,','))&&!/2,150|July/.test(document.querySelector('#planBody').textContent)),'their numbers, not the owner\u2019s');
+ await p.click('#notesBack');await wt(150);ok(await p.evaluate(()=>curView==='plan'&&!noteOpen&&document.activeElement.dataset.note==='numbers'),'Back from a note returns to the list, focus on that note');
  console.log('E. existing device with data is not forced through onboarding');
  const ctx2=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});const p2=await require('./dlg')(await ctx2.newPage());
  await p2.route('**/app/config.js',r=>r.fulfill({contentType:'application/javascript',body:`export const CONFIG={supabaseUrl:'',supabaseKey:''};`}));
@@ -94,6 +102,16 @@ const PLAN={planName:'Recomp 3-day',description:'Full body, Mon/Wed/Fri',targets
  await p2.evaluate(async()=>{await idbPut('measurements',{id:'m1',date:todayStr(),weight:80},true);});await p2.reload();await p2.waitForSelector('body[data-ready="1"]');
  ok(await p2.evaluate(()=>curView==='today'),'device with logged data → Today, no onboarding');
  await p2.click('.nav [data-nav="coach"]');await p2.waitForTimeout(300);ok(await p2.$('#coachTop [data-obstart]'),'Coach offers "Set up" instead');
+ console.log('F. coaching notes for the owner');
+ await p2.evaluate(()=>{SET.targets.kcal=2050;});await p2.click('#acctBtn');await p2.click('#helpBtn');await p2.waitForSelector('#view-plan:not(.hidden) [data-note]');
+ ok(await p2.$$eval('#planBody [data-note]',b=>b.length)===8,'the owner sees all eight notes');
+ await p2.click('[data-note="numbers"]');await p2.waitForTimeout(150);
+ ok(/Your targets have changed since/.test(await p2.textContent('#planBody'))&&/2,050/.test(await p2.textContent('#planBody'))&&await p2.evaluate(()=>document.activeElement.id==='noteH'),'a note opens on its own page; changed targets are pointed out');
+ await p2.click('.note-next');await p2.waitForTimeout(150);ok(await p2.evaluate(()=>noteOpen==='nutrition')&&/3 of 8/.test(await p2.textContent('#notesCrumb')),'Next opens the following note');
+ await p2.click('#notesBack');await p2.fill('#notesQ','alcohol');await p2.waitForTimeout(150);
+ ok(await p2.$$eval('#planBody .note-hit',b=>b.length)>=1&&/Found in/.test(await p2.textContent('#notesLive'))&&await p2.$('#planBody mark'),'search finds the notes that mention it, with the word marked');
+ await p2.fill('#notesQ','zzqx');await p2.waitForTimeout(100);ok(/Nothing in your notes/.test(await p2.textContent('#planBody')),'search with no match says so');
+ await p2.click('#notesBack');await p2.waitForTimeout(150);ok(await p2.evaluate(()=>curView!=='plan'),'Back from the list leaves the notes');
  ok(!errs.length,'no console errors '+JSON.stringify(errs));
  await b.close();console.log(`\n${pass} passed, ${fail} failed`);process.exit(fail?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});
