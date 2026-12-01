@@ -59,6 +59,7 @@ document.addEventListener('click',async e=>{
   const tf=t.closest('[data-trayfood]');if(tf){trayToggle(tf.dataset.trayfood);return;}
   if(t.closest('#trayAdd')){trayAdd();return;}
   if(t.closest('#trayClear')){FOODTRAY=[];renderFood();return;}
+  {const tr=t.closest('[data-trayrm]');if(tr){const i=+tr.dataset.trayrm,gone=FOODTRAY.splice(i,1)[0];await renderFood();const nb=$(`[data-trayrm="${Math.min(i,FOODTRAY.length-1)}"]`)||$('#dtlInput');if(nb)nb.focus({preventScroll:true});if(gone)toast(`Removed ${gone.name}`);return;}}
   if(t.closest('[data-foodtoday]')){curDate=todayStr();renderFood();return;}
   if(t.closest('#offBackBtn')){renderFood();return;}
   const oa=t.closest('[data-offadd]');if(oa){addOffFood(+oa.dataset.offadd);return;}

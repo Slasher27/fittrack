@@ -54,12 +54,14 @@ function renderDtl(){
   $('#dtlNo').onclick=()=>{dtlState=null;box.innerHTML='';};
   $('#dtlLog').onclick=async()=>{
     const date=curDate||todayStr();let n=0;
+    const mine=(await idbGetAll('foods')).filter(f=>f.custom&&f.estimated&&f.kind!=='recipe');
     for(const i of s.items){
       let foodId=null;
-      if(i.save){const f={id:uid(),name:i.name,group:'Mine',serving:i.grams?`${i.grams} g`:'1 serving',kcal:i.kcal,protein:i.protein,carbs:i.carbs,fat:i.fat,custom:true,estimated:true};
+      if(i.save){const same=mine.find(f=>f.name.trim().toLowerCase()===String(i.name).trim().toLowerCase());
+        const f={id:same?same.id:uid(),name:i.name,group:'Mine',serving:i.grams?`${i.grams} g`:'1 serving',kcal:i.kcal,protein:i.protein,carbs:i.carbs,fat:i.fat,custom:true,estimated:true};
         // store weight foods per 100 g so grams logging works next time
         if(i.grams){const k=100/i.grams;Object.assign(f,{serving:'100 g',kcal:rnd(i.kcal*k),protein:rnd(i.protein*k),carbs:rnd(i.carbs*k),fat:rnd(i.fat*k)});}
-        await idbPut('foods',f);foodId=f.id;}
+        await idbPut('foods',same?{...same,...f}:f);foodId=f.id;if(!same)mine.push(f);}
       await idbPut('log',{id:uid(),date,meal:s.meal,foodId,name:i.name,serving:i.grams?`${i.grams} g`:'1 serving',servings:1,kcal:i.kcal,protein:i.protein,carbs:i.carbs,fat:i.fat,ts:Date.now(),estimated:true});n++;}
     dtlState=null;box.innerHTML='';$('#dtlInput').value='';if(window.dtlGrow)dtlGrow();renderFood();buzz();toast(`Logged ${n} item${n>1?'s':''} to ${s.meal}`);renderToday();};
 }

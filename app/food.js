@@ -80,9 +80,11 @@ function renderFoodBar(){
   const bar=$('#foodBar');if(!bar)return;
   if(!FOODTRAY.length){bar.innerHTML='';foodMeal=null;return;}
   const meal=foodMeal||mealNow(),kcal=FOODTRAY.reduce((t,x)=>t+x.kcal,0),n=FOODTRAY.length;
-  bar.innerHTML=`<div class="foodbar"><div class="foodbar-t"><span>${n} food${n===1?'':'s'} chosen</span><b>${rnd(kcal)} kcal</b><button type="button" class="linkbtn" id="trayClear">Clear</button></div>
+  const list=`<ul class="traylist" aria-label="Foods chosen">${FOODTRAY.map((t,i)=>`<li class="trayitem"><button type="button" class="rowmain rowtap" data-logfood="${esc(t.foodId)}" aria-label="${esc(t.name)}, ${esc(qtyLabel(t.serving,t.servings))}: change the amount"><span class="rowt">${esc(t.name)}</span><span class="rows">${esc(qtyLabel(t.serving,t.servings))} · ${rnd(t.kcal)} kcal</span></button><button type="button" class="iconbtn" data-trayrm="${i}" aria-label="Remove ${esc(t.name)}"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button></li>`).join('')}</ul>`;
+  bar.innerHTML=`${list}<div class="foodbar"><div class="foodbar-t"><span>${n} food${n===1?'':'s'} chosen · tap one to change the amount</span><b>${rnd(kcal)} kcal</b><button type="button" class="linkbtn" id="trayClear">Clear</button></div>
     <label class="foodbar-m">Meal<select id="trayMeal">${Object.entries(MEAL_LABEL).map(([k,l])=>`<option value="${k}"${k===meal?' selected':''}>${l}</option>`).join('')}</select></label></div>
     <button type="button" class="btn" id="trayAdd">Add to ${MEAL_LABEL[meal].toLowerCase()}${curDate===todayStr()?'':', '+esc(niceDate(curDate))}</button>`;
+  requestAnimationFrame(()=>document.documentElement.style.setProperty('--tray-h',bar.offsetHeight+'px')); // the page keeps its last rows reachable above the bar
 }
 const trayBusy=new Set(); // foods being added right now: a double tap must not add one twice
 const trayLast={};
@@ -192,12 +194,13 @@ async function logFoodModal(foodId){
   const wt=f.serving.match(/^(\d+(?:\.\d+)?)\s*(g|ml)\b/i);
   const base=wt?parseFloat(wt[1]):0,unit=wt?wt[2].toLowerCase():'';
   const last=(await idbGetAll('log')).filter(e=>e.foodId===foodId).sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
-  const sv0=last?servFrom(last,f):1,toTray=curView==='food'&&FOODTRAY.length>0; // with foods already chosen, this one joins them
+  const inT=FOODTRAY.find(t=>t.foodId===foodId),toTray=curView==='food'&&FOODTRAY.length>0; // with foods already chosen, this one joins them
+  const sv0=inT?inT.servings:last?servFrom(last,f):1; // already chosen: start from that amount
   const r1=x=>Math.round(x*10)/10;let meal=foodMeal||mealNow();
-  const goLabel=()=>toTray?'Add to the chosen foods':`Add to ${MEAL_LABEL[meal].toLowerCase()}`;
+  const goLabel=()=>toTray?(inT?'Save amount':'Add to the chosen foods'):`Add to ${MEAL_LABEL[meal].toLowerCase()}`;
   openModal(`${shHead(esc(f.name),`Per ${esc(f.serving)}: ${rnd(f.kcal)} kcal · ${rnd(f.protein)} g protein`)}
     ${shAmount('mServ',wt?'Amount':countAsk(f.serving).label,wt?r1(sv0*base):r1(sv0),wt?unit:countAsk(f.serving).unit,wt?'1':'any')}
-    ${last?`<p class="sh-note">Last time you had ${esc(qtyLabel(f.serving,sv0))}</p>`:''}
+    ${last&&!inT?`<p class="sh-note">Last time you had ${esc(qtyLabel(f.serving,sv0))}</p>`:''}
     <div class="sh-res" id="mCalc" aria-live="polite"></div>
     ${toTray?'':shMeals('mSlot',meal)}
     ${!toTray&&curDate!==todayStr()?`<p class="sh-note">Adding to ${esc(niceDate(curDate))}</p>`:''}
@@ -208,7 +211,7 @@ async function logFoodModal(foodId){
   $('#mServ').addEventListener('input',upd);upd();shFocus('mServ');
   $('#mServ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#mSave').click();}});
   $('#mSave').onclick=async()=>{const s=servings();if(s<=0){toast(wt?'Enter an amount above 0':'Enter how many');return;}const m=scale(f,s);
-    if(toTray){FOODTRAY=FOODTRAY.filter(t=>t.foodId!==f.id);FOODTRAY.push({foodId:f.id,name:f.name,serving:f.serving,servings:s,kcal:m.kcal,protein:m.protein,carbs:m.carbs,fat:m.fat});closeModal();renderFood();return;}
+    if(toTray){const item={foodId:f.id,name:f.name,serving:f.serving,servings:s,kcal:m.kcal,protein:m.protein,carbs:m.carbs,fat:m.fat},at=FOODTRAY.findIndex(t=>t.foodId===f.id);if(at>=0)FOODTRAY[at]=item;else FOODTRAY.push(item);closeModal();await renderFood();{const b=$(`#foodBar [data-logfood="${CSS.escape(f.id)}"]`);if(b)b.focus({preventScroll:true});}return;}
     const date=curDate,slot=$('#mSlot').value;
     await idbPut('log',{id:uid(),date,meal:slot,foodId:f.id,name:f.name,serving:f.serving,servings:s,kcal:m.kcal,protein:m.protein,carbs:m.carbs,fat:m.fat,ts:Date.now()});
     closeModal();buzz();toast(`Added ${f.name} to ${MEAL_LABEL[slot].toLowerCase()}`);go('today');};

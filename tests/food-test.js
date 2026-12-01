@@ -99,6 +99,18 @@ const reqs=[];let script=[];
  const setHtml=await p.$eval('#woBody .setrow.active',e=>e.innerHTML);
  ok(setHtml.indexOf('data-delset')>setHtml.indexOf('data-setdone'),'Remove set comes after Set done, not beside the fields');
  await p.evaluate(()=>exitSession&&exitSession());await wt(200);
+ console.log('C4. the tray shows what you chose');
+ await p.evaluate(()=>{FOODTRAY=[];foodSeg='library';const i=document.querySelector('#dtlInput');if(i)i.value='';go('food');});await wt(300);
+ const two=await p.$$eval('#foodList [data-trayfood]',b=>[...new Set(b.map(x=>x.dataset.trayfood))].slice(0,2));
+ for(const id of two){await p.locator(`#foodList [data-trayfood="${id}"]`).first().dispatchEvent("click");await wt(450);}
+ ok(await p.$$eval('#foodBar .trayitem',r=>r.length)===2&&/2 foods chosen/.test(await p.textContent('#foodBar')),'each chosen food is listed in the bar, with its amount');
+ await p.locator(`#foodBar [data-logfood="${two[0]}"]`).dispatchEvent("click");await p.waitForSelector('#mServ');
+ ok(/Save amount/.test(await p.textContent('#mSave')),'tapping a chosen food opens its amount, to change it');
+ await p.fill('#mServ',String((+await p.inputValue('#mServ'))*2));await p.click('#mSave');await wt(300);
+ ok(await p.evaluate(()=>FOODTRAY.length===2&&FOODTRAY.some(t=>t.servings>=2-1e-9||t.servings>1)),'the new amount replaces the old one, no duplicate');
+ await p.click('#foodBar [data-trayrm="0"]');await wt(300);
+ ok(await p.$$eval('#foodBar .trayitem',r=>r.length)===1&&await p.evaluate(()=>FOODTRAY.length===1),'a chosen food can be taken out of the bar');
+ await p.evaluate(()=>{FOODTRAY=[];renderFood();});await wt(150);
  console.log('D. offline fallback');
  await ctx.setOffline(true);await p.evaluate(()=>go('food'));await wt(200);await p.fill('#dtlInput','banana');await p.click('#dtlGo');await wt(300);
  ok(await p.evaluate(()=>curView==='food'&&foodSeg==='library'&&document.querySelector('#dtlInput').value==='banana'&&[...document.querySelectorAll('#foodList .rowt')].every(e=>/banana/i.test(e.textContent))&&!!document.querySelector('#foodList [data-logfood]')),'offline → the list shows your foods that match the text');
