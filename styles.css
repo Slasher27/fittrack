@@ -1122,3 +1122,27 @@ button.strow{border-bottom:1px solid var(--line)}
 #view-gym .linkbtn{margin-left:calc(var(--sp-1) * -1)}
 #view-gym .gyadd .ob-err{margin-top:var(--sp-2)}
 .gymload .rowt{font-size:var(--fs-lg)}
+
+/* ---------- EXERCISE LIBRARY (rebuilt 2026-12-01) ---------- */
+#libBody{margin-top:var(--sp-5)}
+.libsearch{display:flex;align-items:center;gap:var(--sp-2);min-height:56px;padding:0 var(--sp-4);border:1px solid var(--edge);border-radius:var(--r-md);background:var(--card)}
+.libsearch svg{flex:none;color:var(--muted)}
+.libsearch input{flex:1;min-width:0;border:0;background:none;padding:0;min-height:0;font-size:var(--fs-body);color:var(--ink);outline:none}
+.libsearch:focus-within{border-color:var(--volt)}
+:root[data-theme="light"] .libsearch:focus-within{border-color:var(--brand)}
+#view-library ::placeholder{color:var(--muted);opacity:1}
+.libbar{display:flex;align-items:center;gap:var(--sp-3);margin-top:var(--sp-4)}
+.libbar-t{flex:1;font-size:var(--fs-body);font-weight:600}
+.libbar .btn-quiet{flex:none;width:auto;display:inline-flex;align-items:center;gap:var(--sp-1)}
+.libcount{margin-top:var(--sp-2)}
+#libBody section{margin-top:var(--sp-5)}
+.libmore{width:100%;margin-top:var(--sp-4)}
+.libname{margin:0}
+.libneed svg{flex:none}
+.libneed.miss svg{color:var(--danger)}
+.libneed .rowt .rows{display:inline;font-weight:400}
+.libsteps{margin:var(--sp-2) 0 0;padding-left:var(--sp-6);display:flex;flex-direction:column;gap:var(--sp-2);font-size:var(--fs-body);line-height:1.5}
+.libadd{width:100%;min-height:56px;margin-top:var(--sp-6)}
+.libplan{margin:var(--sp-4) 0 var(--sp-1);font-size:var(--fs-caption);font-weight:700;color:var(--muted)}
+.libaddlist{max-height:60vh;overflow:auto}
+.lfclear{align-self:center}

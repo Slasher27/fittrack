@@ -2,7 +2,8 @@
    A full-screen view (not a modal): search + filter the catalog, open an exercise
    for its muscles, kit, cues, per-side rule, equipment-aware alternatives and your
    own history with it. Also the source of the "swap for" logic the coach will use. */
-let libQ='',libPattern='',libMine=false,libOpen=null;
+let libBackTo=null,libScroll=0;
+let libQ='',libPattern='',libMine=true,libOpen=null; // the switch starts on: show what your kit can do
 
 /* Which catalog equipment tokens the user's gym satisfies (see DEFAULT_EQUIPMENT / My gym). */
 function hasEquip(tok){
@@ -56,44 +57,96 @@ async function exHistory(ex){ // sessions that logged this exercise (by name/ali
     if(!rep&&sec&&(!best||(best.sec||0)<sec))best={sec,date:r.date};}
   return{count:rows.length,last:rows[0]?.date||null,best};
 }
-function renderLibrary(){
+/* ---------- The library screen (rebuilt 2026-12-01 from the approved design) ----------
+   Search, an "Only what I can do" switch (on), one Filter button (a sheet of movements), plain rows by
+   movement. An exercise opens its own page in the same view (`libOpen`): what you need, how to do it,
+   your history, alternatives, and "Add to a plan". */
+let libPats=[],libLimit=60;
+const LIB_PAT={squat:'Squat',hinge:'Hinge',lunge:'Lunge and one leg','horizontal-push':'Push forward','vertical-push':'Push overhead','horizontal-pull':'Pull towards you','vertical-pull':'Pull down',carry:'Carries',core:'Core',isolation:'Single muscle',conditioning:'Fitness and cardio',mobility:'Mobility'};
+function exDisplay(n){ // "Back Squat" -> "Back squat"; short all-caps words (DB, KB, EZ, RDL, TRX) stay
+  return String(n||'').split(' ').map((w,i)=>i===0||(/^[A-Z0-9-]{2,4}$/.test(w))||/[a-z][A-Z]/.test(w)?w:w.toLowerCase()).join(' ');}
+const libCap=s=>{s=String(s||'');return s.charAt(0).toUpperCase()+s.slice(1);};
+function libKit(c){const t=(c.equipment||[]).filter(x=>x!=='none');return t.map(x=>(typeof KIT_PLAIN!=='undefined'&&KIT_PLAIN[x]||x.replace(/-/g,' ')).replace(/^(a|an) /,''));}
+function libList(){
   const all=Object.values(EXBYID).sort((a,b)=>a.name.localeCompare(b.name));
   const q=exKey(libQ);
-  const list=all.filter(c=>(!libPattern||c.pattern===libPattern||c.region===libPattern)&&(!libMine||exAvailable(c))&&(!q||exKey(c.name).includes(q)||(c.aliases||[]).some(a=>exKey(a).includes(q))||(c.primary||[]).some(m=>m.includes(q))));
-  const groups={};for(const c of list)(groups[c.pattern]=groups[c.pattern]||[]).push(c);
-  const patName=p=>({squat:'Squat',hinge:'Hinge',lunge:'Lunge / single-leg','horizontal-push':'Horizontal push','vertical-push':'Vertical push','horizontal-pull':'Horizontal pull','vertical-pull':'Vertical pull',carry:'Carries',core:'Core',isolation:'Isolation',conditioning:'Conditioning',mobility:'Mobility'}[p]||p);
-  const chips=['', ...EX_PATTERNS].map(p=>`<button class="chip${libPattern===p?' on':''}" data-libpat="${p}">${p?patName(p):'All'}</button>`).join('');
-  $('#libBody').innerHTML=`
-   <input id="libQ" type="search" placeholder="Search ${all.length} exercises…" value="${esc(libQ)}" aria-label="Search exercises" autocomplete="off">
-   <div class="chips" style="margin:8px 0">${chips}</div>
-   <label class="pillbtn" style="display:inline-flex;align-items:center;cursor:pointer;margin-bottom:8px"><input type="checkbox" id="libMine" ${libMine?'checked':''} style="width:auto;margin-right:6px">Only what my gym can do</label>
-   <div class="xs muted" style="margin-bottom:6px">${list.length} exercise${list.length===1?'':'s'}</div>
-   ${Object.keys(groups).length?Object.entries(groups).map(([p,items])=>`<div class="grp">${patName(p)}</div>${items.map(c=>libRow(c)).join('')}`).join(''):'<div class="empty">Nothing matches — try another word.</div>'}`;
-  const qi=$('#libQ');qi.oninput=()=>{libQ=qi.value;const pos=qi.selectionStart;renderLibrary();const n=$('#libQ');n.focus();n.setSelectionRange(pos,pos);};
-  $('#libMine').onchange=e=>{libMine=e.target.checked;renderLibrary();};
-  if(libOpen&&list.some(c=>c.id===libOpen))paintLibDetail(libOpen);
+  return all.filter(c=>(!libPats.length||libPats.includes(c.pattern)||libPats.includes(c.region))&&(!libMine||exAvailable(c))&&(!q||exKey(c.name).includes(q)||(c.aliases||[]).some(a=>exKey(a).includes(q))||(c.primary||[]).some(m=>m.includes(q))));
 }
-function libRow(c){
-  const avail=exAvailable(c);
-  return `<div class="foodrow libx${libOpen===c.id?' open':''}" role="button" tabindex="0" data-libex="${esc(c.id)}">
-    <div><div class="n">${esc(c.name)}${c.unilateral?` <span class="xs muted">· per ${sideWord(c)}</span>`:''}</div>
-    <div class="s">${(c.primary||[]).join(', ')}${c.equipment.filter(t=>t!=='none').length?' · '+c.equipment.join(', '):' · no kit'}${avail?'':' · <span class="warnx">missing kit</span>'}</div></div>
-    <span class="chev${libOpen===c.id?' down':''}" aria-hidden="true">›</span></div>
-    <div class="libdetail${libOpen===c.id?'':' hidden'}" data-libdetail="${esc(c.id)}"></div>`;
+let libCounts=null; // how often you've done each exercise (by catalog id), built once per visit
+async function libDone(){if(libCounts)return libCounts;const m={};for(const w of await idbGetAll('workouts'))for(const e of w.exercises||[]){const c=exFind(e.name);if(c&&(e.sets||[]).some(s=>s.done||+s.reps||+s.secs)){m[c.id]=(m[c.id]||0)+1;}}libCounts=m;return m;}
+async function renderLibrary(){
+  if(libOpen&&EXBYID[libOpen])return renderLibDetail(EXBYID[libOpen]);
+  libOpen=null;
+  const title=$('#view-library .subhead .vt');if(title)title.textContent='Exercises';
+  const done=await libDone();
+  const total=Object.keys(EXBYID).length,list=libList();
+  const shown=list.slice(0,libLimit);
+  const groups={};for(const c of shown)(groups[c.pattern]=groups[c.pattern]||[]).push(c);
+  const order=EX_PATTERNS.filter(p=>groups[p]).concat(Object.keys(groups).filter(p=>!EX_PATTERNS.includes(p)));
+  const row=c=>{const avail=exAvailable(c),kit=libKit(c),n=done[c.id];
+    const sub=[(c.primary||[]).map((m,i)=>i?m:libCap(m)).join(', ')||null,kit.length?gymListL(kit):'no kit',c.unilateral?`per ${sideWord(c)}`:null,n?`done ${n} time${n===1?'':'s'}`:null,!avail?`needs ${gymListL(exMissing(c).map(x=>(typeof KIT_PLAIN!=='undefined'&&KIT_PLAIN[x])||x))}`:null].filter(Boolean).join(' · ');
+    return `<button type="button" class="rowitem strow rowtap libx" data-libex="${esc(c.id)}"><span class="rowmain"><span class="rowt n">${esc(exDisplay(c.name))}</span><span class="rows">${esc(sub)}</span></span><svg class="ic-s chev" aria-hidden="true"><use href="#i-next"/></svg></button>`;};
+  const keep=document.activeElement&&document.activeElement.id==='libQ'?document.activeElement.selectionStart:null;
+  $('#libBody').innerHTML=`<div class="libsearch"><svg class="ic-s" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><label for="libQ" class="sr-only">Search exercises</label><input id="libQ" type="search" placeholder="Search ${total} exercises, or a muscle" value="${esc(libQ)}" autocomplete="off"></div>
+    <div class="libbar"><span class="libbar-t" id="libMineL">Only what I can do</span><button type="button" class="stswitch" role="switch" id="libMine" aria-checked="${libMine}" aria-labelledby="libMineL"><i></i></button>
+      <button type="button" class="btn-quiet sm" data-libfilter aria-haspopup="dialog"><svg class="ic-s" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg>Filter${libPats.length?` · ${libPats.length}`:''}</button></div>
+    <p class="scr-note libcount" id="libCount" aria-live="polite">${list.length} exercise${list.length===1?'':'s'}${libMine?' you can do with your kit':''}${libPats.length?`, ${gymListL(libPats.map(p=>LIB_PAT[p]||p))}`:''}</p>
+    ${list.length?order.map(p=>`<section><h3 class="scr-h">${esc(LIB_PAT[p]||libCap(p))}</h3><div class="rowlist">${groups[p].map(row).join('')}</div></section>`).join('')
+      :`<p class="scr-empty">Nothing matches.${libMine?' Turn off “Only what I can do” to see exercises that need other kit.':' Try another word.'}</p>`}
+    ${list.length>libLimit?`<button type="button" class="btn-quiet libmore" data-libmore>Show ${Math.min(60,list.length-libLimit)} more</button>`:''}`;
+  const qi=$('#libQ');qi.oninput=()=>{libQ=qi.value;libLimit=60;renderLibrary();};
+  if(keep!=null){qi.focus();try{qi.setSelectionRange(keep,keep);}catch(e){}}
+  const f=libFocus&&$(libFocus);libFocus=null;if(f)f.focus();
 }
-async function paintLibDetail(id){
-  const c=EXBYID[id];const box=$(`[data-libdetail="${CSS.escape(id)}"]`);if(!c||!box)return;
-  const h=await exHistory(c);
-  const alts=exAlternatives(c);
-  const miss=exMissing(c);
-  box.innerHTML=`<div class="card" style="margin:6px 0 10px">
-    ${c.cues?`<p style="margin:0 0 8px"><b>How:</b> ${esc(c.cues)}</p>`:''}
-    <div class="sm"><b>Works:</b> ${(c.primary||[]).join(', ')}${(c.secondary||[]).length?` <span class="muted">(+ ${c.secondary.join(', ')})</span>`:''}</div>
-    <div class="sm"><b>Kit:</b> ${c.equipment.filter(t=>t!=='none').length?c.equipment.map(t=>`<span class="${hasEquip(t)?'':'warnx'}">${esc(t)}${hasEquip(t)?'':' ✗'}</span>`).join(', '):'none needed'}</div>
-    <div class="sm"><b>Logged as:</b> ${c.metric==='time'?'time':'kg × reps'}${c.unilateral?` — <b>reps are per ${sideWord(c)}</b>`:''}${c.loadType==='bw'?' · bodyweight':c.loadType==='bw+'?' · bodyweight (+ load)':c.loadType==='band'?' · band':''} · rest ${restLabel(c.defaultRest)}</div>
-    <div class="sm"><b>Your history:</b> ${h.count?`${h.count} session${h.count===1?'':'s'} · last ${niceDate(h.last)}${h.best?` · best ${h.best.sec?h.best.sec+' s':`${h.best.w||'bw'} × ${h.best.r}`}`:''}`:'not logged yet'}</div>
-    ${alts.length?`<div class="sm" style="margin-top:8px"><b>${miss.length?'Swap for:':'Alternatives:'}</b> ${alts.map(a=>`<button class="chip${exAvailable(a)?'':' dim'}" data-libgo="${esc(a.id)}">${esc(a.name)}</button>`).join(' ')}</div>`:''}
-  </div>`;
+let libFocus=null;
+function gymListL(a){a=a.map(String);return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];}
+async function renderLibDetail(c){
+  const title=$('#view-library .subhead .vt');if(title)title.textContent=LIB_PAT[c.pattern]||libCap(c.pattern);
+  const h=await exHistory(c),alts=exAlternatives(c),avail=exAvailable(c);
+  const toks=(c.equipment||[]).filter(t=>t!=='none');
+  const steps=String(c.cues||'').split(/(?<=[.!])\s+|;\s+/).map(s=>s.trim()).filter(Boolean).map(s=>libCap(s.replace(/[.;]$/,'')));
+  const best=h.best?(h.best.sec?`${h.best.sec} s`:`${h.best.w?h.best.w+' kg':'bodyweight'} × ${h.best.r}`):null;
+  const altRow=a=>`<button type="button" class="rowitem strow rowtap" data-libgo="${esc(a.id)}"><span class="rowmain"><span class="rowt">${esc(exDisplay(a.name))}</span><span class="rows">${exAvailable(a)?'You have the kit':esc('Needs '+gymListL(exMissing(a).map(x=>(typeof KIT_PLAIN!=='undefined'&&KIT_PLAIN[x])||x)))}${a.unilateral?' · one side at a time':''}</span></span><svg class="ic-s chev" aria-hidden="true"><use href="#i-next"/></svg></button>`;
+  $('#libBody').innerHTML=`<h2 class="scr-title libname" tabindex="-1">${esc(exDisplay(c.name))}</h2>
+    <p class="ob-lead">Works your ${esc(gymListL(c.primary||[]))}${(c.secondary||[]).length?`, and also ${esc(gymListL(c.secondary))}`:''}.</p>
+    <section><h3 class="scr-h">What you need</h3><div class="rowlist">${toks.length?toks.map(t=>{const ok=hasEquip(t),w=(typeof KIT_PLAIN!=='undefined'&&KIT_PLAIN[t])||t.replace(/-/g,' ');
+      return `<div class="rowitem strow libneed${ok?'':' miss'}"><svg class="ic-s" aria-hidden="true"><use href="#${ok?'i-check':'i-x'}"/></svg><span class="rowmain"><span class="rowt">${esc(libCap(w))} <span class="rows">· ${ok?'you have this':'not in My gym'}</span></span></span></div>`;}).join('')
+      :`<div class="rowitem strow"><span class="rowmain"><span class="rowt">No kit needed</span></span></div>`}</div></section>
+    ${steps.length?`<section><h3 class="scr-h">How to do it</h3><ol class="libsteps">${steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></section>`:''}
+    <p class="scr-note">Logged as ${c.metric==='time'?'time':'kg × reps'}${c.unilateral?`, reps per ${sideWord(c)}`:''}${c.loadType==='bw'?' (bodyweight)':c.loadType==='bw+'?' (bodyweight, add weight when it gets easy)':''} · rest ${restLabel(c.defaultRest)} between sets</p>
+    <section><h3 class="scr-h">Your history</h3><div class="rowlist">${h.count?`<button type="button" class="rowitem strow rowtap" data-libhist="${esc(c.name)}"><span class="rowmain"><span class="rowt">${best?`Best ${esc(best)}`:'Done before'}</span><span class="rows">${h.count} session${h.count===1?'':'s'} · last on ${esc(niceDate(h.last))}</span></span><svg class="ic-s chev" aria-hidden="true"><use href="#i-next"/></svg></button>`
+      :`<div class="rowitem strow"><span class="rowmain"><span class="rowt">Not done yet</span></span></div>`}</div></section>
+    ${alts.length?`<section><h3 class="scr-h">${avail?'Similar exercises':'Instead, try'}</h3><div class="rowlist">${alts.map(altRow).join('')}</div></section>`:''}
+    <button type="button" class="btn libadd" data-libadd="${esc(c.id)}">Add to a plan</button>`;
+  requestAnimationFrame(()=>{const f=libFocus&&$(libFocus);libFocus=null;(f||$('#libBody .libname')).focus({preventScroll:!!f});});
+}
+function libFilterSheet(){
+  const draw=()=>{const n=libList().length;
+    openModal(`${shHead('Filter exercises')}
+      <fieldset class="obgrp"><legend>Movement</legend><div class="obseg two ticks">${EX_PATTERNS.map(p=>{const on=libPats.includes(p);return `<button type="button" data-lpat="${p}" aria-pressed="${on}">${on?'<svg class="ic-s" aria-hidden="true"><use href="#i-check"/></svg>':''}${LIB_PAT[p]||p}</button>`;}).join('')}</div></fieldset>
+      <button type="button" class="btn sh-go" id="lfGo">Show ${n} exercise${n===1?'':'s'}</button>
+      ${libPats.length?`<button type="button" class="linkbtn lfclear" id="lfClear">Clear the filter</button>`:''}`);
+    const m=$('#modalRoot .modal');
+    m.addEventListener('click',e=>{const b=e.target.closest('[data-lpat]');if(b){const p=b.dataset.lpat;libPats=libPats.includes(p)?libPats.filter(x=>x!==p):[...libPats,p];libLimit=60;draw();const nb=$(`#modalRoot [data-lpat="${p}"]`);if(nb)nb.focus();return;}
+      if(e.target.closest('#lfClear')){libPats=[];draw();return;}
+      if(e.target.closest('#lfGo')){closeModal();renderLibrary();}});};
+  draw();
+}
+function libAddSheet(id){
+  const c=EXBYID[id];if(!c)return;
+  const rows=PLANS.slice().sort((a,b)=>(b.id===PROG.id)-(a.id===PROG.id)).map(p=>{const keys=Object.keys(p.days||{});
+    if(keys.length<=1)return `<button type="button" class="rowitem strow rowtap" data-libaddto="${esc(p.id)}:${esc(keys[0]||'A')}"><span class="rowmain"><span class="rowt">${esc(p.name)}</span><span class="rows">${p.id===PROG.id?'Your main plan':'A plan'}</span></span><svg class="ic-s chev" aria-hidden="true"><use href="#i-next"/></svg></button>`;
+    return `<h4 class="libplan">${esc(p.name)}${p.id===PROG.id?' · your main plan':''}</h4>`+keys.map(k=>`<button type="button" class="rowitem strow rowtap" data-libaddto="${esc(p.id)}:${esc(k)}"><span class="rowmain"><span class="rowt">${esc(dayName(p.days[k].title)||'Day '+k)}</span><span class="rows">${esc(daySub(p.days[k].title)||`${(p.days[k].ex||[]).length} exercises`)}</span></span><svg class="ic-s chev" aria-hidden="true"><use href="#i-next"/></svg></button>`).join('');}).join('');
+  openModal(`${shHead('Add to a plan',esc(exDisplay(c.name)))}<div class="rowlist libaddlist">${rows||'<p class="scr-empty">No plans yet. Make one on the Train screen.</p>'}</div>`);
+}
+async function libAddTo(id,ref){
+  const c=EXBYID[id];const[pid,key]=ref.split(':');const p=await idbGet('plans',pid);if(!c||!p||!p.days||!p.days[key]){toast('That plan has changed. Try again');return;}
+  const d=p.days[key];
+  if((d.ex||[]).some(e=>exIdOf(e.name)===c.id)){closeModal();toast(`${exDisplay(c.name)} is already in ${planDayCount(p)>1?dayName(d.title):p.name}`);return;}
+  const e=planExDefault(c.name);(d.ex=d.ex||[]).push(e);await idbPut('plans',p);await loadProgram();closeModal();
+  const where=planDayCount(p)>1?`${p.name}, ${dayName(d.title)}`:p.name;
+  toastAction(`Added to ${where} · ${exTargetText(e)}`,'Undo',async()=>{const q=await idbGet('plans',pid);if(!q||!q.days[key])return;const i=q.days[key].ex.findIndex(x=>x.name===e.name);if(i<0)return;q.days[key].ex.splice(i,1);await idbPut('plans',q);await loadProgram();toast('Taken out again');});
+  libFocus='[data-libadd]';
 }
 
 /* ---------- Adaptation: kit changed → which plan exercises no longer fit, and what to swap in ----------

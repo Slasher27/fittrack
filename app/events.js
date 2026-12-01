@@ -5,7 +5,8 @@ function go(view){
   if(view==='session'){document.body.classList.add('session-mode');wakeOn();}
   if(view==='exhist')exhistFrom=curView==='exhist'?exhistFrom:curView;
   if(view==='body'&&curView!=='body')bodyShowAll=false;
-  if(view==='gym'&&curView!=='gym')gymEdit=null; // My gym always opens on its list // the history starts short each visit
+  if(view==='gym'&&curView!=='gym')gymEdit=null;
+  if(view==='library'&&curView!=='library'&&curView!=='exhist'){libOpen=null;libCounts=null;libLimit=60;} // the library opens on its list (coming back from an exercise's history keeps the exercise) // My gym always opens on its list // the history starts short each visit
   curView=view;
   document.body.classList.toggle('ob-mode',view==='onboard'); // setup hides the menu and header
   $$('.view').forEach(v=>v.classList.add('hidden'));
@@ -110,6 +111,7 @@ document.addEventListener('click',async e=>{
   // My gym and the exercise library open from the account menu on any screen: Back returns to where you were
   if(t.closest('#gymBtn')||t.closest('#libBtn')||t.closest('#kitGym')){if(SES&&SES.flush)await SES.flush();if(curView!=='gym'&&curView!=='library')menuFrom=curView;go(t.closest('#libBtn')?'library':'gym');return;}
   if(t.closest('#gymBack')&&renderGymBack())return;
+  if(t.closest('#libBack')&&libOpen){libOpen=null;await renderLibrary();window.scrollTo(0,libScroll||0);const r=libBackTo&&$(`#libBody [data-libex="${CSS.escape(libBackTo)}"]`);if(r)r.focus({preventScroll:true});return;} // from an exercise back to the list
   if(t.closest('#gymBack')||t.closest('#libBack')){go(menuFrom&&$('#view-'+menuFrom)&&menuFrom!=='session'?menuFrom:'today');return;}
   if(t.closest('#sesBack')){
     if(SES&&!SES.drafting){ // a past workout: nothing is saved until you say so
@@ -141,9 +143,14 @@ document.addEventListener('click',async e=>{
   const av=t.closest('[data-arcview]');if(av){coachArchiveView(av.dataset.arcview);return;}
   if(t.closest('[data-arcback]')){coachArchiveModal();return;}
   const xh=t.closest('[data-exhist]');if(xh){renderExHist(xh.dataset.exhist);go('exhist');return;}
-  const lp=t.closest('[data-libpat]');if(lp){libPattern=lp.dataset.libpat;renderLibrary();return;}
-  const lg=t.closest('[data-libgo]');if(lg){libOpen=lg.dataset.libgo;libQ='';libPattern='';renderLibrary();const el=document.querySelector(`[data-libex="${CSS.escape(libOpen)}"]`);if(el)el.scrollIntoView({block:'center'});return;}
-  const lx=t.closest('[data-libex]');if(lx){libOpen=libOpen===lx.dataset.libex?null:lx.dataset.libex;renderLibrary();return;}
+  const lg=t.closest('[data-libgo]');if(lg){libOpen=lg.dataset.libgo;window.scrollTo(0,0);renderLibrary();return;}
+  const lx=t.closest('[data-libex]');if(lx){libOpen=lx.dataset.libex;libBackTo=lx.dataset.libex;libScroll=window.scrollY;window.scrollTo(0,0);renderLibrary();return;}
+  if(t.closest('#libMine')){libMine=!libMine;libLimit=60;libFocus='#libMine';renderLibrary();return;}
+  if(t.closest('[data-libfilter]')){libFilterSheet();return;}
+  if(t.closest('[data-libmore]')){const n=$$('#libBody [data-libex]').length;libLimit+=60;await renderLibrary();const r=$$('#libBody [data-libex]')[n];if(r)r.focus();return;}
+  const lh=t.closest('[data-libhist]');if(lh){renderExHist(lh.dataset.libhist);go('exhist');return;}
+  const la=t.closest('[data-libadd]');if(la){libAddSheet(la.dataset.libadd);return;}
+  const lt=t.closest('[data-libaddto]');if(lt){libAddTo(libOpen,lt.dataset.libaddto);return;}
   if(t.closest('[data-gyconfirm]')){EQUIP.unsized=[];gymFocus='#gyo-dumbbells';await saveEquip();gymSay('Thanks. The coach now uses these weights');return;}
   const gyo=t.closest('[data-gyopen]');if(gyo){gymEdit=gyo.dataset.gyopen;window.scrollTo(0,0);renderGym();return;}
   const gyt=t.closest('[data-gytype]');if(gyt){const v=gyt.dataset.gytype;EQUIP.commercial=v!=='home';EQUIP.gymType=v;if(PROFILE){PROFILE.gymType=v;await saveProfile(PROFILE);}gymFocus=`[data-gytype="${v}"]`;await saveEquip();return;}
