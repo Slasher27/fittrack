@@ -197,7 +197,7 @@ async function reviewDue(){
 const REVIEW_PROMPT=`It's weekly review time. Using CONTEXT (and get_exercise_history for my main lifts if it helps), give me my review in this order, tight and specific (about 150 words of text): 1) adherence — sessions vs planned, logged food days, water; 2) weight trend vs the pace my goal needs; 3) calories and protein vs targets; 4) training — hard sets per muscle vs 10–15, PBs, anything stalling; 5) the 2–4 most important changes for next week — and where a change is to my plan, targets or schedule, propose it with a tool so I can accept it. End with one line on what to focus on this week.`;
 async function runWeeklyReview(){
   if(coachBusy)return;
-  await coachSend(REVIEW_PROMPT,{kind:'review',effort:'high',label:'📋 Weekly review'});
+  await coachSend(REVIEW_PROMPT,{kind:'review',effort:'high',label:'Weekly review'});
   const key=reviewWeekKey();const last=[...CHAT].reverse().find(m=>m.role==='assistant'&&!m.err);
   await idbPut('kv',{k:'lastReview',v:key});
   const reviews=(await idbGet('kv','reviews'))?.v||[];reviews.push({week:key,at:Date.now(),text:last?last.text:''});
@@ -264,35 +264,47 @@ function coachDecide(id,decision){if(coachPending&&coachPending.id===id)coachPen
 /* ---------- UI ---------- */
 async function renderCoachTab(){
   if(!CHAT.length){const saved=(await idbGet('kv','coachChat'))?.v;if(saved){CHAT=saved.chat||[];CHAT_API=saved.api||[];}}
-  const{fired}=await firedInsights();
-  const nxw=nextWorkout(await idbGetAll('workouts'));const dk=nxw?nxw.key:null; // next workout in sequence, not a weekday
-  const due=await reviewDue();const{stats:st}=await firedInsights();
-  const wk=weeklyVolume(await idbGetAll('workouts'),1)[0];
-  const reviewCard=due?`<div class="card" style="margin-bottom:10px;border-color:var(--volt)"><div class="row between" style="gap:10px"><div><b>📋 Your weekly review is ready</b><div class="xs muted">Adherence, weight trend, food, training, and what to change next week. ${coachAvailable()?'':'Needs the coach online.'}</div></div><button class="btn sm" data-review ${coachAvailable()?'':'disabled'}>Run review</button></div></div>`:'';
-  const progress=`<div class="card" style="margin-bottom:10px"><div class="row between"><b>Progress</b><span class="xs muted">review day ${reviewDay()}</span></div>
-    <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
-      <span class="pill">⚖ ${st.lastWeigh?st.lastWeigh.weight+' kg':'no weigh-in'}${st.trend!=null?` · ${st.trend>0?'+':''}${st.trend.toFixed(1)} kg/wk`:''}</span>
-      <span class="pill">🏋️ ${wk.sessions}${plannedPerWeek()?'/'+plannedPerWeek():''} this week · ${wk.sets} sets${wk.prs?` · ${wk.prs} PB`:''}</span>
-      <span class="pill">🍽 ${st.kcal7!=null?rnd(st.kcal7)+' kcal avg':'no food logged'}</span></div>
-    <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="pillbtn" data-nav="body">Weight ›</button><button class="pillbtn" data-nav="train">Training ›</button><button class="pillbtn" data-nav="food">Food ›</button></div></div>`;
-  $('#coachTop').innerHTML=reviewCard+progress+`<div class="card" style="margin-bottom:10px"><div class="xs muted" style="letter-spacing:.06em;text-transform:uppercase">Today</div>
-    <div class="sm" style="margin-top:2px">${dk&&PROG.days[dk]?`Next workout: <b>${esc(dayName(PROG.days[dk].title))}</b>${daySub(PROG.days[dk].title)?' — '+esc(daySub(PROG.days[dk].title)):''}`:'No workouts in your plan yet.'}</div>
-    ${fired.length?`<div style="margin-top:8px">${fired.slice(0,3).map(f=>`<div class="insight ${f.sev}"><div><div class="n">${f.t}</div><div class="s">${f.b}</div></div></div>`).join('')}</div>`:'<div class="sm muted" style="margin-top:6px">Nothing to flag right now — keep going.</div>'}
-    ${PROFILE?'':`<div class="row between" style="margin-top:10px;gap:10px"><div class="sm"><b>Tell the coach about you</b><div class="xs muted">Age, goal, kit, food — 2 minutes; then it can build and adapt your plan.</div></div><button class="btn sm" data-obstart>Set up</button></div>`}
-    <div class="xs muted" style="margin-top:8px">${coachAvailable()?'Ask the coach anything below — it sees your data and can change your plan (you approve every change).':navigator.onLine?'Sign in (Settings → Account) or add an API key to chat with the coach.':'Offline — chat unavailable; everything else works.'}</div></div>`;
+  const{fired,stats:st}=await firedInsights();
+  const due=await reviewDue(),on=coachAvailable();
+  const wk=weeklyVolume(await idbGetAll('workouts'),1)[0],ppw=plannedPerWeek();
+  const ic=n=>`<svg class="ic-s rowic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+  const main=(t,s)=>`<span class="rowmain"><span class="rowt">${t}</span>${s?`<span class="rows">${s}</span>`:''}</span>`;
+  const link=(icon,view,t,s)=>`<button type="button" class="rowitem coachrow rowtap" data-nav="${view}">${ic(icon)}${main(t,s)}<svg class="ic-s chev" aria-hidden="true"><use href="#i-next"/></svg></button>`;
+  const row=(icon,t,s,act)=>`<div class="rowitem coachrow">${ic(icon)}${main(t,s)}${act||''}</div>`;
+  const tr=st.trend;
+  const wTitle=st.lastWeigh?`Weight ${st.lastWeigh.weight} kg`:'No weigh-in yet';
+  const wSub=tr!=null?(Math.abs(tr)<0.05?'Steady this week':`${Math.abs(tr).toFixed(1)} kg ${tr<0?'down':'up'} a week`):'Weigh in a few times to see the trend';
+  const tTitle=`${wk.sessions}${ppw?' of '+ppw:''} workout${(ppw||wk.sessions)===1?'':'s'}`;
+  const tSub=`${wk.sets} hard set${wk.sets===1?'':'s'}${wk.prs?` · ${wk.prs} personal best${wk.prs>1?'s':''}`:''}`;
+  const fTitle=st.kcal7!=null?`${rnd(st.kcal7)} kcal a day`:'No food logged this week';
+  const fSub=st.prot7!=null?`${rnd(st.prot7)} g protein, target ${SET.targets.protein} g`:'';
+  const week=link('scale','body',esc(wTitle),esc(wSub))+link('dumbbell','train',esc(tTitle),esc(tSub))+link('food','food',esc(fTitle),esc(fSub))
+    +(due?row('list','Your weekly review is ready',on?'The coach looks at your week and suggests changes':'Needs the coach: sign in or go online',`<button type="button" class="btn-quiet sm" data-review${on?'':' disabled'}>Start</button>`):'');
+  const notes=fired.slice(0,4).map(f=>`<div class="rowitem coachrow">${main(f.t,f.b)}${on?`<button type="button" class="btn-quiet sm" data-coachq="${esc('Tell me more about this: '+String(f.t).replace(/<[^>]*>/g,''))}">Ask</button>`:''}<button type="button" class="iconbtn" data-dismissinsight="${esc(f.id)}" aria-label="Hide this note"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button></div>`).join('');
+  const setup=PROFILE?'':row('user','Tell the coach about you','Age, goal, kit and food, about 2 minutes',`<button type="button" class="btn-quiet sm" data-obstart>Set up</button>`);
+  const off=on?'':navigator.onLine?row('coach','Sign in to talk to your coach','It sees your data and can change your plan, always with your OK',`<button type="button" class="btn-quiet sm" data-coachsignin>Sign in</button>`)
+    :row('coach','You are offline','The coach needs a connection. Everything else works.');
+  const body=`<section><h3 class="scr-h">This week</h3><div class="rowlist">${week}</div></section>${notes?`<section><h3 class="scr-h">Worth knowing</h3><div class="rowlist">${notes}</div></section>`:''}${setup?`<div class="rowlist">${setup}</div>`:''}`;
+  // once a conversation is going, the week folds into one line you can open
+  $('#coachTop').innerHTML=(off?`<div class="rowlist coachoff">${off}</div>`:'')+(CHAT.length?`<details class="coachweek"><summary><span class="rowmain"><span class="rowt">This week</span><span class="rows">${esc(wTitle)} · ${esc(tTitle)}${notes?` · ${fired.slice(0,4).length} note${fired.length>1?'s':''}`:''}</span></span><svg class="ic-s chev" aria-hidden="true"><use href="#i-next"/></svg></summary>${body}</details>`:body
+    +(on?`<p class="scr-note">Ask about your training or food. The coach can change your plan or log things for you, and always shows you the change first.</p>`:''));
+  $('#coachForm').classList.toggle('hidden',!on);
   renderChat();
 }
-function chatBubble(m,ro){ // ro = read-only (archived chats: no Accept/Discard)
+function chatBubble(m,ro){ // ro = read-only (archived chats: no buttons)
   if(m.role==='user')return`<div class="msg me">${esc(m.text)}</div>`;
   if(m.role==='assistant')return`<div class="msg ai${m.err?' err':''}">${mdLite(m.text)}</div>`;
   if(m.status==='read')return`<div class="msg sys">${esc(m.text)}</div>`;
-  return`<div class="msg card tool ${m.status}"><div class="row between"><b>${m.title}</b><span class="badge">${m.status==='pending'?'Preview':m.status==='applied'?'✓ Applied':m.status==='declined'?'Discarded':'Failed'}</span></div>${m.html||''}${!ro&&m.status==='pending'?`<div class="btnrow" style="margin-top:10px"><button class="btn" data-coachok="${m.id}">Accept</button><button class="btn ghost" data-coachno="${m.id}">Discard</button></div>`:''}</div>`;
+  const st=m.status==='pending'?'':`<span class="badge">${m.status==='applied'?'Applied':m.status==='declined'?'Discarded':'Failed'}</span>`;
+  return`<div class="msg tool ${m.status}"><div class="tool-h"><span class="rowmain"><span class="rows">${m.status==='pending'?'Suggested change':'Change'}</span><b class="rowt">${m.title}</b></span>${st}</div>${m.html?`<div class="tool-b">${m.html}</div>`:''}${!ro&&m.status==='pending'?`<div class="tool-acts"><button type="button" class="btn-quiet" data-coachno="${m.id}">No thanks</button><button type="button" class="btn" data-coachok="${m.id}">Make the change</button></div>`:''}</div>`;
 }
 function renderChat(){
   const el=$('#coachChat');if(!el)return;
   const quick=['How am I doing this week?','What should I focus on today?','I ate something not on the plan','Swap an exercise for me','Rework my meal plan','Bought new equipment'];
-  el.innerHTML=(CHAT.length?CHAT.map(m=>chatBubble(m,false)).join(''):`<div class="empty" style="margin:8px 0">Try: ${quick.map(q=>`<button class="chip" data-coachq="${esc(q)}">${esc(q)}</button>`).join(' ')}</div>`)
+  const on=coachAvailable();
+  el.innerHTML=(CHAT.length?CHAT.map(m=>chatBubble(m,false)).join(''):on?`<div class="coachtry"><span class="rows">Try asking</span><div class="coachtry-b">${quick.map(q=>`<button type="button" class="btn-quiet sm" data-coachq="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`:'')
   +(coachBusy&&!coachPending?'<div class="msg ai thinking">Thinking…</div>':'');
+  const sb=$('#coachSendBtn');if(sb)sb.className=coachPending?'btn-quiet':'btn'; // a suggested change waiting: its button is the main one
   const box=$('#view-coach');if(box&&CHAT.length)requestAnimationFrame(()=>window.scrollTo(0,document.body.scrollHeight));
 }
 
@@ -309,15 +321,16 @@ async function coachNewChat(){
   arc.push({id:uid(),at:Date.now(),title:(first?first.text:'Conversation').slice(0,60),chat:CHAT.slice(-60)});
   await idbPut('kv',{k:'coachArchive',v:arc.slice(-COACH_ARCHIVE_MAX)});
   CHAT=[];CHAT_API=[];await idbDel('kv','coachChat');
-  renderChat();toast('Chat archived — fresh start');
+  renderCoachTab();toast('Saved to past chats. New chat started');
 }
 async function coachArchiveModal(){
   const arc=((await idbGet('kv','coachArchive'))?.v||[]).slice().reverse();
-  openModal(`<h3>Past chats</h3>${arc.length?arc.map(a=>`<div class="foodrow" data-arcview="${a.id}"><div><b>${esc(a.title)}</b><div class="xs muted">${niceDate(dstr(new Date(a.at)))} · ${a.chat.filter(m=>m.role==='user').length} message${a.chat.filter(m=>m.role==='user').length===1?'':'s'}</div></div><button class="btn ghost sm" data-arcdel="${a.id}" aria-label="Delete chat">🗑</button></div>`).join(''):`<div class="empty">Nothing here yet — <b>＋ New</b> files the current conversation here and starts fresh.</div>`}`);
+  const n=a=>a.chat.filter(m=>m.role==='user').length;
+  openModal(`${shHead('Past chats')}${arc.length?`<div class="rowlist">${arc.map(a=>`<div class="rowitem"><button type="button" class="rowmain rowtap" data-arcview="${esc(a.id)}"><span class="rowt">${esc(a.title)}</span><span class="rows">${esc(niceDate(dstr(new Date(a.at))))} · ${n(a)} message${n(a)===1?'':'s'}</span></button><button type="button" class="iconbtn" data-arcdel="${esc(a.id)}" aria-label="Delete this chat"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button></div>`).join('')}</div>`:`<p class="scr-empty">Nothing here yet. “New chat” keeps the current conversation here and starts a fresh one.</p>`}`);
 }
 async function coachArchiveView(id){
   const arc=(await idbGet('kv','coachArchive'))?.v||[];const a=arc.find(x=>x.id===id);if(!a)return;
-  openModal(`<div class="row between" style="align-items:center"><h3 style="margin:0">${esc(a.title)}</h3><button class="pillbtn" data-arcback>‹ Back</button></div><div class="xs muted" style="margin-top:2px">${niceDate(dstr(new Date(a.at)))} · read-only</div><div class="chat" style="margin-top:10px">${a.chat.map(m=>chatBubble(m,true)).join('')}</div>`);
+  openModal(`${shHead(esc(a.title),`${esc(niceDate(dstr(new Date(a.at))))} · read-only`)}<div class="chat coacharc">${a.chat.map(m=>chatBubble(m,true)).join('')}</div><button type="button" class="btn-quiet" data-arcback>Back to past chats</button>`);
 }
 async function coachArchiveDelete(id){
   if(!await uiConfirm('Delete this archived chat? This can’t be undone.',{ok:'Delete',danger:true}))return;
@@ -325,3 +338,6 @@ async function coachArchiveDelete(id){
   await idbPut('kv',{k:'coachArchive',v:arc.filter(x=>x.id!==id)});
   coachArchiveModal();
 }
+// going on or offline changes whether the coach can answer: repaint its screen
+window.addEventListener('online',()=>{if(curView==='coach')renderCoachTab();});
+window.addEventListener('offline',()=>{if(curView==='coach')renderCoachTab();});

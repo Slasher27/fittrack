@@ -165,40 +165,44 @@ function openModal(html){const r=$('#modalRoot');
 function closeModal(){const b=modalBack;modalBack=null;$('#modalRoot').innerHTML='';document.body.style.overflow='';
   try{if(b&&b.tagName==='BUTTON'&&document.contains(b))b.focus({preventScroll:true});}catch(e){}} // sheets opened inside a session must not stop its rest timer / wake lock
 
+/* ---------- Sheets (rebuilt 2026-12-01 from the approved design) ----------
+   One title with a close button, one big field, the result spelled out, the meal as four
+   buttons, ONE main button. The date only shows when it is not today. */
+function shHead(title,sub){return `<div class="sh-h"><div class="sh-ht"><h3>${title}</h3>${sub?`<p class="sh-sub">${sub}</p>`:''}</div><button type="button" class="iconbtn x" onclick="closeModal()" aria-label="Close"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button></div>`;}
+function shAmount(id,label,value,unit,step){return `<label class="sh-amtl" for="${id}">${label}<span class="sh-amt"><input id="${id}" type="number" inputmode="decimal" step="${step||'any'}" min="0" value="${esc(String(value))}">${unit?`<span class="sh-unit">${esc(unit)}</span>`:''}</span></label>`;}
+function shMeals(id,cur){return `<fieldset class="sh-meals"><legend>Meal</legend><div class="sh-mealbtns">${Object.entries(MEAL_LABEL).map(([k,l])=>`<button type="button" data-shmeal="${k}" aria-pressed="${k===cur}">${l}</button>`).join('')}</div><input type="hidden" id="${id}" value="${cur}"></fieldset>`;}
+function shWireMeals(onPick){const m=$('#modalRoot .modal');if(!m)return;m.addEventListener('click',e=>{const b=e.target.closest('[data-shmeal]');if(!b)return;
+  m.querySelectorAll('[data-shmeal]').forEach(x=>x.setAttribute('aria-pressed',x===b));const h=b.closest('.sh-meals').querySelector('input[type=hidden]');h.value=b.dataset.shmeal;if(onPick)onPick(b.dataset.shmeal);});}
+function shResult(m){return `<b>${rnd(m.kcal)} kcal</b><span>${rnd(m.protein)} g protein · ${rnd(m.carbs)} g carbs · ${rnd(m.fat)} g fat</span>`;}
+function countWord(serving){return String(serving||'').replace(/^[\d.½¼]+\s*/,'');}
+
 async function logFoodModal(foodId){
   const f=await idbGet('foods',foodId);if(!f)return;
-  // Weight/volume foods ("100 g", "250 ml") are logged in their own unit — you type
-  // 180 for 180 g, not 1.8 servings. Countable foods ("1 egg") stay as counts.
-  // NB the anchored match deliberately excludes labels like "1 scoop (30 g)".
+  // Weight/volume foods ("100 g", "250 ml") are logged in their own unit: you type 180 for 180 g.
+  // Countable foods ("1 egg") stay as counts. NB the anchored match excludes "1 scoop (30 g)".
   const wt=f.serving.match(/^(\d+(?:\.\d+)?)\s*(g|ml)\b/i);
   const base=wt?parseFloat(wt[1]):0,unit=wt?wt[2].toLowerCase():'';
   const last=(await idbGetAll('log')).filter(e=>e.foodId===foodId).sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
   const sv0=last?servFrom(last,f):1,toTray=curView==='food'&&FOODTRAY.length>0; // with foods already chosen, this one joins them
-  const r1=x=>Math.round(x*10)/10;
-  openModal(`
-    <div class="mh"><h3>${esc(f.name)}</h3><button class="x" onclick="closeModal()">✕</button></div>
-    <p class="sm muted" style="margin:0 0 4px">Per ${esc(f.serving)}: ${f.kcal} kcal · ${f.protein}P ${f.carbs}C ${f.fat}F</p>
-    <label class="fl">${wt?`Amount (${unit})`:`Servings (${esc(f.serving)})`}</label>
-    <input id="mServ" type="number" inputmode="decimal" step="${wt?'1':'0.1'}" value="${wt?r1(sv0*base):r1(sv0)}" min="0">
-    <div class="sm muted" id="mCalc" style="margin-top:8px"></div>
-    ${toTray?'':`<label class="fl">Meal</label>
-    <select id="mSlot">
-      <option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>
-      <option value="snack">Snack</option><option value="dinner">Dinner</option></select>
-    <label class="fl">Date</label>
-    <input id="mDate" type="date" value="${curDate}">`}
-    <button class="btn" style="margin-top:16px" id="mSave">${toTray?'Add to the chosen foods':'Add to log'}</button>`);
+  const r1=x=>Math.round(x*10)/10;let meal=foodMeal||mealNow();
+  const goLabel=()=>toTray?'Add to the chosen foods':`Add to ${MEAL_LABEL[meal].toLowerCase()}`;
+  openModal(`${shHead(esc(f.name),`Per ${esc(f.serving)}: ${rnd(f.kcal)} kcal · ${rnd(f.protein)} g protein`)}
+    ${shAmount('mServ',wt?'Amount':'How many',wt?r1(sv0*base):r1(sv0),wt?unit:countWord(f.serving),wt?'1':'0.5')}
+    ${last?`<p class="sh-note">Last time you had ${esc(qtyLabel(f.serving,sv0))}</p>`:''}
+    <div class="sh-res" id="mCalc" aria-live="polite"></div>
+    ${toTray?'':shMeals('mSlot',meal)}
+    ${!toTray&&curDate!==todayStr()?`<p class="sh-note">Adding to ${esc(niceDate(curDate))}</p>`:''}
+    <button type="button" class="btn sh-go" id="mSave">${goLabel()}</button>`);
   const servings=()=>{const v=parseFloat($('#mServ').value)||0;return wt?v/base:v;};
-  const upd=()=>{const s=servings();const m=scale(f,s);
-    $('#mCalc').innerHTML=`= <b style="color:var(--ink)">${rnd(m.kcal)} kcal</b> · ${rnd(m.protein)}P ${rnd(m.carbs)}C ${rnd(m.fat)}F`;};
-  const slotGuess={breakfast:[0,10],lunch:[11,14],snack:[14,17],dinner:[17,23]};const hr=new Date().getHours();
-  if(!toTray)$('#mSlot').value=foodMeal||mealNow();
+  const upd=()=>{$('#mCalc').innerHTML=shResult(scale(f,servings()));};
+  shWireMeals(k=>{meal=k;$('#mSave').textContent=goLabel();});
   $('#mServ').addEventListener('input',upd);upd();
-  $('#mSave').onclick=async()=>{const s=servings();if(s<=0)return;const m=scale(f,s);
+  $('#mServ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#mSave').click();}});
+  $('#mSave').onclick=async()=>{const s=servings();if(s<=0){toast(wt?'Enter an amount above 0':'Enter how many');return;}const m=scale(f,s);
     if(toTray){FOODTRAY=FOODTRAY.filter(t=>t.foodId!==f.id);FOODTRAY.push({foodId:f.id,name:f.name,serving:f.serving,servings:s,kcal:m.kcal,protein:m.protein,carbs:m.carbs,fat:m.fat});closeModal();renderFood();return;}
-    const date=$('#mDate').value,slot=$('#mSlot').value;
+    const date=curDate,slot=$('#mSlot').value;
     await idbPut('log',{id:uid(),date,meal:slot,foodId:f.id,name:f.name,serving:f.serving,servings:s,kcal:m.kcal,protein:m.protein,carbs:m.carbs,fat:m.fat,ts:Date.now()});
-    closeModal();buzz();toast('Logged '+f.name);curDate=date;go('today');};
+    closeModal();buzz();toast(`Added ${f.name} to ${MEAL_LABEL[slot].toLowerCase()}`);go('today');};
 }
 
 async function logMealModal(mealId){
@@ -231,41 +235,46 @@ async function editLogModal(id){
   const unit=+e.servings>0?{kcal:e.kcal/e.servings,protein:e.protein/e.servings,carbs:e.carbs/e.servings,fat:e.fat/e.servings}
     :{kcal:e.kcal,protein:e.protein,carbs:e.carbs,fat:e.fat};
   const eu=servingUnit(e.serving); // weight foods edit in g/ml, not servings
-  openModal(`<div class="mh"><h3>Edit entry</h3><button class="x" onclick="closeModal()">✕</button></div>
-    <p class="sm muted" style="margin:0 0 4px">${esc(e.name)} — per ${esc(e.serving||'serving')}: ${rnd(unit.kcal)} kcal · ${rnd(unit.protein)}P</p>
-    <label class="fl" for="elServ">${eu?`Amount (${eu.unit})`:`Servings (${esc(e.serving||'serving')})`}</label>
-    <input id="elServ" type="number" inputmode="decimal" step="${eu?'1':'0.1'}" min="0" value="${eu?Math.round(e.servings*eu.base*10)/10:e.servings}">
-    <div class="sm muted" id="elCalc" style="margin-top:8px"></div>
-    <label class="fl" for="elSlot">Meal</label>
-    <select id="elSlot">${['breakfast','lunch','snack','dinner'].map(s=>`<option value="${s}"${s===e.meal?' selected':''}>${s[0].toUpperCase()+s.slice(1)}</option>`).join('')}</select>
-    <label class="fl" for="elDate">Date</label><input id="elDate" type="date" value="${e.date}">
-    <button class="btn" style="margin-top:16px" id="elSave">Save changes</button>
-    <button class="btn danger sm" style="margin-top:8px;width:100%" id="elDel">Delete entry</button>`);
+  const meal0=MEAL_LABEL[String(e.meal||'').toLowerCase()]?String(e.meal).toLowerCase():'snack';
+  openModal(`${shHead(esc(e.name),`${MEAL_LABEL[meal0]}, ${esc(dateInText(e.date))}`)}
+    ${shAmount('elServ',eu?'Amount':'How many',eu?Math.round(e.servings*eu.base*10)/10:e.servings,eu?eu.unit:countWord(e.serving),eu?'1':'0.5')}
+    <div class="sh-res" id="elCalc" aria-live="polite"></div>
+    ${shMeals('elSlot',meal0)}
+    <label class="sh-datel hidden" for="elDate" id="elDateWrap">Day<input id="elDate" type="date" value="${e.date}"></label>
+    <button type="button" class="btn sh-go" id="elSave">Save</button>
+    <div class="sh-links"><button type="button" class="linkbtn" id="elMove">Move to another day</button><button type="button" class="linkbtn danger" id="elDel">Remove</button></div>`);
   const elServings=()=>{const v=parseFloat($('#elServ').value)||0;return eu?v/eu.base:v;};
-  const upd=()=>{const s=elServings();
-    $('#elCalc').innerHTML=`= <b style="color:var(--ink)">${rnd(unit.kcal*s)} kcal</b> · ${rnd(unit.protein*s)}P ${rnd(unit.carbs*s)}C ${rnd(unit.fat*s)}F`;};
+  const upd=()=>{const s=elServings();$('#elCalc').innerHTML=shResult({kcal:unit.kcal*s,protein:unit.protein*s,carbs:unit.carbs*s,fat:unit.fat*s});};
+  shWireMeals();
   $('#elServ').addEventListener('input',upd);upd();
+  $('#elMove').onclick=()=>{$('#elDateWrap').classList.remove('hidden');$('#elMove').classList.add('hidden');$('#elDate').focus();};
   $('#elSave').onclick=async()=>{
-    const s=elServings();if(s<=0)return toast(eu?'Amount must be above 0':'Servings must be above 0');
-    const date=$('#elDate').value,slot=$('#elSlot').value;
+    const s=elServings();if(s<=0)return toast(eu?'Amount must be above 0':'Enter how many');
+    const date=$('#elDate').value||e.date,slot=$('#elSlot').value;
     await idbPut('log',{...e,servings:s,meal:slot,date,kcal:unit.kcal*s,protein:unit.protein*s,carbs:unit.carbs*s,fat:unit.fat*s});
-    closeModal();buzz();toast('Entry updated');curDate=date;renderToday();};
-  $('#elDel').onclick=async()=>{await idbDel('log',e.id);closeModal();toast('Entry removed');renderToday();};
+    closeModal();buzz();toast(date===e.date?'Saved':`Moved to ${dateInText(date)}`);renderToday();};
+  $('#elDel').onclick=async()=>{await idbDel('log',e.id);closeModal();renderToday();
+    toastAction(`Removed ${e.name}`,'Undo',async()=>{await idbPut('log',e);renderToday();});};
 }
 
 function addFoodModal(){
-  openModal(`<div class="mh"><h3>New custom food</h3><button class="x" onclick="closeModal()">✕</button></div>
-   <label class="fl">Name</label><input id="cfName" placeholder="e.g. Protein bar">
-   <label class="fl">Serving label</label><input id="cfServ" placeholder="e.g. 1 bar (60 g) or 100 g" value="1 serving">
-   <label class="fl">Group</label><select id="cfGroup">${['Protein','Dairy','Carbs','Fruit','Veg','Fats','Other'].map(g=>`<option>${g}</option>`).join('')}</select>
-   <label class="fl">Per serving</label>
-   <div class="in2"><input id="cfKcal" type="number" inputmode="numeric" placeholder="kcal"><input id="cfP" type="number" inputmode="decimal" placeholder="Protein g"></div>
-   <div class="in2" style="margin-top:8px"><input id="cfC" type="number" inputmode="decimal" placeholder="Carbs g"><input id="cfF" type="number" inputmode="decimal" placeholder="Fat g"></div>
-   <button class="btn" style="margin-top:16px" id="cfSave">Save food</button>`);
-  $('#cfSave').onclick=async()=>{const name=$('#cfName').value.trim();if(!name)return toast('Enter a name');
-    await idbPut('foods',{id:uid(),name,group:$('#cfGroup').value,serving:$('#cfServ').value.trim()||'1 serving',
+  const typed=($('#dtlInput')&&curView==='food'?$('#dtlInput').value.trim():''); // start from what you searched for
+  const fld=(id,label,ph)=>`<label class="sh-fl" for="${id}">${label}<input id="${id}" type="number" inputmode="decimal" min="0"${ph?` placeholder="${ph}"`:''}></label>`;
+  openModal(`${shHead('New food')}
+    <label class="sh-fl" for="cfName">Name<input id="cfName" autocomplete="off" value="${esc(typed.length<40?typed:'')}"></label>
+    <fieldset class="sh-meals"><legend>The numbers on the label are</legend><div class="sh-mealbtns two"><button type="button" data-cfmode="100" aria-pressed="true">Per 100 g</button><button type="button" data-cfmode="item" aria-pressed="false">Per item</button></div></fieldset>
+    <label class="sh-fl hidden" for="cfServ" id="cfServWrap">One item is<input id="cfServ" autocomplete="off" placeholder="e.g. 1 bar (60 g)"></label>
+    <div class="sh-grid">${fld('cfKcal','Calories')}${fld('cfP','Protein (g)')}${fld('cfC','Carbs (g)')}${fld('cfF','Fat (g)')}</div>
+    <button type="button" class="btn sh-go" id="cfSave">Save food</button>`);
+  let mode='100';
+  $('#modalRoot .modal').addEventListener('click',ev=>{const b=ev.target.closest('[data-cfmode]');if(!b)return;mode=b.dataset.cfmode;
+    $$('#modalRoot [data-cfmode]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#cfServWrap').classList.toggle('hidden',mode!=='item');if(mode==='item')$('#cfServ').focus();});
+  if(!$('#cfName').value)setTimeout(()=>{const n=$('#cfName');if(n)n.focus();},80);
+  $('#cfSave').onclick=async()=>{const name=$('#cfName').value.trim();if(!name){toast('Enter a name');$('#cfName').focus();return;}
+    const serving=mode==='100'?'100 g':($('#cfServ').value.trim()||'1 serving');
+    await idbPut('foods',{id:uid(),name,group:'My foods',serving,
       kcal:+$('#cfKcal').value||0,protein:+$('#cfP').value||0,carbs:+$('#cfC').value||0,fat:+$('#cfF').value||0,custom:true});
-    closeModal();toast('Food saved');foodSeg='mine';renderFood();};
+    closeModal();toast(`Saved ${name}`);foodSeg='mine';renderFood();};
 }
 
 async function buildMealModal(editId){

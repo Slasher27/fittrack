@@ -58,19 +58,28 @@ function drawWeightChart(data){
 }
 async function addMeasureModal(editId,date){
   const m=editId?await idbGet('measurements',editId):null;
+  const day=m?m.date:date||todayStr();
+  const prev=(await idbGetAll('measurements')).filter(x=>x.weight!=null&&x.date<day&&(!m||x.id!==m.id)).sort((a,b)=>a.date<b.date?1:-1)[0];
   const v=x=>x==null?'':x;
-  openModal(`<div class="mh"><h3>${m?'Edit measurement':'Add measurement'}</h3><button class="x" onclick="closeModal()">✕</button></div>
-   <label class="fl">Date</label><input id="msDate" type="date" value="${m?m.date:date||todayStr()}">
-   <div class="in2"><div><label class="fl">Weight (kg)</label><input id="msW" type="number" step="0.1" inputmode="decimal" value="${v(m?.weight)}"></div>
-     <div><label class="fl">Waist (cm)</label><input id="msWa" type="number" step="0.1" inputmode="decimal" value="${v(m?.waist)}"></div></div>
-   <div class="in3" style="margin-top:0"><div><label class="fl">Chest</label><input id="msCh" type="number" step="0.1" inputmode="decimal" value="${v(m?.chest)}"></div>
-     <div><label class="fl">Arm</label><input id="msAr" type="number" step="0.1" inputmode="decimal" value="${v(m?.arm)}"></div>
-     <div><label class="fl">Thigh</label><input id="msTh" type="number" step="0.1" inputmode="decimal" value="${v(m?.thigh)}"></div></div>
-   <label class="fl">Notes</label><textarea id="msN" placeholder="How you feel, energy, sleep…">${m?esc(m.notes||''):''}</textarea>
-   <button class="btn" style="margin-top:14px" id="msSave">${m?'Save changes':'Save'}</button>`);
-  $('#msSave').onclick=async()=>{const w=$('#msW').value;
-    await idbPut('measurements',{id:m?m.id:uid(),date:$('#msDate').value,weight:w?+w:null,waist:+$('#msWa').value||null,chest:+$('#msCh').value||null,arm:+$('#msAr').value||null,thigh:+$('#msTh').value||null,notes:$('#msN').value.trim()});
-    closeModal();buzz();toast(m?'Measurement updated':'Measurement saved');renderBody();renderToday();};
+  const fld=(id,label,val)=>`<label class="sh-fl" for="${id}">${label}<input id="${id}" type="number" step="0.1" inputmode="decimal" value="${v(val)}"></label>`;
+  const more=m&&(m.waist||m.chest||m.arm||m.thigh||m.notes);
+  openModal(`${shHead(m?'Change weigh-in':'Weigh in',prev?`Last time: ${prev.weight} kg on ${esc(niceDate(prev.date))}`:'')}
+    ${shAmount('msW','Weight',v(m?.weight),'kg','0.1')}
+    <p class="sh-note" id="msDelta" aria-live="polite"></p>
+    <details class="sh-more"${more?' open':''}><summary><span><span class="sh-mt">More measurements</span><span class="sh-sub">Waist, chest, arm, thigh, a note</span></span><svg class="ic-s" aria-hidden="true"><use href="#i-next"/></svg></summary>
+      <div class="sh-grid">${fld('msWa','Waist (cm)',m?.waist)}${fld('msCh','Chest (cm)',m?.chest)}${fld('msAr','Arm (cm)',m?.arm)}${fld('msTh','Thigh (cm)',m?.thigh)}</div>
+      <label class="sh-fl" for="msN">Note<textarea id="msN" placeholder="How you feel, energy, sleep">${m?esc(m.notes||''):''}</textarea></label>
+      <label class="sh-fl" for="msDate">Day<input id="msDate" type="date" value="${day}"></label></details>
+    <button type="button" class="btn sh-go" id="msSave">Save weight</button>`);
+  const delta=()=>{const w=parseFloat($('#msW').value),d=prev&&w?Math.round((w-prev.weight)*10)/10:null;
+    $('#msDelta').textContent=d==null?'':d===0?'The same as last time':`${Math.abs(d)} kg ${d<0?'less':'more'} than last time`;};
+  $('#msW').addEventListener('input',delta);delta();
+  setTimeout(()=>{const w=$('#msW');if(w){w.focus();w.select();}},80);
+  $('#msW').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#msSave').click();}});
+  $('#msSave').onclick=async()=>{const w=$('#msW').value,wa=+$('#msWa').value||null,ch=+$('#msCh').value||null,ar=+$('#msAr').value||null,th=+$('#msTh').value||null,n=$('#msN').value.trim();
+    if(!w&&!wa&&!ch&&!ar&&!th&&!n){toast('Enter your weight');$('#msW').focus();return;}
+    await idbPut('measurements',{id:m?m.id:uid(),date:$('#msDate').value||day,weight:w?+w:null,waist:wa,chest:ch,arm:ar,thigh:th,notes:n});
+    closeModal();buzz();toast(m?'Weigh-in updated':'Weight saved');renderBody();renderToday();};
 }
 
 /* ============================ PHOTOS ============================ */

@@ -31,7 +31,7 @@ async function fresh(b){const ctx=await b.newContext({viewport:{width:390,height
  await p.click('#view-body [data-nav="photos"]');await wt(200);ok(await p.evaluate(()=>curView==='photos'),'Weight → Photos');
  console.log('B. weekly review');
  await p.click('.nav [data-nav="coach"]');await wt(500);
- ok((await p.textContent('#coachTop')).includes('Progress')&&(await p.textContent('#coachTop')).includes('83 kg'),'Progress card with weight');
+ ok((await p.textContent('#coachTop')).includes('This week')&&(await p.textContent('#coachTop')).includes('83 kg'),'Progress card with weight');
  ok(await p.$('#coachTop [data-review]'),'review due → Run review offered');
  coachScript=[{content:[{type:'text',text:'**Adherence:** 1 of 3 sessions. Change: add 5 kg to squats.'},{type:'tool_use',id:'r1',name:'update_targets',input:{protein:185,reason:'protein a touch low'}}],stop_reason:'tool_use'},{content:[{type:'text',text:'Focus: hit all three sessions.'}],stop_reason:'end_turn'}];
  await p.click('#coachTop [data-review]');await wt(700);

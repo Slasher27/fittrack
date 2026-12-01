@@ -17,7 +17,7 @@ function nextScripted(){return script.length?script.shift():{content:[{type:'tex
  ok(await p.$('.nav [data-nav="coach"]'),'Coach in the nav');ok(!(await p.$('.nav [data-nav="photos"]')),'Photos out of the nav');
  await p.click('.nav [data-nav="coach"]');await wt(400);
  ok(await p.evaluate(()=>curView==='coach'&&!document.querySelector('#view-coach').classList.contains('hidden')),'coach view opens');
- ok((await p.textContent('#coachTop')).includes('Today'),'daily note rendered');
+ ok((await p.textContent('#coachTop')).includes('This week'),'this week rendered');
  ok(await p.$('#coachChat [data-coachq]'),'quick prompts shown on empty chat');
  console.log('B. plain answer');
  script=[{content:[{type:'text',text:'You are **on track**: 1 of 3 sessions done.'}],stop_reason:'end_turn',usage:{}}];
@@ -95,15 +95,15 @@ function nextScripted(){return script.length?script.shift():{content:[{type:'tex
  ok((await p.textContent('#coachChat')).includes('healed ok'),'chat works again after the bad state');
  console.log('I. new chat + archive');
  p.on('dialog',d=>d.accept());
- ok(await p.evaluate(()=>{window.scrollTo(0,document.body.scrollHeight);const r=document.getElementById('coachNewBtn').getBoundingClientRect();return r.top>=0&&r.bottom<=window.innerHeight;}),'＋ New stays visible when scrolled to the bottom of the chat');
- await p.click('#coachNewBtn');await wt(300);
+ ok(await p.evaluate(()=>{window.scrollTo(0,document.body.scrollHeight);const r=document.getElementById('coachMore').getBoundingClientRect();return r.top>=0&&r.bottom<=window.innerHeight;}),'＋ New stays visible when scrolled to the bottom of the chat');
+ await p.click('#coachMore');await p.click('#coachNewBtn');await wt(300);
  ok(await p.$('#coachChat [data-coachq]'),'new chat → clean slate with quick prompts');
  ok(await p.evaluate(async()=>{const a=(await idbGet('kv','coachArchive'))?.v||[];return a.length===1&&a[0].title.length>0&&a[0].chat.some(m=>m.role==='assistant');}),'old conversation filed in the archive with a title');
  ok(await p.evaluate(async()=>!(await idbGet('kv','coachChat'))),'live transcript cleared');
  script=[{content:[{type:'text',text:'fresh start answer'}],stop_reason:'end_turn'}];
  const nb=reqs.length;await p.fill('#coachInput','new topic');await p.click('#coachSendBtn');await wt(600);
  ok(reqs[reqs.length-1].body.messages.length===1&&reqs.length===nb+1,'next send starts a fresh API transcript');
- await p.click('#coachPastBtn');await wt(300);
+ await p.click('#coachMore');await p.click('#coachPastBtn');await wt(300);
  ok(await p.$('.modal [data-arcview]'),'Past chats lists the archived conversation');
  await p.click('.modal [data-arcview]');await wt(300);
  const arcText=await p.textContent('.modal');

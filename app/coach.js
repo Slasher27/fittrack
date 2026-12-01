@@ -63,6 +63,7 @@ async function computeStats(){
   const dayOff=n=>{const d=new Date();d.setDate(d.getDate()-n);return dstr(d);};
   const days7=[];for(let i=1;i<=7;i++){const ds=dayOff(i);if(dayTotals[ds])days7.push(ds);} // logged days only; today excluded (incomplete)
   const kcal7=days7.length?days7.reduce((s,d)=>s+dayTotals[d].kcal,0)/days7.length:null;
+  const prot7=days7.length?days7.reduce((s,d)=>s+dayTotals[d].protein,0)/days7.length:null;
   const protLow=days7.filter(d=>dayTotals[d].protein<SET.targets.protein*0.85).length;
   const w=meas.filter(m=>m.weight!=null).sort((a,b)=>a.date<b.date?-1:1);
   const mean=a=>a.length?a.reduce((s,m)=>s+m.weight,0)/a.length:null;
@@ -81,7 +82,7 @@ async function computeStats(){
   const doneDates=new Set(sorted.map(wo=>wo.date));
   const offs={Mon:0,Tue:1,Wed:2,Thu:3,Fri:4,Sat:5,Sun:6};
   const missed=[]; // workouts are a sequence now, not weekdays: a moved day is not a missed day
-  return{days7,kcal7,protLow,trend,lastWeigh,sinceWeigh:since(lastWeigh&&lastWeigh.date),lastPhoto,sincePhoto:since(lastPhoto),
+  return{days7,kcal7,prot7,protLow,trend,lastWeigh,sinceWeigh:since(lastWeigh&&lastWeigh.date),lastPhoto,sincePhoto:since(lastPhoto),
     perLift,trainingWeeks,missed,hasWorkouts:sorted.length>0,hasLogs:logs.length>0,
     waterMl:waterToday.reduce((s,w)=>s+w.ml,0)};
 }
@@ -134,9 +135,7 @@ async function renderCoach(){
   // Collapsed by default: the Coach is advice, not a task. Three paragraphs of prose
   // on the dashboard drowned out the one thing you actually came here to do.
   const worst=fired[0];
-  $('#todayCoach').innerHTML=fired.length?`<details class="card coachcard"><summary class="coach-sum"><span class="cs-dot ${worst.sev}" aria-hidden="true"></span><span class="cs-t">${worst.t}</span>${fired.length>1?`<span class="badge">+${fired.length-1}</span>`:''}<span class="cs-chev" aria-hidden="true">›</span></summary>${
-    fired.slice(0,4).map(i=>`<div class="insight ${i.sev}"><div><div class="n">${i.t}</div><div class="s">${i.b}</div></div><button class="pillbtn" data-dismissinsight="${i.id}" aria-label="Dismiss insight">✕</button></div>`).join('')
-  }${fired.length>4?`<div class="xs muted center" style="margin-top:6px">+${fired.length-4} more after these are handled</div>`:''}</details>`:'';
+  $('#todayCoach').innerHTML=fired.length?`<div class="rowlist"><div class="rowitem todayrow"><span class="rowmain"><span class="rows">From your coach</span><span class="rowt">${worst.t}</span>${fired.length>1?`<span class="rows">and ${fired.length-1} more note${fired.length>2?'s':''}</span>`:''}</span><button type="button" class="btn-quiet sm" data-nav="coach">View</button></div></div>`:'';
 }
 
 /* ---------- Notifications (opt-in; local only — no push server) ---------- */

@@ -65,7 +65,7 @@ document.addEventListener('click',async e=>{
     renderToday();return;}
   const di=t.closest('[data-dismissinsight]');if(di){
     const rec=(await idbGet('kv','insightDismissals'))||{k:'insightDismissals',v:{}};
-    rec.v[di.dataset.dismissinsight]=todayStr();await idbPut('kv',rec);renderCoach();return;}
+    rec.v[di.dataset.dismissinsight]=todayStr();await idbPut('kv',rec);renderCoach();if(curView==='coach')renderCoachTab();return;}
   const el2=t.closest('[data-editlog]');if(el2){editLogModal(el2.dataset.editlog);return;}
   const rp=t.closest('[data-repeatday]');if(rp){const d=parseD(curDate);d.setDate(d.getDate()-1);const prevDay=dstr(d);
     const prev=await idbByDate('log',prevDay);
@@ -123,6 +123,9 @@ document.addEventListener('click',async e=>{
   const cq=t.closest('[data-coachq]');if(cq){go('coach');coachSend(cq.dataset.coachq);return;}
   const cok=t.closest('[data-coachok]');if(cok){coachDecide(cok.dataset.coachok,'accept');return;}
   const cno=t.closest('[data-coachno]');if(cno){coachDecide(cno.dataset.coachno,'decline');return;}
+  if(t.closest('#coachMore')){const m=$('#coachMenu'),open=m.classList.contains('hidden');m.classList.toggle('hidden',!open);t.closest('#coachMore').setAttribute('aria-expanded',open);return;}
+  if(!$('#coachMenu').classList.contains('hidden')){$('#coachMenu').classList.add('hidden');$('#coachMore').setAttribute('aria-expanded','false');}
+  if(t.closest('[data-coachsignin]')){settingsModal();return;}
   if(t.closest('#coachNewBtn')){coachNewChat();return;}
   if(t.closest('#coachPastBtn')){coachArchiveModal();return;}
   const ad=t.closest('[data-arcdel]');if(ad){coachArchiveDelete(ad.dataset.arcdel);return;}

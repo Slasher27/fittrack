@@ -77,7 +77,7 @@ function defaultRest(e){ // catalog is authoritative; name-guessing only for exe
   if(top!=null&&top>=12)return 60;
   return 75;
 }
-async function saveSettings(){await idbPut('kv',SET);}
+async function saveSettings(){await idbPut('kv',SET);if(typeof curView!=='undefined'&&curView==='coach'&&typeof renderCoachTab==='function')renderCoachTab();} // a key added in Settings shows the chat box at once
 
 /* ---------- Theme ---------- */
 const darkMQ=matchMedia('(prefers-color-scheme: dark)');
