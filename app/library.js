@@ -103,6 +103,7 @@ function planAffected(){
   return out;
 }
 function renderAdaptCard(targetSel){
+  if(targetSel==='#gymAdapt'){if(typeof renderGymPlan==='function'&&!gymEdit)renderGymPlan();return;} // My gym draws its own plan rows
   const el=$(targetSel);if(!el)return;
   const aff=planAffected();
   if(!aff.length){el.innerHTML='';return;}

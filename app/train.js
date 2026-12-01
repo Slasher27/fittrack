@@ -46,35 +46,77 @@ function renderWeekCard(workouts){
 async function saveProgram(){await idbPut('plans',PROG);}
 async function setActivePlan(id){await idbPut('kv',{k:'activePlan',v:id});await loadProgram();}
 /* My Gym is a page (not a modal): browse + manage the full inventory, auto-saved & synced. */
+/* ============================ MY GYM (rebuilt 2026-12-01 from the approved design) ============================
+   One screen of rows (where you train, each kind of kit, whether your plan fits), each kind of kit opening
+   its own editor inside the same view (`gymEdit`). Everything saves at once; removals offer Undo. */
+let gymEdit=null,gymFocus=null; // gymEdit: null | 'dumbbells' | 'kettlebells' | 'bands' | 'barbell' | 'stations'
+const GYM_STATIONS=[['squat rack','Squat rack',/rack/i],['adjustable bench','Adjustable bench',/adjustable/i],['flat bench','Flat bench',/flat bench|^bench$/i],['pull-up bar','Pull-up bar',/pull.?up/i],['dip station','Dip station',/dip/i],['cable machine','Cable machine',/pulley|cable/i],['skipping rope','Skipping rope',/rope|skip/i],['plyo box','Plyo box',/box|plyo|step/i],['rings or TRX','Rings or TRX',/ring|trx/i],['landmine','Landmine',/landmine/i],['rower or bike','Rower or bike',/rower|bike|erg/i],['treadmill','Treadmill',/treadmill/i]];
+const GYM_LIST={dumbbells:{title:'Dumbbells',intro:'The weights of the pairs you own. The coach uses these to pick your next weight, and tells you when you’ve outgrown the heaviest pair.',add:'Add a pair',unit:'kg',none:'No dumbbells yet'},
+  kettlebells:{title:'Kettlebells',intro:'The kettlebells you own. The coach picks swings, goblet squats and presses to match.',add:'Add a kettlebell',unit:'kg',none:'No kettlebells yet'},
+  bands:{title:'Resistance bands',intro:'Your bands, from lightest to heaviest. Name them the way you know them.',add:'Add a band',unit:'',none:'No bands yet'}};
+const gymKg=n=>String(Math.round(+n*100)/100);
+function gymList(a){a=a.map(String);return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];}
+function gymType(){return (typeof PROFILE!=='undefined'&&PROFILE&&PROFILE.gymType)||(EQUIP.commercial?'commercial':'home');}
+function gymLoad(){const e=EQUIP,bar=(e.bars||[]).length?Math.max(...e.bars.map(b=>+b.kg)):0,pl=(e.plates||[]).reduce((s,p)=>s+p.kg*p.n,0);return{bar,pl,max:bar+pl,
+  jump:(e.plates||[]).filter(p=>p.n>=2).length?Math.min(...e.plates.filter(p=>p.n>=2).map(p=>p.kg))*2:0};}
 function renderGym(){
-  const eq=EQUIP;
+  const el=$('#gymBody');if(!el)return;
+  const title=$('#view-gym .subhead .vt');
+  $('#gymAdapt').classList.toggle('hidden',!!gymEdit);
+  if(gymEdit){if(title)title.textContent=gymEdit==='barbell'?'Barbell and plates':gymEdit==='stations'?'Machines and stations':GYM_LIST[gymEdit].title;renderGymEdit(el);
+    requestAnimationFrame(()=>{const f=gymFocus&&$(gymFocus);gymFocus=null;(f||title).focus({preventScroll:!!f});});return;}
+  if(title)title.textContent='My gym';
+  const e=EQUIP,gt=gymType(),L=gymLoad();
   const KIT_WORD={dumbbells:'dumbbells',kettlebells:'kettlebells',barbell:'barbell and plates',bands:'bands'};
-  const guess=(eq.unsized||[]).filter(k=>KIT_WORD[k]);
-  const chip=(label,cat,i)=>`<span class="chip">${esc(String(label))}<button data-gyrm="${cat}:${i}" aria-label="Remove ${esc(String(label))}">✕</button></span>`;
-  const none='<span class="sm muted">None yet</span>';
-  const sec=(title,chipsHtml,addHtml)=>`<div class="card"><div class="meal-h" style="margin-top:0"><span>${title}</span></div><div class="chips">${chipsHtml}</div>${addHtml}</div>`;
-  const plateTot=(eq.plates||[]).reduce((s,p)=>s+p.kg*p.n,0);
-  const mainBar=(eq.bars||[]).length?Math.max(...eq.bars.map(b=>b.kg)):0;
-  const micro=(eq.plates||[]).length?Math.min(...eq.plates.map(p=>p.kg)):0;
-  const kpi=(v,lab)=>`<div style="flex:1;text-align:center"><div style="font-family:var(--font-display);font-size:var(--fs-xl);font-weight:700">${v}</div><div class="xs muted" style="text-transform:uppercase;letter-spacing:.08em">${lab}</div></div>`;
-  $('#gymBody').innerHTML=(guess.length?`<div class="rowlist gymguess"><div class="rowitem"><span class="rowmain"><span class="rowt">Check your weights</span><span class="rows">Setup guessed your ${esc(guess.map(k=>KIT_WORD[k]).join(', '))}. Change them below to what you own.</span></span><button type="button" class="btn-quiet sm" data-gyconfirm>They’re right</button></div></div>`:'')+`
-   <div class="card">
-     <div class="row" style="gap:6px">${kpi((plateTot+mainBar)+' kg','max bar load')}${kpi(plateTot+' kg','plate total')}${kpi(micro+' kg','micro plate')}</div>
-     <p class="xs muted center" style="margin:10px 0 0">Changes save instantly and sync to your devices. The Coach reads this to know what's maxed and what to suggest next.</p>
-   </div>
-   ${sec('Bars',(eq.bars||[]).length?eq.bars.map((b,i)=>chip(`${b.name} · ${b.kg} kg`,'bars',i)).join(''):none,
-     `<div class="chipadd"><input id="gyBarName" placeholder="e.g. EZ bar" aria-label="Bar name" style="flex:2"><input id="gyBarKg" type="number" step="0.5" min="1" inputmode="decimal" placeholder="kg" aria-label="Bar weight in kg" style="flex:1"><button class="btn sm sec" data-gyadd="bars">+ Add</button></div>`)}
-   ${sec('Plates',(eq.plates||[]).length?eq.plates.map((p,i)=>chip(`${p.kg} kg × ${p.n}`,'plates',i)).join(''):none,
-     `<div class="chipadd"><input id="gyPlKg" type="number" step="0.25" min="0.25" inputmode="decimal" placeholder="kg (e.g. 15)" aria-label="Plate weight in kg" style="flex:1"><input id="gyPlN" type="number" step="1" min="1" inputmode="numeric" placeholder="how many" aria-label="Number of plates" style="flex:1"><button class="btn sm sec" data-gyadd="plates">+ Add</button></div>`)}
-   ${sec('Dumbbells (pairs)',(eq.dumbbells||[]).length?eq.dumbbells.map((v,i)=>chip(v+' kg','dumbbells',i)).join(''):none,
-     `<div class="chipadd"><input id="gyDbNew" type="number" step="0.5" min="0.5" inputmode="decimal" placeholder="kg — e.g. 12.5" aria-label="New dumbbell weight in kg"><button class="btn sm sec" data-gyadd="dumbbells">+ Add</button></div>`)}
-   ${sec('Kettlebells',eq.kettlebells.length?eq.kettlebells.map((v,i)=>chip(v+' kg','kettlebells',i)).join(''):none,
-     `<div class="chipadd"><input id="gyKbNew" type="number" step="1" min="1" inputmode="decimal" placeholder="kg — e.g. 28" aria-label="New kettlebell weight in kg"><button class="btn sm sec" data-gyadd="kettlebells">+ Add</button></div>`)}
-   ${sec('Resistance bands',(eq.bands||[]).length?eq.bands.map((v,i)=>chip(v,'bands',i)).join(''):none,
-     `<div class="chipadd"><input id="gyBdNew" placeholder="e.g. extra-heavy" aria-label="New band"><button class="btn sm sec" data-gyadd="bands">+ Add</button></div>`)}
-   ${sec('Machines &amp; stations',(eq.gear||[]).length?eq.gear.map((v,i)=>chip(v,'gear',i)).join(''):none,
-     `<div class="chipadd"><input id="gyGrNew" placeholder="e.g. rowing machine" aria-label="New machine or station"><button class="btn sm sec" data-gyadd="gear">+ Add</button></div>`)}`;
+  const guess=(e.unsized||[]).filter(k=>KIT_WORD[k]);
+  const gear=(e.gear||[]).map(g=>{const o=GYM_STATIONS.find(s=>s[2].test(g));return o?o[1]:g.charAt(0).toUpperCase()+g.slice(1);}).filter((v,i,a)=>a.indexOf(v)===i);
+  const row=(kind,t,s)=>`<button type="button" class="rowitem strow rowtap" data-gyopen="${kind}" id="gyo-${kind}"><span class="rowmain"><span class="rowt">${t}</span><span class="rows">${s}</span></span><svg class="ic-s chev" aria-hidden="true"><use href="#i-next"/></svg></button>`;
+  const bars=(e.bars||[]);
+  el.innerHTML=`<fieldset class="gymwhere"><legend>Where you train</legend><div class="sh-mealbtns three">${[['home','At home'],['commercial','At a gym'],['both','Both']].map(([k,l])=>`<button type="button" data-gytype="${k}" aria-pressed="${gt===k}">${l}</button>`).join('')}</div></fieldset>
+    ${gt!=='home'?`<p class="scr-note">A gym has everything, so the coach can use any exercise.${gt==='both'?' List what you have at home below too.':''}</p>`:''}
+    ${guess.length?`<div class="gymguess"><span class="rowmain"><span class="rowt">Check your weights</span><span class="rows">Setup guessed your ${esc(gymList(guess.map(k=>KIT_WORD[k])))}. Open them to put in what you own.</span></span><button type="button" class="btn-quiet sm" data-gyconfirm>They’re right</button></div>`:''}
+    <section><h3 class="scr-h">What you have</h3><div class="rowlist">
+      ${row('dumbbells','Dumbbells',(e.dumbbells||[]).length?`Pairs of ${esc(gymList((e.dumbbells||[]).map(gymKg)))} kg`:'None yet')}
+      ${row('kettlebells','Kettlebells',(e.kettlebells||[]).length?`${esc(gymList(e.kettlebells.map(gymKg)))} kg`:'None yet')}
+      ${row('barbell','Barbell and plates',bars.length?`${esc(gymList(bars.map(b=>`${gymKg(b.kg)} kg ${b.name&&!/^barbell$/i.test(b.name)?b.name:'bar'}`)))}${L.pl?`, loads up to ${gymKg(L.max)} kg`:', no plates yet'}`:'None yet')}
+      ${row('bands','Resistance bands',(e.bands||[]).length?esc(gymList(e.bands.map(b=>String(b).charAt(0).toUpperCase()+String(b).slice(1)))):'None yet')}
+      ${row('stations','Machines and stations',gear.length?esc(gear.length>3?gear.slice(0,3).join(', ')+` and ${gear.length-3} more`:gymList(gear)):'None yet')}
+    </div></section>`;
+  renderGymPlan();
+  if(gymFocus){const f=$(gymFocus);gymFocus=null;if(f)requestAnimationFrame(()=>f.focus());}
 }
+function renderGymPlan(){
+  const el=$('#gymAdapt');if(!el)return;
+  const aff=typeof planAffected==='function'?planAffected():[];
+  el.innerHTML=`<section><h3 class="scr-h">Your plan</h3><div class="rowlist">${!aff.length?`<div class="rowitem strow"><span class="rowmain"><span class="rowt">Your plan fits your kit</span><span class="rows">Every exercise in ${esc(PROG.name||'your plan')} works with what you have</span></span></div>`
+    :`<div class="rowitem strow"><span class="rowmain"><span class="rowt">${aff.length} exercise${aff.length===1?' needs':'s need'} kit you don’t have</span><span class="rows">${esc(aff.slice(0,3).map(a=>`${a.ex.name} needs ${a.missing.join(', ')}`).join('; '))}${aff.length>3?` and ${aff.length-3} more`:''}</span></span>${aff.some(a=>a.alt)?`<button type="button" class="btn-quiet sm" data-adaptapply>Fix</button>`:''}</div>
+      <button type="button" class="rowitem strow rowtap" data-adaptcoach><span class="rowmain"><span class="rowt">Ask the coach instead</span><span class="rows">It can rework the plan around your kit</span></span><svg class="ic-s chev" aria-hidden="true"><use href="#i-next"/></svg></button>`}</div></section>`;
+}
+function renderGymEdit(el){
+  const e=EQUIP,k=gymEdit,X='<svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg>';
+  const rm=(cat,i,label)=>`<button type="button" class="iconbtn gyx" data-gyrm="${cat}:${i}" aria-label="Remove ${esc(label)}">${X}</button>`;
+  if(GYM_LIST[k]){const c=GYM_LIST[k],items=(e[k]||[]),num=k!=='bands';
+    el.innerHTML=`<p class="ob-lead">${c.intro}</p>
+      <form class="gyadd" data-gyform="${k}"><label class="sh-fl" for="gyNew">${c.add}<span class="gyaddrow">${num?`<span class="sh-amt small"><input id="gyNew" type="number" inputmode="decimal" step="0.5" min="0.5" autocomplete="off"><span class="sh-unit">kg</span></span>`:`<input id="gyNew" list="gyBands" autocomplete="off" placeholder="e.g. medium"><datalist id="gyBands">${BAND_OPTIONS.map(b=>`<option value="${b}">`).join('')}</datalist>`}<button type="submit" class="btn-quiet">Add</button></span></label></form>
+      <section><h3 class="scr-h">${k==='dumbbells'?'Your pairs':'What you have'}</h3><div class="rowlist">${items.length?items.map((v,i)=>{const lab=num?`${gymKg(v)} kg`:String(v);return `<div class="rowitem strow"><span class="rowmain"><span class="rowt">${esc(lab)}</span></span>${rm(k,i,lab)}</div>`;}).join(''):`<p class="scr-empty">${c.none}</p>`}</div></section>
+      <p class="scr-note">Changes save straight away. Removing one can be undone.</p>`;return;}
+  if(k==='barbell'){const L=gymLoad(),bars=e.bars||[],pl=(e.plates||[]);
+    el.innerHTML=`<div class="gymload"><span class="rows">The heaviest you can load</span><b>${gymKg(L.max)} kg</b><span class="rows">${L.jump?`Smallest jump: ${gymKg(L.jump)} kg (two ${gymKg(L.jump/2)} kg plates)`:'Add plates in pairs to see your smallest jump'}</span></div>
+      <section><h3 class="scr-h">Bars</h3><div class="rowlist">${bars.length?bars.map((b,i)=>`<div class="rowitem strow"><span class="rowmain"><span class="rowt">${esc(b.name||'Bar')}</span><span class="rows">${gymKg(b.kg)} kg</span></span>${rm('bars',i,(b.name||'bar')+' '+gymKg(b.kg)+' kg')}</div>`).join(''):`<p class="scr-empty">No bars yet</p>`}</div>
+        <form class="gyadd hidden" data-gyform="bars" id="gyBarForm"><div class="sh-grid"><label class="sh-fl" for="gyBarName">Name<input id="gyBarName" autocomplete="off" placeholder="e.g. EZ bar"></label><label class="sh-fl" for="gyBarKg">Weight<span class="sh-amt small"><input id="gyBarKg" type="number" inputmode="decimal" step="0.5" min="1"><span class="sh-unit">kg</span></span></label></div><button type="submit" class="btn-quiet">Add bar</button></form>
+        <button type="button" class="linkbtn" data-gyshow="gyBarForm">Add a bar (EZ bar, trap bar…)</button></section>
+      <section><h3 class="scr-h">Plates</h3><div class="rowlist">${pl.length?pl.map((p,i)=>`<div class="rowitem strow gyplate"><span class="rowmain"><span class="rowt">${gymKg(p.kg)} kg</span></span><button type="button" class="btn-quiet gystep" data-gyplate="${i}:-1" aria-label="One fewer ${gymKg(p.kg)} kg plate">−</button><span class="gyn" aria-live="polite" aria-label="${p.n} plates of ${gymKg(p.kg)} kg">${p.n}</span><button type="button" class="btn-quiet gystep" data-gyplate="${i}:1" aria-label="One more ${gymKg(p.kg)} kg plate">+</button></div>`).join(''):`<p class="scr-empty">No plates yet</p>`}</div>
+        <form class="gyadd hidden" data-gyform="plates" id="gyPlForm"><label class="sh-fl" for="gyPlKg">Plate size<span class="gyaddrow"><span class="sh-amt small"><input id="gyPlKg" type="number" inputmode="decimal" step="0.25" min="0.25"><span class="sh-unit">kg</span></span><button type="submit" class="btn-quiet">Add a pair</button></span></label></form>
+        <button type="button" class="linkbtn" data-gyshow="gyPlForm">Add another plate size</button></section>`;return;}
+  if(k==='stations'){const gear=e.gear||[];const known=g=>GYM_STATIONS.some(s=>s[2].test(g));const other=gear.map((g,i)=>[g,i]).filter(([g])=>!known(g));
+    const TICK='<svg class="ic-s" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+    el.innerHTML=`<p class="ob-lead">Tick what you have.</p>
+      <fieldset class="gymwhere"><legend class="sr-only">Machines and stations</legend><div class="obseg two ticks">${GYM_STATIONS.map(([key,lab,re],i)=>{const on=gear.some(g=>re.test(g));return `<button type="button" data-gytick="${i}" aria-pressed="${on}">${on?TICK:''}${lab}</button>`;}).join('')}</div></fieldset>
+      ${other.length?`<section><h3 class="scr-h">Also</h3><div class="rowlist">${other.map(([g,i])=>`<div class="rowitem strow"><span class="rowmain"><span class="rowt">${esc(g.charAt(0).toUpperCase()+g.slice(1))}</span></span>${rm('gear',i,g)}</div>`).join('')}</div></section>`:''}
+      <form class="gyadd" data-gyform="gear"><label class="sh-fl" for="gyNew">Something else<span class="gyaddrow"><input id="gyNew" autocomplete="off" placeholder="e.g. sled"><button type="submit" class="btn-quiet">Add</button></span></label></form>`;}
+}
+function renderGymBack(){ // Back inside My gym: an editor returns to the list (focus on its row), the list leaves
+  if(gymEdit){gymFocus='#gyo-'+gymEdit;gymEdit=null;renderGym();return true;}return false;}
 async function saveEquip(changed){ // `changed`: the kit category you just edited, so a setup guess for it counts as confirmed
   const kitKey={dumbbells:'dumbbells',kettlebells:'kettlebells',bands:'bands',bars:'barbell',plates:'barbell'}[changed];if(kitKey&&EQUIP.unsized)EQUIP.unsized=EQUIP.unsized.filter(k=>k!==kitKey);
   EQUIP.plateKg=(EQUIP.plates||[]).reduce((s,p)=>s+p.kg*p.n,0);
@@ -82,7 +124,7 @@ async function saveEquip(changed){ // `changed`: the kit category you just edite
   if((EQUIP.bars||[]).length)EQUIP.barKg=Math.max(...EQUIP.bars.map(b=>b.kg));
   EQUIP.dbMaxKg=(EQUIP.dumbbells||[]).length?Math.max(...EQUIP.dumbbells):0;
   await idbPut('kv',{k:'equipment',v:EQUIP});
-  renderGym();renderCoach();renderAdaptCard('#gymAdapt');
+  if(curView==='gym')renderGym();renderCoach();
 }
 /* History (#view-history): this week's summary, then every session and activity grouped by
    month with a one-line summary; older months are folded away. */

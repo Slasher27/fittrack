@@ -4,7 +4,8 @@ function go(view){
   if((curView==='session'&&view!=='session'&&view!=='exhist')||(curView==='exhist'&&exhistFrom==='session'&&view!=='session'&&view!=='exhist'))exitSession();
   if(view==='session'){document.body.classList.add('session-mode');wakeOn();}
   if(view==='exhist')exhistFrom=curView==='exhist'?exhistFrom:curView;
-  if(view==='body'&&curView!=='body')bodyShowAll=false; // the history starts short each visit
+  if(view==='body'&&curView!=='body')bodyShowAll=false;
+  if(view==='gym'&&curView!=='gym')gymEdit=null; // My gym always opens on its list // the history starts short each visit
   curView=view;
   document.body.classList.toggle('ob-mode',view==='onboard'); // setup hides the menu and header
   $$('.view').forEach(v=>v.classList.add('hidden'));
@@ -23,7 +24,7 @@ function go(view){
   if(view==='plan')renderPlan();
   if(view==='planview')renderPlanView();
   if(view==='dayedit')renderDayEdit();
-  if(view==='gym'){renderGym();renderAdaptCard('#gymAdapt');}
+  if(view==='gym')renderGym();
   if(view==='library')renderLibrary();
   if(view==='exhist')renderExHist();
   if(view==='coach')renderCoachTab();
@@ -108,6 +109,7 @@ document.addEventListener('click',async e=>{
   const aco=t.closest('[data-openact]');if(aco){activityModal(aco.dataset.openact);return;}
   // My gym and the exercise library open from the account menu on any screen: Back returns to where you were
   if(t.closest('#gymBtn')||t.closest('#libBtn')||t.closest('#kitGym')){if(SES&&SES.flush)await SES.flush();if(curView!=='gym'&&curView!=='library')menuFrom=curView;go(t.closest('#libBtn')?'library':'gym');return;}
+  if(t.closest('#gymBack')&&renderGymBack())return;
   if(t.closest('#gymBack')||t.closest('#libBack')){go(menuFrom&&$('#view-'+menuFrom)&&menuFrom!=='session'?menuFrom:'today');return;}
   if(t.closest('#sesBack')){
     if(SES&&!SES.drafting){ // a past workout: nothing is saved until you say so
@@ -142,28 +144,21 @@ document.addEventListener('click',async e=>{
   const lp=t.closest('[data-libpat]');if(lp){libPattern=lp.dataset.libpat;renderLibrary();return;}
   const lg=t.closest('[data-libgo]');if(lg){libOpen=lg.dataset.libgo;libQ='';libPattern='';renderLibrary();const el=document.querySelector(`[data-libex="${CSS.escape(libOpen)}"]`);if(el)el.scrollIntoView({block:'center'});return;}
   const lx=t.closest('[data-libex]');if(lx){libOpen=libOpen===lx.dataset.libex?null:lx.dataset.libex;renderLibrary();return;}
-  if(t.closest('[data-gyconfirm]')){EQUIP.unsized=[];await saveEquip();renderGym();toast('Thanks. The coach now uses these weights');return;}
+  if(t.closest('[data-gyconfirm]')){EQUIP.unsized=[];await saveEquip();toast('Thanks. The coach now uses these weights');return;}
+  const gyo=t.closest('[data-gyopen]');if(gyo){gymEdit=gyo.dataset.gyopen;window.scrollTo(0,0);renderGym();return;}
+  const gyt=t.closest('[data-gytype]');if(gyt){const v=gyt.dataset.gytype;EQUIP.commercial=v!=='home';if(PROFILE){PROFILE.gymType=v;await saveProfile(PROFILE);}gymFocus=`[data-gytype="${v}"]`;await saveEquip();return;}
+  const gys=t.closest('[data-gyshow]');if(gys){const f=$('#'+gys.dataset.gyshow);f.classList.remove('hidden');gys.classList.add('hidden');const i=f.querySelector('input');if(i)i.focus();return;}
   const gyr=t.closest('[data-gyrm]');if(gyr){
-    const[cat,i]=gyr.dataset.gyrm.split(':');EQUIP[cat].splice(+i,1);await saveEquip(cat);toast('Removed');return;}
-  const gya=t.closest('[data-gyadd]');if(gya){
-    const cat=gya.dataset.gyadd;
-    if(cat==='bars'){const name=$('#gyBarName').value.trim(),kg=+$('#gyBarKg').value;
-      if(!name||!(kg>0))return toast('Bar name + weight needed');
-      EQUIP.bars.push({name,kg});EQUIP.bars.sort((a,b)=>a.kg-b.kg);}
-    else if(cat==='plates'){const kg=+$('#gyPlKg').value,n=+$('#gyPlN').value||2;
-      if(!(kg>0))return toast('Enter the plate weight');
-      const ex=EQUIP.plates.find(p=>p.kg===kg);
-      if(ex)ex.n+=n;else EQUIP.plates.push({kg,n});
-      EQUIP.plates.sort((a,b)=>a.kg-b.kg);}
-    else if(cat==='dumbbells'||cat==='kettlebells'){
-      const v=+$(cat==='dumbbells'?'#gyDbNew':'#gyKbNew').value;
-      if(!(v>0))return toast('Enter a weight');
-      if(EQUIP[cat].includes(v))return toast('Already in your gym');
-      EQUIP[cat].push(v);EQUIP[cat].sort((a,b)=>a-b);}
-    else{const v=$(cat==='bands'?'#gyBdNew':'#gyGrNew').value.trim();
-      if(!v)return toast('Type a name');
-      EQUIP[cat].push(v);}
-    await saveEquip(cat);toast('Added');return;}
+    const[cat,i]=gyr.dataset.gyrm.split(':');const gone=EQUIP[cat].splice(+i,1)[0];if(gone===undefined)return;
+    gymFocus=EQUIP[cat].length?`[data-gyrm="${cat}:${Math.min(+i,EQUIP[cat].length-1)}"]`:'#gyNew';await saveEquip(cat);
+    const lab=typeof gone==='object'?`${gone.name||'bar'}`:cat==='bands'||cat==='gear'?String(gone):`${gymKg(gone)} kg`;
+    toastAction(`Removed ${lab}`,'Undo',async()=>{EQUIP[cat].splice(Math.min(+i,EQUIP[cat].length),0,gone);await saveEquip(cat);});return;}
+  const gyp=t.closest('[data-gyplate]');if(gyp){const[i,d]=gyp.dataset.gyplate.split(':').map(Number);const p=EQUIP.plates[i];if(!p)return;
+    p.n=Math.max(0,p.n+d);gymFocus=`[data-gyplate="${i}:${d}"]`;
+    if(!p.n){const gone=EQUIP.plates.splice(i,1)[0];gone.n=1;gymFocus=null;await saveEquip('plates');toastAction(`Removed the ${gymKg(gone.kg)} kg plates`,'Undo',async()=>{EQUIP.plates.splice(i,0,gone);EQUIP.plates.sort((a,b)=>a.kg-b.kg);await saveEquip('plates');});return;}
+    await saveEquip('plates');return;}
+  const gyk=t.closest('[data-gytick]');if(gyk){const[key,,re]=GYM_STATIONS[+gyk.dataset.gytick];const g=EQUIP.gear=EQUIP.gear||[];
+    if(g.some(x=>re.test(x)))EQUIP.gear=g.filter(x=>!re.test(x));else g.push(key);gymFocus=`[data-gytick="${gyk.dataset.gytick}"]`;await saveEquip('gear');return;}
   if(t.closest('[data-discarddraft]')){
     if(await uiConfirm('Discard the unfinished session? Nothing you logged in it is kept.',{ok:'Discard session',cancel:'Keep it',danger:true})){await idbDel('kv','woDraft');renderTrainStart();toast('Discarded');}return;}
   const sd=t.closest('[data-startday]');if(sd){closeModal();startSession(sd.dataset.startday,null,sd.dataset.startplan);return;}
@@ -202,6 +197,15 @@ $('#weightChart').addEventListener('click',e=>{
 $('#prevDay').onclick=()=>{const d=parseD(curDate);d.setDate(d.getDate()-1);curDate=dstr(d);renderToday();};
 $('#nextDay').onclick=()=>{if(curDate>=todayStr())return;const d=parseD(curDate);d.setDate(d.getDate()+1);curDate=dstr(d);renderToday();};
 window.closeModal=closeModal;
+document.addEventListener('submit',async e=>{const f=e.target.closest('[data-gyform]');if(!f)return;e.preventDefault();
+  const cat=f.dataset.gyform,E=EQUIP;
+  if(cat==='bars'){const name=$('#gyBarName').value.trim(),kg=+$('#gyBarKg').value;if(!name||!(kg>0)){toast('A name and a weight are needed');return;}(E.bars=E.bars||[]).push({name,kg});E.bars.sort((a,b)=>a.kg-b.kg);}
+  else if(cat==='plates'){const kg=+$('#gyPlKg').value;if(!(kg>0)){toast('Enter the plate weight in kg');$('#gyPlKg').focus();return;}const ex=(E.plates=E.plates||[]).find(p=>p.kg===kg);if(ex)ex.n+=2;else E.plates.push({kg,n:2});E.plates.sort((a,b)=>a.kg-b.kg);}
+  else if(cat==='dumbbells'||cat==='kettlebells'){const v=+$('#gyNew').value;if(!(v>0&&v<=200)){toast('Enter a weight in kg');$('#gyNew').focus();return;}
+    if((E[cat]||[]).includes(v)){toast('That one is already in your gym');$('#gyNew').select();return;}(E[cat]=E[cat]||[]).push(v);E[cat].sort((a,b)=>a-b);}
+  else{const v=$('#gyNew').value.trim();if(!v){toast('Type a name');$('#gyNew').focus();return;}
+    if((E[cat]||[]).some(x=>String(x).toLowerCase()===v.toLowerCase())){toast('That one is already in your gym');return;}(E[cat]=E[cat]||[]).push(v);}
+  gymFocus=cat==='bars'||cat==='plates'?null:'#gyNew';await saveEquip(cat);toast('Added');});
 $('#coachForm').addEventListener('submit',e=>{e.preventDefault();coachSend($('#coachInput').value);});
 $('#dtlForm').addEventListener('submit',e=>{e.preventDefault();describeToLog($('#dtlInput').value);});
 /* The Home food box grows with what you type, so a long description stays fully visible. Enter sends, Shift+Enter is a new line. */
