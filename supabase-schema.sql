@@ -226,6 +226,7 @@ create table if not exists public.together (
   day         date        not null,
   plan_id     text,
   day_key     text,
+  partner_id  uuid,
   workout     jsonb       not null,
   status      text        not null default 'pending' check (status in ('pending','started','declined')),
   from_result jsonb,
@@ -235,13 +236,13 @@ create table if not exists public.together (
 alter table public.together add column if not exists to_user uuid;
 alter table public.together add column if not exists plan_id text;
 alter table public.together add column if not exists day_key text;
-create index if not exists together_to_idx on public.together (to_user, day);
+alter table public.together add column if not exists partner_id uuid; -- insert-only: which partnership the sender means (cleared by the trigger)
 create unique index if not exists together_once_a_day on public.together (from_user, to_user, day);
 alter table public.together enable row level security;
 
 create or replace function public.together_before_insert() returns trigger
 language plpgsql set search_path = public as $$
-declare me text := lower(coalesce(auth.email(), '')); other uuid;
+declare me text := lower(coalesce(auth.email(), '')); other uuid; other_email text;
 begin
   if auth.uid() is null then raise exception 'NOT_SIGNED_IN'; end if;
   new.from_user   := auth.uid();
@@ -253,18 +254,20 @@ begin
   new.created_at  := now();
   new.plan_id     := left(coalesce(new.plan_id, ''), 80);
   new.day_key     := left(coalesce(new.day_key, ''), 40);
-  if length(new.to_email) > 254 then raise exception 'BAD_EMAIL'; end if;
   if new.day is null or new.day < current_date - 1 or new.day > current_date + 1 then raise exception 'INVITE_IS_FOR_TODAY'; end if;
   if jsonb_typeof(new.workout) is distinct from 'object' or length(new.workout::text) > 20000 then raise exception 'WORKOUT_TOO_BIG'; end if;
-  -- the addressee is the ACCOUNT of an accepted partner (either direction), never just an email
-  select case when p.from_user = auth.uid() then p.to_user else p.from_user end into other
+  -- the addressee is the ACCOUNT of the accepted partnership the sender names (either direction),
+  -- never matched by email text
+  select case when p.from_user = auth.uid() then p.to_user else p.from_user end,
+         case when p.from_user = auth.uid() then p.to_email else p.from_email end
+    into other, other_email
     from public.partners p
-   where p.status = 'accepted' and p.to_user is not null and (
-         (p.from_user = auth.uid() and p.to_email = new.to_email)
-      or (p.to_user = auth.uid() and p.from_email = new.to_email))
-   limit 1;
+   where p.id = new.partner_id and p.status = 'accepted' and p.to_user is not null
+     and (p.from_user = auth.uid() or p.to_user = auth.uid());
   if other is null or other = auth.uid() then raise exception 'NOT_A_PARTNER'; end if;
-  new.to_user := other;
+  new.to_user    := other;
+  new.to_email   := lower(coalesce(other_email, ''));
+  new.partner_id := null;
   return new;
 end $$;
 drop trigger if exists together_before_insert_trg on public.together;
@@ -278,7 +281,7 @@ begin
   if new.id <> old.id or new.from_user <> old.from_user or new.from_email is distinct from old.from_email
      or new.to_email <> old.to_email or new.to_user is distinct from old.to_user or new.day <> old.day
      or new.workout <> old.workout or new.plan_id is distinct from old.plan_id or new.day_key is distinct from old.day_key
-     or new.created_at <> old.created_at then
+     or new.partner_id is distinct from old.partner_id or new.created_at <> old.created_at then
     raise exception 'READ_ONLY_FIELDS';
   end if;
   if auth.uid() = old.from_user then
@@ -315,3 +318,18 @@ create policy "together withdraw" on public.together for delete to authenticated
   using (from_user = auth.uid() and status = 'pending');
 
 grant select, insert, update, delete on public.partners, public.together to authenticated;
+
+-- upgrade from the first version of this block: rows answered/sent before to_user existed
+alter table public.partners disable trigger partners_before_update_trg;
+update public.partners p set to_user = u.id from auth.users u
+ where p.to_user is null and p.status <> 'pending' and lower(u.email) = p.to_email;
+alter table public.partners enable trigger partners_before_update_trg;
+alter table public.together disable trigger together_before_update_trg;
+update public.together t set to_user = u.id from auth.users u
+ where t.to_user is null and lower(u.email) = t.to_email
+   and t.id = (select d.id from public.together d where d.from_user = t.from_user and d.to_email = t.to_email
+                and d.day = t.day and d.to_user is null order by d.created_at, d.id limit 1)
+   and not exists (select 1 from public.together d where d.from_user = t.from_user and d.to_user = u.id and d.day = t.day);
+alter table public.together enable trigger together_before_update_trg;
+drop index if exists public.together_to_idx;
+create index if not exists together_to_user_idx on public.together (to_user, day);

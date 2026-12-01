@@ -9,14 +9,15 @@ async function renderTrainStart(){
   const doneToday=workouts.some(w=>w.date===today&&!isActivity(w)&&doneSets((w.exercises||[]).flatMap(e=>e.sets||[])).length);
   const kit=planAffected().length;
   const togTiles=draft?'':await togTrainTiles(),tog=nx&&!draft?await togHeroInfo(PROG.id,nx.key):{line:'',btn:''}; // Train together (app/together.js): invites above, your own workout stays the hero
+  const togDone=workouts.find(w=>w.date===today&&w.together&&!isActivity(w)); // trained with someone today
   let hero;
   if(draft)hero=`<section class="hero2"><div class="hero2-l">Unfinished workout</div><div class="hero2-t">${esc(dayTitle(draft.title))}</div><div class="hero2-s">${(n=>n?`${n} set${n===1?'':'s'} done so far`:'Nothing logged yet')((draft.exercises||[]).reduce((t,e)=>t+(e.sets||[]).filter(s=>s.done).length,0))} · started ${dateInText(draft.date)}</div>
       <button type="button" class="btn" data-resumedraft>Resume workout</button><button type="button" class="btn-quiet" data-discarddraft>Discard it</button></section>`;
   else if(nx){const d=PROG.days[nx.key];
-    hero=`<section class="hero2"><div class="hero2-l">${doneToday?'Trained today · next up':'Next up'}${multi?' · '+esc(PROG.name):''}</div><div class="hero2-t">${esc(multi?dayTitle(d.title):PROG.name)}</div>
+    hero=`<section class="hero2"><div class="hero2-l">${togDone?esc(`You trained with ${togNames(togDone.together.with)} today`):doneToday?'Trained today · next up':'Next up'}${multi?' · '+esc(PROG.name):''}</div><div class="hero2-t">${esc(multi?dayTitle(d.title):PROG.name)}</div>
       <div class="hero2-s">${d.ex.length} exercise${d.ex.length===1?'':'s'}${tog.line?` · ${esc(tog.line)}`:nx.last?` · last workout: ${esc(multi?dayName(nx.last.title):PROG.name)}, ${dateInText(nx.last.date)}`:''}</div>
-      <button type="button" class="btn" data-startday="${esc(nx.key)}">Start workout</button>
-      ${tog.btn}
+      <button type="button" class="${togTiles?'btn-quiet':'btn'}" data-startday="${esc(nx.key)}">Start workout</button>
+      ${togTiles?'':tog.btn}
       ${kit?`<button type="button" class="hero2-warn" data-plan="${esc(PROG.id)}">${kit} exercise${kit===1?' needs':'s need'} kit you don’t have. Review</button>`:''}</section>`;}
   else hero=`<section class="hero2"><div class="hero2-l">Your main plan is empty</div><div class="hero2-t">${esc(PROG.name)}</div><div class="hero2-s">Add its exercises, then start training.</div>
       <button type="button" class="btn" data-plan="${esc(PROG.id)}">Add exercises</button></section>`;

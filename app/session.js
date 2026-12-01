@@ -23,7 +23,7 @@ async function drawSession(session,lastMap,drafting){
   session.exercises.forEach(ex=>{const pe=progEx(ex.name);if(!ex.mode)ex.mode=pe?.mode||'reps';if(ex.rest==null&&pe)ex.rest=pe.rest;
     if(ex.perSide==null)ex.perSide=pe?pe.perSide:isUnilateral(ex.name);
     if(!ex.items&&pe&&pe.items)ex.items=pe.items;if(pe&&pe.mode==='rounds'&&ex.mode!=='rounds'&&!ex.sets.some(s=>s.weight||s.reps))ex.mode='rounds';});
-  const bests={};
+  const bests=Object.create(null);
   const bestsFor=name=>{if(!bests[name])bests[name]=exerciseBests(exerciseHistory(workouts,name,{before:session.date,excludeId:session.id,ts:session.ts}));return bests[name];};
   // a workout saved by the old recorder (or typed but never ticked) has values without a done flag: when you open a
   // PAST workout those are what you did, so they show as done lines, not as "planned"
