@@ -30,7 +30,8 @@ async function togNamesLoad(){const v=(await idbGet('kv','partnerNames'))?.v;PNA
 async function togSaveName(email,name){email=togEmail(email);name=cleanStr(name,40);if(!email||!name||name===togName(email))return;
   PNAMES[email]=name;await idbPut('kv',{k:'partnerNames',v:{...PNAMES}});} // synced kv: your own words for your own partners
 /* every request makes sure the token is fresh first (a phone resumed after an hour holds an expired one) */
-async function togSb(path,opts){if(!togOn()||!navigator.onLine)return null;try{await ensureToken();}catch(e){return null;}try{return await sb(path,opts);}catch(e){return null;}}
+async function togSb(path,opts){if(!togOn()||!navigator.onLine)return null;try{await ensureToken();}catch(e){togSignedOut(e);return null;}try{return await sb(path,opts);}catch(e){return null;}}
+function togSignedOut(e){if(e&&e.signedOut&&window.appShowAuth)appShowAuth();} // a dead session goes back to the sign-in gate, like everywhere else
 const togJson=async r=>{try{const j=r&&r.ok?await r.json():null;return Array.isArray(j)?j:[];}catch(e){return [];}};
 
 /* ---------- loading (at most every 30 s unless forced; offline or signed out = nothing) ---------- */
@@ -42,7 +43,7 @@ async function togLoad(force){
   TOG.busy=(async()=>{try{
     await togNamesLoad();await togFlush();
     const [p,t]=await Promise.all([togSb('/rest/v1/partners?select=id,from_user,to_user,from_email,to_email,status&order=created_at.asc&limit=100'),
-      togSb('/rest/v1/together?select=id,from_user,to_user,from_email,to_email,day,plan_id,day_key,workout,status&day=eq.'+todayStr()+'&order=created_at.asc&limit=20')]);
+      togSb('/rest/v1/together?select=id,from_user,to_user,from_email,to_email,day,plan_id,day_key,workout,status,to_result&day=eq.'+todayStr()+'&order=created_at.asc&limit=20')]);
     if(!p&&!t)return false; // no token or no network: keep what we had
     TOG.partners=await togJson(p);TOG.rows=await togJson(t);
     const sig=JSON.stringify([TOG.partners.map(r=>[r&&r.id,r&&r.status]),TOG.rows.map(r=>[r&&r.id,r&&r.status])]);
@@ -84,7 +85,7 @@ async function togIncoming(){
 /* Invites I sent today: the server rows (any device), plus this device's note for when they haven't loaded. */
 async function togSent(planId,dayKey){
   const uid=togUid(),today=todayStr(),out=new Map();
-  for(const r of TOG.rows)if(r&&uid&&r.from_user===uid&&r.day===today)out.set(togId(r.id),{id:togId(r.id),email:togEmail(r.to_email),planId:cleanStr(r.plan_id,80),dayKey:cleanStr(r.day_key,40),status:r.status});
+  for(const r of TOG.rows)if(r&&uid&&r.from_user===uid&&r.day===today)out.set(togId(r.id),{id:togId(r.id),email:togEmail(r.to_email),planId:cleanStr(r.plan_id,80),dayKey:cleanStr(r.day_key,40),status:r.status,finished:!!r.to_result});
   const s=(await idbGet('kv','togSent'))?.v;
   if(s&&s.day===today)for(const x of s.list||[])if(!out.has(x.id)&&!TOG.rows.length)out.set(x.id,{...x,status:'pending'});
   return [...out.values()].filter(x=>(!planId||x.planId===planId)&&(!dayKey||x.dayKey===dayKey));
@@ -113,11 +114,17 @@ async function togHome(){ // the invite tile(s) and partner requests for the top
   if(!togOn()||!navigator.onLine)return '';
   await togNamesLoad();
   const inv=await togIncoming(),ask=togPartners().asking.slice(0,3);
-  return togInviteTiles(inv)+ask.map(a=>`<section class="dtile togtile" aria-label="Train together: partner request"><span class="dlab togl">Train together</span>
-      <p class="togt">${esc(a.name)} wants to train with you</p><span class="rows">${esc(a.email)}</span>
+  const items=inv.map(v=>({html:togInviteTiles([v]),said:`${v.name} invited you to train`,inv:true}))
+    .concat(ask.map(a=>({said:`${a.name} wants to train with you`,html:`<section class="dtile togtile" aria-label="Train together: partner request"><span class="dlab togl">Train together</span>
+      <p class="togt">${esc(a.name)} wants to train with you</p><span class="rows togmail">${esc(a.email)}</span>
       <span class="rows">You’ll only see each other’s workouts you do together.</span>
-      <div class="togbtns"><button type="button" class="btn" data-togyes="${esc(a.id)}">Accept</button><button type="button" class="btn-quiet" data-togdecline="${esc(a.id)}">Decline</button></div></section>`).join('');
+      <div class="togbtns"><button type="button" class="btn" data-togyes="${esc(a.id)}">Accept</button><button type="button" class="btn-quiet" data-togdecline="${esc(a.id)}">Decline</button></div></section>`})));
+  if(items.length<2)return items.map(i=>i.html).join('');
+  const rest=items.slice(1); // on a narrow phone only the first shows in full; the rest fold into one row
+  return items[0].html+rest.map(i=>i.html.replace('class="dtile togtile"','class="dtile togtile togextra"')).join('')
+    +`<button type="button" class="dtile dtile-link togmorerow" ${rest.some(i=>i.inv)?'data-nav="train"':'data-togsheet'}><span class="rowmain"><span class="rowt">${rest.length} more: ${esc(rest[0].said)}</span></span><span class="chev" aria-hidden="true">›</span></button>`;
 }
+async function togOpenSheet(){const nx=nextWorkout(await idbGetAll('workouts'));if(nx)togInviteModal(PROG.id,nx.key);else go('train');}
 async function togTrainTiles(){return togOn()&&navigator.onLine?togInviteTiles(await togIncoming()):'';}
 /* after answering a tile: the next tile, else the screen's own heading / main button */
 async function togAfterAnswer(){await togRepaint();
@@ -144,7 +151,6 @@ async function togInviteModal(planId,dayKey){
   await togLoad(true);togPaintInvite();
 }
 const TOG_TICK='<svg class="ic-s" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
-const TOG_X='<svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg>';
 async function togPaintInvite(focusSel){
   const box=$('#togPeople');if(!box||!togCtx)return;
   await togNamesLoad();
@@ -155,13 +161,14 @@ async function togPaintInvite(focusSel){
   for(const e of [...togPick])if(!acc.some(p=>p.email===e&&!p.sent))togPick.delete(e);
   if(!togPick.init){const first=acc.find(p=>!p.sent);if(first){togPick.add(first.email);togPick.init=true;}} // the partner you train with most is ticked (once)
   const av=n=>`<span class="togav" aria-hidden="true">${esc(n.charAt(0))}</span>`;
-  const sub=(p,txt)=>`<span class="rows">${esc(p.email)}</span><span class="rows">${esc(txt)}</span>`;
-  const status=p=>p.sent.status==='started'?`${p.name} started`:p.sent.status==='declined'?`${p.name} can’t make it today`:`Invited today. Waiting for ${p.name}`;
-  const rows=P.asking.map(a=>`<div class="rowitem togrow">${av(a.name)}<span class="rowmain"><span class="rowt">${esc(a.name)} wants to train with you</span>${sub(a,'You’ll only see workouts you do together')}</span><span class="togask-b"><button type="button" class="btn-quiet sm" data-togyes="${esc(a.id)}">Accept</button><button type="button" class="btn-quiet sm" data-togdecline="${esc(a.id)}">Decline</button></span></div>`)
-    .concat(acc.map(p=>`<div class="rowitem togrow">${p.sent?`${av(p.name)}<span class="rowmain"><span class="rowt">${esc(p.name)}</span>${sub(p,status(p))}</span>${p.sent.status==='pending'?`<button type="button" class="btn-quiet sm" data-togwithdraw="${esc(p.sent.id)}">Withdraw</button>`:''}`
-      :`<button type="button" class="togpick" data-togpick="${esc(p.email)}" aria-pressed="${togPick.has(p.email)}">${av(p.name)}<span class="rowmain"><span class="rowt">${esc(p.name)}</span>${sub(p,p.n?`Trained with you ${p.n} time${p.n===1?'':'s'}`:'First time together')}</span><span class="togtick">${togPick.has(p.email)?TOG_TICK:''}</span></button>`}
-      <button type="button" class="iconbtn" data-togremove="${esc(p.email)}" aria-label="Remove ${esc(p.name)} as a training partner" title="Remove partner">${TOG_X}</button></div>`))
-    .concat(P.waiting.map(w=>`<div class="rowitem togrow"><span class="togav" aria-hidden="true">…</span><span class="rowmain"><span class="rowt">${esc(w.name)}</span>${sub(w,`Waiting for ${w.name} to accept you as a partner`)}</span><button type="button" class="btn-quiet sm" data-togremove="${esc(w.email)}">Withdraw</button></div>`));
+  const sub=(p,txt)=>`<span class="rows togmail">${esc(p.email)}</span><span class="rows">${esc(txt)}</span>`;
+  const status=p=>p.sent.status==='declined'?`${p.name} can’t make it today`:p.sent.status==='started'?(p.sent.finished?`${p.name} finished`:`${p.name} is training`):`Invited today. Waiting for ${p.name}`;
+  const acts=html=>`<span class="togacts">${html}</span>`; // the row's actions sit under the name, never on a line of their own
+  const rows=P.asking.map(a=>`<div class="rowitem togrow"><span class="togwho">${av(a.name)}<span class="rowmain"><span class="rowt">${esc(a.name)} wants to train with you</span>${sub(a,'You’ll only see workouts you do together')}</span></span>${acts(`<button type="button" class="btn-quiet sm" data-togyes="${esc(a.id)}">Accept</button><button type="button" class="btn-quiet sm" data-togdecline="${esc(a.id)}">Decline</button>`)}</div>`)
+    .concat(acc.map(p=>`<div class="rowitem togrow">${p.sent?`<span class="togwho">${av(p.name)}<span class="rowmain"><span class="rowt">${esc(p.name)}</span>${sub(p,status(p))}</span></span>`
+      :`<button type="button" class="togpick togwho" data-togpick="${esc(p.email)}" aria-pressed="${togPick.has(p.email)}">${av(p.name)}<span class="rowmain"><span class="rowt">${esc(p.name)}</span>${sub(p,p.n?`Trained with you ${p.n} time${p.n===1?'':'s'}`:'First time together')}</span><span class="togtick">${togPick.has(p.email)?TOG_TICK:''}</span></button>`}
+      ${acts(`${p.sent&&p.sent.status==='pending'?`<button type="button" class="linkbtn" data-togwithdraw="${esc(p.sent.id)}">Withdraw invite</button>`:''}<button type="button" class="linkbtn" data-togremove="${esc(p.email)}" aria-label="Remove ${esc(p.name)} as a training partner">Remove</button>`)}</div>`))
+    .concat(P.waiting.map(w=>`<div class="rowitem togrow"><span class="togwho"><span class="togav" aria-hidden="true">…</span><span class="rowmain"><span class="rowt">${esc(w.name)}</span>${sub(w,`Waiting for ${w.name} to accept you as a partner`)}</span></span>${acts(`<button type="button" class="linkbtn" data-togremove="${esc(w.email)}">Withdraw request</button>`)}</div>`));
   const open=acc.filter(p=>!p.sent),picked=open.filter(p=>togPick.has(p.email));
   const retry=togFail.length&&picked.length&&picked.every(p=>togFail.includes(p.email));
   const main=open.length?`<button type="button" class="btn sh-go" id="togSend"${picked.length?'':' disabled'}>${picked.length?esc((retry?'Try ':'Invite ')+togNames(picked.map(p=>p.email))+(retry?' again':'')):'Tick who to invite'}</button>`
@@ -178,8 +185,8 @@ async function togSend(){
   if(!navigator.onLine)return toast('You’re offline. Connect to send the invite');
   btn.disabled=true;btn.textContent='Sending…';
   const workout={title:cleanStr(planDayCount(plan)>1?dayTitle(d.title):plan.name,60),ex:d.ex.slice(0,40).map(cleanPlanEx).filter(Boolean)};
-  const done=[],already=[],failed=[];
-  for(const email of to){const res=await togSb('/rest/v1/together',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({to_email:email,day:todayStr(),plan_id:plan.id,day_key:togCtx.dayKey,workout})});
+  const done=[],already=[],failed=[],pid=new Map(togPartners().accepted.map(p=>[p.email,p.ids[0]]));
+  for(const email of to){const res=await togSb('/rest/v1/together',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({partner_id:pid.get(email),to_email:email,day:todayStr(),plan_id:plan.id,day_key:togCtx.dayKey,workout})});
     const row=res&&res.ok?(await togJson(res))[0]:null;
     if(row&&togId(row.id))done.push({id:togId(row.id),email,planId:plan.id,dayKey:togCtx.dayKey});else if(res&&res.status===409)already.push(email);else failed.push(email);}
   if(done.length){const s=(await idbGet('kv','togSent'))?.v,list=s&&s.day===todayStr()?s.list||[]:[];
@@ -263,10 +270,9 @@ function togNo(id){
     if(res&&res.ok)r.status='declined';else{toast('That didn’t go through. The invite is back');togRepaint();}});
 }
 /* Start together: your own recorder with their exercises, every weight from YOUR last time.
-   The invite is marked 'started' only when you FINISH (togFinish), in the same request that
-   writes your result. Not at the first draft save: a draft is only on this device and can
-   be discarded, so "started" would then be a promise nobody keeps; until you finish, the
-   invite simply stays open (Home hides it while its draft exists, and it runs out at midnight).
+   The invite is marked 'started' as soon as you start (queued if offline), so the sender sees
+   you training and can no longer withdraw it (which would delete the row and lose your result);
+   your result is written when you finish (togFinish).
    Exercise names come from the other person: each is replaced by the catalog's own name when
    there is a match, and kept short otherwise, because they end up in your history and in what
    the coach is told about your training. */
@@ -277,12 +283,13 @@ async function togStart(id){
     const draft=(await idbGet('kv','woDraft'))?.v;
     if(draft){if(!await uiConfirm(`You have an unfinished workout (${dayTitle(draft.title)}). Discard it and start this one?`,{ok:'Discard and start',cancel:'Keep it',danger:true}))return;await idbDel('kv','woDraft');}
     const workouts=await idbGetAll('workouts');
-    const exercises=v.ex.map(e=>{const c=exFind(e.name),name=c?c.name:cleanStr(e.name,60);const h=exerciseHistory(workouts,name),prev=h.length?h[h.length-1].sets:null;
+    const exercises=v.ex.map(e=>{const c=exFind(e.name),name=c?c.name:cleanStr(e.name,60);if(!name||protoName(name))return null;const h=exerciseHistory(workouts,name),prev=h.length?h[h.length-1].sets:null;
       const n=Math.max((e.tgt&&(e.tgt.rounds||e.tgt.sets))||3,prev?prev.length:0);
       return{name,target:e.target,tgt:e.tgt,items:e.items,mode:e.mode||'reps',rest:e.rest,perSide:!!e.perSide,
-        sets:Array.from({length:n},(_,i)=>e.mode==='time'||e.mode==='rounds'?{secs:''}:{weight:prev?(prev[Math.min(i,prev.length-1)]||{}).weight||'':'',reps:''})};});
+        sets:Array.from({length:n},(_,i)=>e.mode==='time'||e.mode==='rounds'?{secs:''}:{weight:prev?(prev[Math.min(i,prev.length-1)]||{}).weight||'':'',reps:''})};}).filter(Boolean);
     const session={id:uid(),date:todayStr(),dayKey:'together',title:v.title,notes:'',ts:Date.now(),planId:'together',together:{ids:[v.id],with:[v.from],role:'to'},exercises};
     await drawSession(session,togLastMap(workouts,session),true);
+    await togQueue([{id:v.id,body:{status:'started'}}]); // the sender sees "Sam is training" (and can no longer withdraw it); the result follows at finish
   }finally{TOG.acting.delete(id);}
 }
 /* ---------- results ---------- */
@@ -299,9 +306,12 @@ function togResult(s){return togCleanResult({sets:sessionSummary(s).sets,prs:(s.
 async function togFinish(session){
   const t=session.together;if(!t||!Array.isArray(t.ids)||!t.ids.length)return;
   const res=togResult(session),jobs=t.ids.map(id=>({id:togId(id),body:t.role==='to'?{status:'started',to_result:res}:{from_result:res}}));
+  await togQueue(jobs);
+  if(((await idbGet('kv','togQueue'))?.v||[]).some(j=>jobs.some(x=>x.id===j.id)))toast(`Saved. Your sets reach ${togNames(t.with)} once you’re back online`);
+}
+async function togQueue(jobs){ // this device only; a newer job for the same invite replaces an older one; retried on the next load
   const q=((await idbGet('kv','togQueue'))?.v||[]).filter(j=>!jobs.some(x=>x.id===j.id));
-  await idbPut('kv',{k:'togQueue',v:[...q,...jobs]}); // this device only; retried on the next load if it can't go now
-  togFlush();
+  await idbPut('kv',{k:'togQueue',v:[...q,...jobs]});await togFlush();
 }
 let togFlushing=null;
 async function togFlush(){
@@ -309,11 +319,13 @@ async function togFlush(){
   togFlushing=(async()=>{try{
     if(!togOn()||!navigator.onLine)return;
     const q=(await idbGet('kv','togQueue'))?.v||[];if(!q.length)return;
-    try{await ensureToken();}catch(e){return;} // no fresh token: keep everything for later
-    const key=j=>j.id+JSON.stringify(j.body),gone=new Set();
-    for(const j of q){let r=null;try{r=await sb('/rest/v1/together?id=eq.'+encodeURIComponent(j.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(j.body)});}catch(e){}
-      if(r&&(r.ok||[400,404,409].includes(r.status)))gone.add(key(j));} // sent, or refused for good (e.g. the invite was declined); 401/403/408/429/5xx retry later
-    const now=(await idbGet('kv','togQueue'))?.v||[];await idbPut('kv',{k:'togQueue',v:now.filter(j=>!gone.has(key(j)))});
+    try{await ensureToken();}catch(e){togSignedOut(e);return;} // no fresh token: keep everything for later
+    const key=j=>j.id+JSON.stringify(j.body),gone=new Set(),tried=new Set();
+    for(const j of q){let r=null,rows=0;try{r=await sb('/rest/v1/together?id=eq.'+encodeURIComponent(j.id),{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(j.body)});rows=r.ok?(await togJson(r)).length:0;}catch(e){}
+      if(r&&((r.ok&&rows)||[400,404,409].includes(r.status)))gone.add(key(j)); // saved (a row came back), or refused for good
+      else if(r&&r.ok&&(j.tries||0)>=9)gone.add(key(j)); // ten times "no row changed": the invite is gone, stop trying
+      else if(r&&r.ok)tried.add(key(j));} // no row changed yet, or 401/403/408/429/5xx: retry later
+    const now=(await idbGet('kv','togQueue'))?.v||[];await idbPut('kv',{k:'togQueue',v:now.filter(j=>!gone.has(key(j))).map(j=>tried.has(key(j))?{...j,tries:(j.tries||0)+1}:j)});
   }finally{togFlushing=null;}})();
   return togFlushing;
 }
@@ -336,7 +348,7 @@ async function renderTogDone(){
   const them=(Array.isArray(rows)?rows:[]).map(r=>{if(!r||typeof r!=='object')return null;const iSent=!!uid&&r.from_user===uid,other=togEmail(iSent?r.to_email:r.from_email);
     return other&&other!==togMe()?{email:other,name:togName(other),declined:r.status==='declined',res:togCleanResult(iSent?r.to_result:r.from_result)}:null;}).filter(Boolean);
   const done=them.filter(p=>p.res),waiting=them.filter(p=>!p.res);
-  const tile=(lab,r)=>`<div class="dtile"><span class="dlab">${esc(lab)}</span><span class="dtile-n">${r.sets} set${r.sets===1?'':'s'}</span><span class="rows">${[`${r.prs} PB${r.prs===1?'':'s'}`,r.mins?`${r.mins} min`:''].filter(Boolean).join(' · ')}</span></div>`;
+  const tile=(lab,r)=>`<div class="dtile"><span class="dlab">${esc(lab)}</span><span class="dtile-n">${r.sets} set${r.sets===1?'':'s'}</span><span class="rows">${[r.prs?`${r.prs} PB${r.prs===1?'':'s'}`:'',r.mins?`${r.mins} min`:''].filter(Boolean).join(' · ')}</span></div>`;
   if(done.length&&!waiting.length)$('#tdSub').textContent=`${sub} · you ${them.length>1?'all':'both'} finished`;
   const notes=rows==null?[`Connect to the internet to see how ${names} did.`]
     :waiting.map(p=>p.declined?`${p.name} couldn’t make it.`:past?`${p.name} didn’t log this workout.`:`Waiting for ${p.name} to finish. Their numbers show here once they do.`);
@@ -368,6 +380,7 @@ function togClick(t){ // synchronous: the rest of the click handler must not be 
   if((b=g('[data-togstart]'))){togStart(b.dataset.togstart);return true;}
   if((b=g('[data-togno]'))){togNo(b.dataset.togno);return true;}
   if(g('[data-togrecheck]')){renderTogDone();return true;}
+  if(g('[data-togsheet]')){togOpenSheet();return true;}
   if((b=g('[data-togdone]'))){if(curView==='history')histScroll=window.scrollY;openTogDone(b.dataset.togdone);return true;}
   if(g('#tdBack')){const to=togDoneFrom&&!['togdone','session','exhist'].includes(togDoneFrom)&&$('#view-'+togDoneFrom)?togDoneFrom:'history',id=togDoneId;go(to);
     if(to==='history')setTimeout(()=>{const r=$(`#histBody [data-togdone="${CSS.escape(id||'')}"]`);if(r)r.focus({preventScroll:true});},150);return true;}

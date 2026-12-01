@@ -34,17 +34,17 @@ function mockFor(email){const uid=U(email);return route=>{const req=route.reques
     if(m==='GET'){const day=(u.searchParams.get('day')||'').replace(/^eq\./,''),ins=(u.searchParams.get('id')||'').match(/^in\.\((.*)\)$/);
       return json(200,together.filter(r=>mine(r)&&(!day||r.day===day)&&(!ins||ins[1].split(',').includes(r.id))).map(r=>pick(r,u.searchParams.get('select'))));}
     if(m==='POST'){const b=req.postDataJSON();const to=String(b.to_email||'').trim().toLowerCase();
-      const p=partners.find(p=>p.status==='accepted'&&p.to_user&&((p.from_user===uid&&p.to_email===to)||(p.to_user===uid&&p.from_email===to)));
+      const p=partners.find(p=>p.id===b.partner_id&&p.status==='accepted'&&p.to_user&&(p.from_user===uid||p.to_user===uid)); // the partnership the sender names, by id
       if(!p)return json(400,{message:'NOT_A_PARTNER'});const other=p.from_user===uid?p.to_user:p.from_user;
       if(together.some(r=>r.from_user===uid&&r.to_user===other&&r.day===b.day))return json(409,{message:'duplicate key'});
-      const row={id:'t'+(++seq),from_user:uid,to_user:other,from_email:email,to_email:to,day:b.day,plan_id:b.plan_id,day_key:b.day_key,workout:b.workout,status:'pending',from_result:null,to_result:null,created_at:new Date().toISOString()};together.push(row);return json(201,[row]);}
+      const row={id:'t'+(++seq),from_user:uid,to_user:other,from_email:email,to_email:p.from_user===uid?p.to_email:p.from_email,day:b.day,plan_id:b.plan_id,day_key:b.day_key,workout:b.workout,status:'pending',from_result:null,to_result:null,created_at:new Date().toISOString()};together.push(row);return json(201,[row]);}
     if(m==='PATCH'){calls.togetherPatch++;if(fail401>0){fail401--;return json(401,{message:'JWT expired'});}
-      const r=together.find(x=>x.id===idEq);const b=req.postDataJSON();if(!r)return json(404,{});
-      if(r.from_user===uid){if(Object.keys(b).some(k=>k!=='from_result'))return json(400,{message:'SENDER_WRITES_ONLY_FROM_RESULT'});r.from_result=b.from_result;return json(204,{});}
+      const r=together.find(x=>x.id===idEq);const b=req.postDataJSON();const back=()=>json(200,[r]);if(!r)return json(200,[]); // PostgREST: no visible row → empty list
+      if(r.from_user===uid){if(Object.keys(b).some(k=>k!=='from_result'))return json(400,{message:'SENDER_WRITES_ONLY_FROM_RESULT'});r.from_result=b.from_result;return back();}
       if(r.to_user===uid){if('from_result'in b)return json(400,{message:'no'});
         if(b.status&&b.status!==r.status&&!(r.status==='pending'&&['started','declined'].includes(b.status)))return json(400,{message:'BAD_STATUS_CHANGE'});
-        if(b.status)r.status=b.status;if('to_result'in b){if(r.status!=='started')return json(400,{message:'RESULT_NEEDS_STARTED'});r.to_result=b.to_result;}return json(204,{});}
-      return json(204,{});}
+        if(b.status)r.status=b.status;if('to_result'in b){if(r.status!=='started')return json(400,{message:'RESULT_NEEDS_STARTED'});r.to_result=b.to_result;}return back();}
+      return json(200,[]);}
     if(m==='DELETE'){const i=together.findIndex(x=>x.id===idEq);if(i>=0&&together[i].from_user===uid&&together[i].status==='pending')together.splice(i,1);return json(204,{});}
   }
   if(path.startsWith('/rest/v1/plan_shares'))return json(200,[]);
@@ -133,6 +133,9 @@ async function logAndFinish(p,kg,reps){ // tick the first exercise's sets, then 
  const home=await q.textContent('#todayTog');
  ok(/Olly invited you to do Day A — Lower \+ Push today/.test(home)&&/7 exercises · you log your own sets/.test(home),'Home invite tile: who (your name for him), which workout, 7 exercises');
  ok(await q.$$eval('#todayTog .togtile',x=>x.length)===3,'at most 3 invite tiles');
+ await q.setViewportSize({width:320,height:700});await wt(200);
+ ok(await q.$$eval('#todayTog .togtile',x=>x.filter(e=>e.offsetParent).length)===1&&/2 more: Mallory invited you to train/.test(await q.$eval('#todayTog .togmorerow',x=>x.offsetParent?x.textContent:'')),'320 px: the first invite in full, the rest as one row');
+ await q.setViewportSize({width:390,height:844});
  ok(await q.$eval('#todayTog .togtile .btn',x=>x.textContent.trim()==='Start together')&&await q.$eval('#todayTog .togtile .btn-quiet',x=>x.textContent.trim()==='Not today'),'"Start together" main, "Not today" quiet');
  ok(/Next workout/.test(await q.textContent('#todayNext'))&&!!(await q.$('#todayNext [data-startday]')),'Home keeps Sam\'s own Next workout tile');
  ok(await q.evaluate(()=>window.__pwn===0&&!document.querySelector('#todayTog img'))&&home.includes('<img'),'hostile title shown as text, nothing runs');
@@ -151,6 +154,7 @@ async function logAndFinish(p,kg,reps){ // tick the first exercise's sets, then 
  ok(['evil1','evil2','evil3'].every(id=>together.find(r=>r.id===id).status==='declined'),'declines are sent when the Undo runs out');
  await q.evaluate(()=>go('train'));await q.waitForSelector('#trainBody .togtile [data-togstart]');
  ok(!!(await q.$('#trainBody .hero2 [data-startday]'))&&/Olly invited you/.test(await q.textContent('#trainBody .togtile')),'Train keeps Sam\'s own hero; the invite is a tile above it');
+ ok(await q.$eval('#trainBody .hero2 [data-startday]',x=>x.classList.contains('btn-quiet'))&&await q.$$eval('#trainBody .btn',x=>x.length)===1&&!(await q.$('#trainBody [data-togopen]')),'while invited: Start together is the only main button; no "Train together" on the hero');
 
  console.log('E. Sam starts together: his own recorder, his own weights');
  await q.evaluate(()=>{window.__draws=0;const d=window.drawSession;window.drawSession=(...a)=>{window.__draws++;return d(...a);};});
@@ -161,7 +165,10 @@ async function logAndFinish(p,kg,reps){ // tick the first exercise's sets, then 
  ok(ses.names.length===7&&ses.names[0]==='Back Squat'&&ses.title==='Day A — Lower + Push','session built from the cleaned exercises (catalog names)');
  ok(ses.w==='100'&&ses.n===4,'prefilled from HIS last Back Squat (100 kg), plan sets kept (4)');
  ok(/with Olly/.test(ses.meta),'recorder header says "with Olly"');
- ok(inv.status==='pending','invite not marked started merely by opening');
+ ok(inv.status==='started'&&!inv.to_result,'starting marks the invite started at once (no result yet)');
+ await p.evaluate(()=>{TOG.at=0;go('train');});await wt(400);await p.click('[data-togopen]');await p.waitForSelector('#togPeople .togrow');
+ ok(/Sammy is training/.test(await p.textContent('#togPeople'))&&!(await p.$('[data-togwithdraw]')),'the sender sees "Sammy is training" and can no longer withdraw it');
+ await p.evaluate(()=>closeModal());
  await q.fill('#view-session .setrow.active input[data-f="weight"]','100');await wt(600);
  await q.click('#sesBack');await q.evaluate(()=>go('today'));await wt(300);
  ok(!(await q.$('#todayTog [data-togstart="'+inv.id+'"]')),'while its unfinished workout exists the invite tile hides');
@@ -169,14 +176,18 @@ async function logAndFinish(p,kg,reps){ // tick the first exercise's sets, then 
  ok(/Last time: 100 kg for 5, 5/.test(await q.textContent('#view-session .sescard')),'resumed: "Last time" is his own Back Squat, not a previous "together" workout');
  await q.evaluate(()=>{window.__et=window.ensureToken;window.ensureToken=async()=>{throw new Error('offline token');};});
  await logAndFinish(q,102.5,5);
- ok(inv.status==='pending'&&await q.evaluate(async()=>(await idbGet('kv','togQueue')).v.length===1),'no fresh token: the result stays queued (nothing sent, nothing dropped)');
+ ok(!inv.to_result&&await q.evaluate(async()=>(await idbGet('kv','togQueue')).v.length===1)&&/once you’re back online/.test(await q.textContent('#toast')),'no fresh token: the result stays queued and he is told');
  await q.evaluate(()=>{window.ensureToken=window.__et;});fail401=1;const before=calls.togetherPatch;
  await q.evaluate(()=>togFlush());
  ok(calls.togetherPatch===before+1&&await q.evaluate(async()=>(await idbGet('kv','togQueue')).v.length===1),'a 401 keeps the job for a retry');
  await q.evaluate(()=>togFlush());
  ok(inv.status==='started'&&inv.to_result&&inv.to_result.sets===4&&inv.to_result.ex[0].sets[0].w===102.5&&inv.to_result.ex[0].sets[0].r===5,'then: status started + his result in one PATCH');
  ok(inv.from_result===null&&await q.evaluate(async()=>!((await idbGet('kv','togQueue')).v.length)),'his app never wrote the owner\'s side; queue empty');
+ await q.evaluate(async()=>{await togQueue([{id:'gone-row',body:{to_result:{sets:1}}}]);});
+ ok(await q.evaluate(async()=>{const j=(await idbGet('kv','togQueue')).v.find(x=>x.id==='gone-row');return j&&j.tries===1;}),'a result PATCH that changes no row stays queued (and is counted)');
+ await q.evaluate(async()=>{await idbPut('kv',{k:'togQueue',v:[]});});
  await q.evaluate(()=>go('train'));await q.waitForSelector('#trainBody [data-togdone]');
+ ok(/You trained with Olly today/.test(await q.textContent('#trainBody .hero2-l')),'Train hero after a together workout: "You trained with Olly today"');
  await q.click('#trainBody [data-togdone]');await q.waitForSelector('#view-togdone:not(.hidden)');await wt(500);
  ok((await q.textContent('#tdTitle'))==='Day A, with Olly'&&/Day A — Lower \+ Push · Today/.test(await q.textContent('#tdSub')),'title "Day A, with Olly", full title in the line under it');
  ok(await q.evaluate(()=>document.activeElement&&document.activeElement.id==='tdTitle'),'the title has focus when it opens');
@@ -207,7 +218,7 @@ async function logAndFinish(p,kg,reps){ // tick the first exercise's sets, then 
  await p.click('#tdBack');await wt(500);
  ok(await p.evaluate(()=>curView==='history'&&!!document.activeElement&&document.activeElement.matches('[data-togdone]')),'Back returns to History with focus on the row');
  await p.evaluate(()=>{TOG.at=0;go('train');});await wt(500);await p.click('[data-togopen]');await p.waitForSelector('#togPeople .togrow');
- {const tp=await p.textContent('#togPeople');ok(/Sammy started/.test(tp),'the sender sees "Sammy started"');}
+ {const tp=await p.textContent('#togPeople');ok(/Sammy finished/.test(tp),'the sender sees "Sammy finished"');}
  await p.evaluate(()=>closeModal());
 
  console.log('G. a hostile result from the other side');
@@ -215,7 +226,7 @@ async function logAndFinish(p,kg,reps){ // tick the first exercise's sets, then 
  await q.evaluate(async()=>{window.__pwn=0;const w=(await idbGetAll('workouts')).find(x=>x.together);openTogDone(w.id);});await q.waitForSelector('#view-togdone .togexrow');await wt(200);
  const tq=await q.textContent('#tdBody');
  ok(await q.evaluate(()=>window.__pwn===0&&!document.querySelector('#tdBody img')),'hostile result rendered as text, nothing runs');
- ok(/999 sets/.test(tq)&&/0 PBs/.test(tq)&&/Olly: 1000 kg × 5/.test(tq)&&!/constructor/.test(tq),'numbers forced into range, prototype-key names dropped');
+ ok(/999 sets/.test(tq)&&!/0 PBs/.test(tq)&&/Olly: 1000 kg × 5/.test(tq)&&!/constructor/.test(tq),'numbers forced into range, prototype-key names dropped');
 
  console.log('H. removing, declined stays declined');
  await p.evaluate(()=>{TOG.at=0;go('train');});await wt(400);await p.click('[data-togopen]');await p.waitForSelector('[data-togremove="sam@x.com"]');
@@ -238,6 +249,8 @@ async function logAndFinish(p,kg,reps){ // tick the first exercise's sets, then 
  ok(await q.$eval('#todayTog',x=>x.innerHTML===''),'offline: no invite tile');
  await q.evaluate(()=>go('train'));await wt(300);ok(!(await q.$('#trainBody [data-togstart]'))&&!(await q.$('#trainBody [data-togopen]')),'offline: no invite tile and no Train together button');
  await B.ctx.setOffline(false);
+ await q.evaluate(()=>{window.ensureToken=async()=>{const e=new Error('signed out');e.signedOut=true;throw e;};return togLoad(true);});await wt(300);
+ ok(await q.evaluate(()=>!document.querySelector('#view-auth').classList.contains('hidden')),'a dead session from a together request returns to the sign-in gate');
  ok(!A.errs.length&&!B.errs.length,'no console errors '+JSON.stringify([...A.errs,...B.errs]));
  await b.close();console.log(`\n${pass} passed, ${fail} failed`);process.exit(fail?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});

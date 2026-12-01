@@ -598,8 +598,8 @@ narrow phone screen.
 - **Train together (2026-12-01, `app/together.js`, `#view-togdone`).** Tables
   `partners` (request by exact sign-in email → accept; answering stamps `to_user`,
   so identity is the ACCOUNT id, never the email claim) and `together` (one row
-  per partner per day, `to_user` derived from an accepted partnership, `plan_id`/
-  `day_key` from the sender) — triggers + RLS in `supabase-schema.sql` stamp the
+  per partner per day, `to_user` derived from the accepted partnership whose id the
+  client sends as `partner_id`, `plan_id`/`day_key` from the sender) — triggers + RLS in `supabase-schema.sql` stamp the
   sender and let each side write only its own result. There is NO user search or
   listing; never add one. Rows from the other person go through
   `togCleanWorkout()` / `togCleanResult()` (built on `cleanPlanEx`/`cleanStr`/
@@ -610,8 +610,11 @@ narrow phone screen.
   Every request goes through `togSb()` (calls `ensureToken()` first). Sessions
   carry `together:{ids, with, role:'from'|'to'}`; the receiver's has
   `planId:'together'` and its "Last time" comes from `togLastMap()`. The invite
-  becomes `started` only in the finish PATCH (`togFinish`, kv `togQueue`; a job is
-  dropped only on 2xx/400/404/409). "Not today" / "Decline" are held for the 8 s
+  becomes `started` when the receiver taps Start together (so the sender can't
+  withdraw it and lose the result); the result follows at finish (`togFinish`).
+  Both go through kv `togQueue`; PATCHes ask for the row back and a job is dropped
+  only when a row came back or on 400/404/409 (after 10 empty answers it gives up);
+  a dead session from `togSb` returns to the sign-in gate. "Not today" / "Decline" are held for the 8 s
   Undo (`togHold`, sent early on tab hide). Partner numbers are only shown, never
   stored.
 

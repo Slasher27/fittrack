@@ -1323,17 +1323,22 @@ body.session-mode .view{padding-bottom:calc(var(--sp-10) + 88px)}
 .togslot:empty{display:none}
 .togtile{display:flex;flex-direction:column;gap:var(--sp-2);border-color:var(--volt)}
 :root[data-theme="light"] .togtile{border-color:var(--brand)}
-#trainBody .togtile{margin-bottom:var(--sp-4)}
 .togl{color:var(--brand)}
 .togt{margin:0;font-size:var(--fs-lg);font-weight:700;line-height:1.3;overflow-wrap:anywhere}
 .togbtns{display:grid;grid-template-columns:1.4fr 1fr;gap:var(--sp-3);margin-top:var(--sp-1)}
 .togbtns .btn,.togbtns .btn-quiet{margin:0;min-height:var(--sp-12);white-space:nowrap}
 @media(max-width:359px){.togbtns{grid-template-columns:1fr}}
-.togask-b{display:flex;gap:var(--sp-2);flex:none}
+.togacts{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-4);padding-left:calc(var(--sp-10) + var(--sp-3))}
+.togwho{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:var(--sp-3)}
+.togpeople .rows,.togtile .rows,#tdBody .rows{overflow-wrap:break-word}
+.togpeople .togmail,.togtile .togmail{overflow-wrap:anywhere}
+.togmorerow{min-height:var(--sp-12)}
+.togslot .togmorerow{display:none}
+@media(max-width:359px){.togslot .togextra{display:none}.togslot .togmorerow{display:flex}}
 .togpeople{display:flex;flex-direction:column;gap:var(--sp-4)}
 .togrow{min-height:calc(var(--sp-12) + var(--sp-4));flex-wrap:wrap;cursor:default}
 .togrow .rowmain{flex:1 1 8rem}
-.togpick{flex:1 1 12rem;display:flex;align-items:center;gap:var(--sp-3);min-height:var(--sp-12);padding:0;background:none;border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.togpick{display:flex;align-items:center;gap:var(--sp-3);min-height:var(--sp-12);padding:0;background:none;border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .togav{flex:none;width:var(--sp-10);height:var(--sp-10);border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--soft);border:1px solid var(--line);font-weight:700;color:var(--ink)}
 .togtick{flex:none;width:calc(var(--sp-6) + var(--sp-1));height:calc(var(--sp-6) + var(--sp-1));border:2px solid var(--edge);border-radius:var(--r-sm);display:flex;align-items:center;justify-content:center}
 .togpick[aria-pressed="true"] .togtick{background:var(--ink);border-color:var(--ink);color:var(--bg)}
