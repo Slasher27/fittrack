@@ -114,6 +114,12 @@ function nextScripted(){return script.length?script.shift():{content:[{type:'tex
  ok(await p.evaluate(async()=>(((await idbGet('kv','coachArchive'))?.v)||[]).length===0),'delete (confirmed) removes the archived chat');
  ok((await p.textContent('.modal')).includes('Nothing here yet'),'empty archive state shown');
  await p.evaluate(()=>closeModal());await wt(200);
+ await p.focus('#coachMore');await p.keyboard.press('Enter');await wt(100);
+ ok(await p.$eval('#coachMenu',m=>!m.classList.contains('hidden')),'the more menu opens from the keyboard');
+ await p.keyboard.press('Escape');await wt(100);
+ ok(await p.$eval('#coachMenu',m=>m.classList.contains('hidden'))&&await p.evaluate(()=>document.activeElement.id==='coachMore'),'Escape closes it and focus returns to the button');
+ await p.click('#coachMore');await p.click('.nav [data-nav="today"]');await wt(200);await p.click('.nav [data-nav="coach"]');await wt(300);
+ ok(await p.$eval('#coachMenu',m=>m.classList.contains('hidden')),'leaving the screen closes the menu');
  // offline-only + own key → direct Anthropic call
  await p.route('https://api.anthropic.com/**',route=>{const body=route.request().postDataJSON();reqs.push({direct:true,body});route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({content:[{type:'text',text:'direct ok'}],stop_reason:'end_turn'})});});
  const ctx2=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});const p2=await require('./dlg')(await ctx2.newPage());

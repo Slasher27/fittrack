@@ -59,7 +59,9 @@ function drawWeightChart(data){
 async function addMeasureModal(editId,date){
   const m=editId?await idbGet('measurements',editId):null;
   const day=m?m.date:date||todayStr();
-  const prev=(await idbGetAll('measurements')).filter(x=>x.weight!=null&&x.date<day&&(!m||x.id!==m.id)).sort((a,b)=>a.date<b.date?1:-1)[0];
+  const allM=await idbGetAll('measurements');
+  const prevFor=d=>allM.filter(x=>x.weight!=null&&x.date<d&&(!m||x.id!==m.id)).sort((a,b)=>a.date<b.date?1:-1)[0];
+  let prev=prevFor(day);
   const v=x=>x==null?'':x;
   const fld=(id,label,val)=>`<label class="sh-fl" for="${id}">${label}<input id="${id}" type="number" step="0.1" inputmode="decimal" value="${v(val)}"></label>`;
   const more=m&&(m.waist||m.chest||m.arm||m.thigh||m.notes);
@@ -73,7 +75,9 @@ async function addMeasureModal(editId,date){
     <button type="button" class="btn sh-go" id="msSave">Save weight</button>`);
   const delta=()=>{const w=parseFloat($('#msW').value),d=prev&&w?Math.round((w-prev.weight)*10)/10:null;
     $('#msDelta').textContent=d==null?'':d===0?'The same as last time':`${Math.abs(d)} kg ${d<0?'less':'more'} than last time`;};
-  $('#msW').addEventListener('input',delta);delta();
+  const label=()=>{$('#msSave').textContent=$('#msW').value?'Save weight':'Save';};
+  $('#msW').addEventListener('input',()=>{delta();label();});delta();label();
+  $('#msDate').addEventListener('change',()=>{prev=prevFor($('#msDate').value||day);const s=$('#modalRoot .sh-h .sh-sub');if(s)s.textContent=prev?`Last time: ${prev.weight} kg on ${niceDate(prev.date)}`:'';delta();});
   setTimeout(()=>{const w=$('#msW');if(w){w.focus();w.select();}},80);
   $('#msW').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#msSave').click();}});
   $('#msSave').onclick=async()=>{const w=$('#msW').value,wa=+$('#msWa').value||null,ch=+$('#msCh').value||null,ar=+$('#msAr').value||null,th=+$('#msTh').value||null,n=$('#msN').value.trim();

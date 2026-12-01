@@ -30,6 +30,7 @@ function go(view){
 
 /* ---------- global events ---------- */
 let menuFrom='today'; // the screen My gym / Exercise library were opened from
+function coachMenu(open){const m=$('#coachMenu'),b=$('#coachMore');if(!m||!b)return;m.classList.toggle('hidden',!open);b.setAttribute('aria-expanded',open?'true':'false');}
 function acctMenu(open){const m=$('#acctMenu'),b=$('#acctBtn');if(!m||!b)return;
   if(open){const inv=$('#acctInvite');if(inv)inv.classList.toggle('hidden',!(window.authSignedIn&&authSignedIn()));} // inviting needs an account
   m.classList.toggle('hidden',!open);b.setAttribute('aria-expanded',open?'true':'false');}
@@ -38,6 +39,7 @@ document.addEventListener('click',async e=>{
   // header account menu: the button toggles it; any other tap closes it (its items fall through to their own handlers)
   if(t.closest('#acctBtn')){acctMenu($('#acctMenu').classList.contains('hidden'));return;}
   if(!$('#acctMenu').classList.contains('hidden'))acctMenu(false);
+  if(!t.closest('#coachMore')&&!$('#coachMenu').classList.contains('hidden'))coachMenu(false);
   if(t.closest('#acctInvite')){inviteModal();return;}
   if(t.closest('[data-addfood]')){foodSeg='library';const i=$('#dtlInput');if(i){i.value='';if(window.dtlGrow)dtlGrow();}const o=$('#dtlOut');if(o)o.innerHTML='';go('food');return;}
   const nav=t.closest('[data-nav]');if(nav){go(nav.dataset.nav);return;}
@@ -123,9 +125,8 @@ document.addEventListener('click',async e=>{
   const cq=t.closest('[data-coachq]');if(cq){go('coach');coachSend(cq.dataset.coachq);return;}
   const cok=t.closest('[data-coachok]');if(cok){coachDecide(cok.dataset.coachok,'accept');return;}
   const cno=t.closest('[data-coachno]');if(cno){coachDecide(cno.dataset.coachno,'decline');return;}
-  if(t.closest('#coachMore')){const m=$('#coachMenu'),open=m.classList.contains('hidden');m.classList.toggle('hidden',!open);t.closest('#coachMore').setAttribute('aria-expanded',open);return;}
-  if(!$('#coachMenu').classList.contains('hidden')){$('#coachMenu').classList.add('hidden');$('#coachMore').setAttribute('aria-expanded','false');}
-  if(t.closest('[data-coachsignin]')){settingsModal();return;}
+  if(t.closest('#coachMore')){coachMenu($('#coachMenu').classList.contains('hidden'));return;}
+  if(t.closest('[data-coachsignin]')){if(window.appShowAuth)appShowAuth();else settingsModal();return;}
   if(t.closest('#coachNewBtn')){coachNewChat();return;}
   if(t.closest('#coachPastBtn')){coachArchiveModal();return;}
   const ad=t.closest('[data-arcdel]');if(ad){coachArchiveDelete(ad.dataset.arcdel);return;}
@@ -175,6 +176,7 @@ $('#aiQ').addEventListener('keydown',e=>{if(e.key==='Enter')askPlan();});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&$('#modalRoot').children.length){closeModal();return;}
   if(e.key==='Escape'&&!$('#acctMenu').classList.contains('hidden')){acctMenu(false);$('#acctBtn').focus();return;}
+  if(e.key==='Escape'&&!$('#coachMenu').classList.contains('hidden')){coachMenu(false);$('#coachMore').focus();return;}
   // activate clickable rows (role="button" divs) with Enter/Space
   if((e.key==='Enter'||e.key===' ')&&e.target instanceof Element&&e.target.matches('div[role="button"]')){e.preventDefault();e.target.click();}
 });

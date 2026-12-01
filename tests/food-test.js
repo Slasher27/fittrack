@@ -49,6 +49,7 @@ const reqs=[];let script=[];
  ok((await p.textContent('#view-food')).includes('Beef curry')&&await p.$('[data-editrecipe]'),'recipe listed under My foods with edit');
  await p.click(`[data-logfood="${rec.id}"]`,{force:true});await p.waitForSelector('#mServ');
  ok(await p.$eval('#mServ',i=>i.value==='100'),'log sheet asks for grams');
+ await wt(150);ok(await p.evaluate(()=>document.activeElement&&document.activeElement.id==='mServ'),'the amount field has focus when the sheet opens');
  await p.fill('#mServ','220');await p.click('#mSave');await wt(300);
  const e=await p.evaluate(()=>idbGetAll('log').then(a=>a.find(x=>x.name==='Beef curry')));
  ok(e&&Math.abs(e.kcal-Math.round(rec.kcal*2.2))<=2&&/220 g/.test(e.serving||'')||e&&Math.abs(e.servings-2.2)<0.01,'220 g of the recipe logged: '+JSON.stringify({kcal:e&&e.kcal,servings:e&&e.servings}));

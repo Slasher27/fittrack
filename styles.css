@@ -939,3 +939,9 @@ button.coachrow{width:100%;text-align:left;background:none;border-left:0;border-
 .chatbar .btn-quiet{min-height:48px;padding:0 var(--sp-5);width:auto;flex:none}
 @media (max-width:359.9px){.sh-mealbtns{grid-template-columns:1fr 1fr}}
 .tool-acts .btn,.tool-acts .btn-quiet{padding:0 var(--sp-2);white-space:nowrap}
+
+/* after the sheets/Coach review */
+html:has(#view-coach:not(.hidden)){scroll-padding-top:170px;scroll-padding-bottom:160px} /* focus never lands under the pinned header, chat box or menu */
+.sh-mealbtns.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sh-mealbtns.three button{font-size:var(--fs-caption)}
+.coachrow .iconbtn{background:none;border-color:transparent;color:var(--muted)}

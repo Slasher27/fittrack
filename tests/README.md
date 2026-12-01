@@ -25,7 +25,7 @@ Then run any suite with `node tests/<name>.js` (exit code 0 = green).
 | coach-test.js | coach chat, tools, preview/accept/discard, transports, orphan-tool_use healing, new chat + archive | 48 |
 | onboard-test.js | onboarding, deterministic targets, AI plan generation + validation | 33 |
 | share-test.js | invites, sign-up gate, plan sharing, kit adaptation | 21 |
-| food-test.js | describe-to-log, recipes, offline fallback, the "+" tray, Home rows | 29 |
+| food-test.js | describe-to-log, recipes, offline fallback, the "+" tray, Home rows | 30 |
 | stage7-test.js | nav collapse, weekly review, metering, photo cloud sync | 22 |
 | mealplan-test.js | update_meal_plan tool, food reuse/creation, mic buttons | 14 |
 | planui-test.js | Train and plan screens through the real buttons; no-write-on-open, stored-plan rendering, kit swaps, activities, History, account menu | 40 |

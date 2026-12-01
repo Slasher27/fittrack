@@ -42,6 +42,8 @@ async function fresh(b){const ctx=await b.newContext({viewport:{width:390,height
  ok(await p.evaluate(()=>idbGet('kv','lastReview').then(v=>!!v&&!!v.v)),'review recorded for this week');
  ok(await p.evaluate(()=>idbGet('kv','reviews').then(v=>v.v.length===1&&/Focus/.test(v.v[0].text))),'review text archived');
  await p.evaluate(()=>renderCoachTab());await wt(300);ok(!(await p.$('#coachTop [data-review]')),'review card gone until next week');
+ await p.evaluate(async()=>{await idbDel('kv','lastReview');await renderCoachTab();});await wt(300);
+ ok(await p.evaluate(()=>CHAT.length>0)&&await p.$eval('#coachTop [data-review]',b=>!b.closest('details')),'while chatting, a due review stays in sight (not folded away)');
  console.log('C. usage metering');
  await p.evaluate(()=>settingsModal());await p.waitForSelector('#sbUsage');await wt(300);
  const ut=await p.textContent('#sbUsage');ok(/2 requests/.test(ut)&&/28k tokens/.test(ut)&&/\$0\.\d\d/.test(ut),'usage line: '+ut);

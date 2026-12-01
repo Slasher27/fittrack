@@ -174,7 +174,8 @@ function shMeals(id,cur){return `<fieldset class="sh-meals"><legend>Meal</legend
 function shWireMeals(onPick){const m=$('#modalRoot .modal');if(!m)return;m.addEventListener('click',e=>{const b=e.target.closest('[data-shmeal]');if(!b)return;
   m.querySelectorAll('[data-shmeal]').forEach(x=>x.setAttribute('aria-pressed',x===b));const h=b.closest('.sh-meals').querySelector('input[type=hidden]');h.value=b.dataset.shmeal;if(onPick)onPick(b.dataset.shmeal);});}
 function shResult(m){return `<b>${rnd(m.kcal)} kcal</b><span>${rnd(m.protein)} g protein · ${rnd(m.carbs)} g carbs · ${rnd(m.fat)} g fat</span>`;}
-function countWord(serving){return String(serving||'').replace(/^[\d.½¼]+\s*/,'');}
+function countWord(serving){return String(serving||'').replace(/^[\d.½¼]+\s*/,'').replace(/\s*\(.*\)\s*$/,'');} // "1 scoop (30 g)" → "scoop"
+function shFocus(id){setTimeout(()=>{const i=$('#'+id);if(i){i.focus();try{i.select();}catch(e){}}},80);}
 
 async function logFoodModal(foodId){
   const f=await idbGet('foods',foodId);if(!f)return;
@@ -196,7 +197,7 @@ async function logFoodModal(foodId){
   const servings=()=>{const v=parseFloat($('#mServ').value)||0;return wt?v/base:v;};
   const upd=()=>{$('#mCalc').innerHTML=shResult(scale(f,servings()));};
   shWireMeals(k=>{meal=k;$('#mSave').textContent=goLabel();});
-  $('#mServ').addEventListener('input',upd);upd();
+  $('#mServ').addEventListener('input',upd);upd();shFocus('mServ');
   $('#mServ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#mSave').click();}});
   $('#mSave').onclick=async()=>{const s=servings();if(s<=0){toast(wt?'Enter an amount above 0':'Enter how many');return;}const m=scale(f,s);
     if(toTray){FOODTRAY=FOODTRAY.filter(t=>t.foodId!==f.id);FOODTRAY.push({foodId:f.id,name:f.name,serving:f.serving,servings:s,kcal:m.kcal,protein:m.protein,carbs:m.carbs,fat:m.fat});closeModal();renderFood();return;}
@@ -246,7 +247,8 @@ async function editLogModal(id){
   const elServings=()=>{const v=parseFloat($('#elServ').value)||0;return eu?v/eu.base:v;};
   const upd=()=>{const s=elServings();$('#elCalc').innerHTML=shResult({kcal:unit.kcal*s,protein:unit.protein*s,carbs:unit.carbs*s,fat:unit.fat*s});};
   shWireMeals();
-  $('#elServ').addEventListener('input',upd);upd();
+  $('#elServ').addEventListener('input',upd);upd();shFocus('elServ');
+  $('#elServ').addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();$('#elSave').click();}});
   $('#elMove').onclick=()=>{$('#elDateWrap').classList.remove('hidden');$('#elMove').classList.add('hidden');$('#elDate').focus();};
   $('#elSave').onclick=async()=>{
     const s=elServings();if(s<=0)return toast(eu?'Amount must be above 0':'Enter how many');
@@ -262,7 +264,7 @@ function addFoodModal(){
   const fld=(id,label,ph)=>`<label class="sh-fl" for="${id}">${label}<input id="${id}" type="number" inputmode="decimal" min="0"${ph?` placeholder="${ph}"`:''}></label>`;
   openModal(`${shHead('New food')}
     <label class="sh-fl" for="cfName">Name<input id="cfName" autocomplete="off" value="${esc(typed.length<40?typed:'')}"></label>
-    <fieldset class="sh-meals"><legend>The numbers on the label are</legend><div class="sh-mealbtns two"><button type="button" data-cfmode="100" aria-pressed="true">Per 100 g</button><button type="button" data-cfmode="item" aria-pressed="false">Per item</button></div></fieldset>
+    <fieldset class="sh-meals"><legend>The numbers on the label are</legend><div class="sh-mealbtns three"><button type="button" data-cfmode="100" aria-pressed="true">Per 100 g</button><button type="button" data-cfmode="100ml" aria-pressed="false">Per 100 ml</button><button type="button" data-cfmode="item" aria-pressed="false">Per item</button></div></fieldset>
     <label class="sh-fl hidden" for="cfServ" id="cfServWrap">One item is<input id="cfServ" autocomplete="off" placeholder="e.g. 1 bar (60 g)"></label>
     <div class="sh-grid">${fld('cfKcal','Calories')}${fld('cfP','Protein (g)')}${fld('cfC','Carbs (g)')}${fld('cfF','Fat (g)')}</div>
     <button type="button" class="btn sh-go" id="cfSave">Save food</button>`);
@@ -271,7 +273,7 @@ function addFoodModal(){
     $$('#modalRoot [data-cfmode]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#cfServWrap').classList.toggle('hidden',mode!=='item');if(mode==='item')$('#cfServ').focus();});
   if(!$('#cfName').value)setTimeout(()=>{const n=$('#cfName');if(n)n.focus();},80);
   $('#cfSave').onclick=async()=>{const name=$('#cfName').value.trim();if(!name){toast('Enter a name');$('#cfName').focus();return;}
-    const serving=mode==='100'?'100 g':($('#cfServ').value.trim()||'1 serving');
+    const serving=mode==='100'?'100 g':mode==='100ml'?'100 ml':($('#cfServ').value.trim()||'1 serving');
     await idbPut('foods',{id:uid(),name,group:'My foods',serving,
       kcal:+$('#cfKcal').value||0,protein:+$('#cfP').value||0,carbs:+$('#cfC').value||0,fat:+$('#cfF').value||0,custom:true});
     closeModal();toast(`Saved ${name}`);foodSeg='mine';renderFood();};

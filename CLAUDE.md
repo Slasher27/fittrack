@@ -548,6 +548,14 @@ narrow phone screen.
   `#pTxt/#cTxt/#fTxt` that tests use. Food's search box is `#dtlInput` (it is
   also the describe text for `#dtlGo` "Check macros"); `#foodSearch` is gone.
   The "+" tray (`FOODTRAY`, `renderFoodBar`) logs to `curDate`.
+- **Sheets and Coach rebuilt (2026-12-01).** New sheets use the helpers in
+  `app/food.js`: `shHead(title, sub)` (title + close), `shAmount(id, label,
+  value, unit)` (the one big field), `shMeals(id, current)` + `shWireMeals()`
+  (four meal buttons writing a hidden input with that id), `shResult(macros)`.
+  The amount sheet logs to `curDate` (no date field). The Coach's New chat /
+  Past chats live in the ⋯ menu (`#coachMore` → `#coachMenu`); the chat box
+  (`#coachForm`) is hidden when `coachAvailable()` is false, and
+  `saveSettings()` repaints the Coach so a newly added key shows it.
 - **Data from another user is never trusted**: a shared plan goes through
   `cleanSharedPlan()` (`app/share.js`) before it is shown or stored.
 
