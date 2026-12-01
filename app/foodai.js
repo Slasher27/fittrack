@@ -24,7 +24,7 @@ async function describeToLog(text){
   const box=$('#dtlOut');if(!box)return;
   if(!coachAvailable()){ // offline / no coach: local search instead
     foodSeg='library';if(curView!=='food')go('food');renderFood();toast(navigator.onLine?'Sign in to estimate macros. Showing your foods that match':'Offline: showing your foods that match');return;} // the box already holds the text and filters the list
-  box.innerHTML='<div class="msg ai thinking" style="max-width:none">Working out the macros…</div>';
+  box.innerHTML='<p class="dtl-wait" role="status">Working out the macros…</p>';
   try{
     const mine=(await idbGetAll('foods')).filter(f=>f.custom).map(f=>{const p=foodPer100(f);return p?`${f.name} (per 100 g: ${rnd(p.kcal)} kcal, P${rnd(p.protein)} C${rnd(p.carbs)} F${rnd(p.fat)})`:`${f.name} (${f.serving}: ${rnd(f.kcal)} kcal, P${rnd(f.protein)})`;});
     window.__myFoods=mine;
@@ -32,25 +32,29 @@ async function describeToLog(text){
     const use=(res.content||[]).find(b=>b.type==='tool_use');if(!use||!use.input||!use.input.items||!use.input.items.length)throw new Error('Couldn’t read that — try naming the foods more plainly.');
     dtlState={meal:use.input.meal||'snack',note:use.input.note||'',items:use.input.items.map(i=>({name:i.name,grams:i.grams?+i.grams:null,kcal:rnd(i.kcal),protein:rnd(i.protein),carbs:rnd(i.carbs),fat:rnd(i.fat),confidence:i.confidence||'medium',save:false}))};
     renderDtl();
-  }catch(e){box.innerHTML=`<div class="msg ai err" style="max-width:none">⚠️ ${esc(e.message)}</div>`;}
+  }catch(e){box.innerHTML=`<p class="dtl-err" role="alert">${esc(e.message)}</p>`;}
 }
 function renderDtl(){
   const box=$('#dtlOut');if(!box||!dtlState)return;const s=dtlState;
   const tot=s.items.reduce((t,i)=>({kcal:t.kcal+i.kcal,protein:t.protein+i.protein,carbs:t.carbs+i.carbs,fat:t.fat+i.fat}),{kcal:0,protein:0,carbs:0,fat:0});
-  box.innerHTML=`<div class="card dtl"><div class="row between"><b>${rnd(tot.kcal)} kcal · P ${rnd(tot.protein)} · C ${rnd(tot.carbs)} · F ${rnd(tot.fat)}</b>
-      <select id="dtlMeal" aria-label="Meal">${['breakfast','lunch','snack','dinner'].map(m=>`<option value="${m}"${m===s.meal?' selected':''}>${m}</option>`).join('')}</select></div>
-    ${s.note?`<div class="xs muted" style="margin-top:4px">${esc(s.note)}</div>`:''}
-    <div style="margin-top:6px">${s.items.map((i,ix)=>`<div class="entry dtlrow"><div style="flex:1"><div class="n">${esc(i.name)}${i.grams?` <span class="xs muted">${i.grams} g</span>`:''}${i.confidence==='low'?' <span class="badge">rough</span>':''}</div>
-      <div class="s"><input type="number" inputmode="numeric" value="${i.kcal}" data-dtlk="${ix}" aria-label="kcal" style="width:64px;padding:4px 6px"> kcal · P <input type="number" inputmode="numeric" value="${i.protein}" data-dtlp="${ix}" aria-label="protein g" style="width:50px;padding:4px 6px"> · C ${i.carbs} · F ${i.fat}</div>
-      <label class="xs muted" style="display:inline-flex;align-items:center;gap:4px;margin-top:2px"><input type="checkbox" data-dtlsave="${ix}" ${i.save?'checked':''} style="width:auto">save as a food</label></div>
-      <button class="pillbtn" data-dtlrm="${ix}" aria-label="Remove">✕</button></div>`).join('')}</div>
-    <div class="btnrow" style="margin-top:10px"><button class="btn" id="dtlLog">Log it</button><button class="btn ghost" id="dtlNo">Discard</button></div>
-    <div class="xs muted" style="margin-top:6px">Estimates — good enough beats perfect. Edit a number if you know better.</div></div>`;
-  box.querySelectorAll('[data-dtlk]').forEach(el=>el.oninput=()=>{s.items[+el.dataset.dtlk].kcal=+el.value||0;});
-  box.querySelectorAll('[data-dtlp]').forEach(el=>el.oninput=()=>{s.items[+el.dataset.dtlp].protein=+el.value||0;});
+  // same steps as before, in the rebuilt look: totals, one row per item (kcal and protein editable, save as a food),
+  // the four meal buttons, one main button
+  box.innerHTML=`<section class="dtl" aria-label="Estimated macros">
+    <div class="sh-res" id="dtlTot" aria-live="polite">${shResult(tot)}</div>
+    ${s.note?`<p class="dtl-note">${esc(s.note)}</p>`:''}
+    <div class="rowlist">${s.items.map((i,ix)=>`<div class="rowitem dtlrow"><div class="rowmain"><span class="rowt">${esc(i.name)}${i.grams?` · ${rnd(i.grams)} g`:''}${i.confidence==='low'?' <span class="exh-pb">rough</span>':''}</span>
+      <div class="dtlnums"><label class="dtlf">kcal<input type="number" inputmode="numeric" min="0" value="${i.kcal}" data-dtlk="${ix}"></label><label class="dtlf">Protein (g)<input type="number" inputmode="numeric" min="0" value="${i.protein}" data-dtlp="${ix}"></label></div>
+      <label class="checkrow dtlsave"><input type="checkbox" data-dtlsave="${ix}" ${i.save?'checked':''}>Save as one of my foods</label></div>
+      <button type="button" class="iconbtn" data-dtlrm="${ix}" aria-label="Remove ${esc(i.name)}"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button></div>`).join('')}</div>
+    ${shMeals('dtlMeal',s.meal)}
+    <button type="button" class="btn sh-go" id="dtlLog">Log it</button>
+    <div class="sh-links"><span class="dtl-note">Estimates. Change a number if you know better.</span><button type="button" class="linkbtn" id="dtlNo">Discard</button></div></section>`;
+  const retot=()=>{const t=s.items.reduce((t,i)=>({kcal:t.kcal+i.kcal,protein:t.protein+i.protein,carbs:t.carbs+i.carbs,fat:t.fat+i.fat}),{kcal:0,protein:0,carbs:0,fat:0});$('#dtlTot').innerHTML=shResult(t);};
+  box.querySelector('.sh-meals').addEventListener('click',e=>{const b=e.target.closest('[data-shmeal]');if(!b)return;s.meal=b.dataset.shmeal;$('#dtlMeal').value=s.meal;box.querySelectorAll('[data-shmeal]').forEach(x=>x.setAttribute('aria-pressed',x===b));});
+  box.querySelectorAll('[data-dtlk]').forEach(el=>el.oninput=()=>{s.items[+el.dataset.dtlk].kcal=+el.value||0;retot();});
+  box.querySelectorAll('[data-dtlp]').forEach(el=>el.oninput=()=>{s.items[+el.dataset.dtlp].protein=+el.value||0;retot();});
   box.querySelectorAll('[data-dtlsave]').forEach(el=>el.onchange=()=>{s.items[+el.dataset.dtlsave].save=el.checked;});
   box.querySelectorAll('[data-dtlrm]').forEach(el=>el.onclick=()=>{s.items.splice(+el.dataset.dtlrm,1);if(!s.items.length){dtlState=null;box.innerHTML='';}else renderDtl();});
-  $('#dtlMeal').onchange=e=>{s.meal=e.target.value;};
   $('#dtlNo').onclick=()=>{dtlState=null;box.innerHTML='';};
   $('#dtlLog').onclick=async()=>{
     const date=curDate||todayStr();let n=0;
