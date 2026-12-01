@@ -186,11 +186,16 @@ function renderAdaptCard(targetSel){
     <ul>${aff.map(a=>`<li><b>${esc(a.ex.name)}</b> <span class="muted">(${esc(planDayCount(PROG)>1?dayName(PROG.days[a.dayKey].title)+', ':'')}needs ${esc(a.missing.join(', '))})</span>${a.alt?` → <b>${esc(a.alt.name)}</b>`:' → no fitting alternative found'}</li>`).join('')}</ul>
     <div class="kitwarn-b"><button type="button" class="btn-quiet" data-adaptapply ${aff.some(a=>a.alt)?'':'disabled'}>Apply swaps</button><button type="button" class="btn-quiet" data-adaptcoach>Ask the coach</button>${open?'':`<button type="button" class="btn-quiet" id="kitGym">Open My gym</button>`}</div></details>`;
 }
+function swapExTo(e,alt){ // one exercise becomes another: sets and rest kept; side and reps/seconds follow the new one (My gym + ready-made plans)
+  e.name=alt.name;e.perSide=!!alt.unilateral;delete e.type;
+  if(alt.metric==='time'&&e.mode!=='time'){e.mode='time';e.tgt={sets:(e.tgt&&e.tgt.sets)||3,secs:40};}
+  else if(alt.metric!=='time'&&e.mode==='time'){e.mode='reps';e.tgt={sets:(e.tgt&&e.tgt.sets)||3,reps:{min:8,max:12}};}
+  e.target=targetLabel(e.tgt,e.perSide?sideWord(alt):false);}
 async function applyAdaptSwaps(){
   const aff=planAffected().filter(a=>a.alt);if(!aff.length)return;
   const lines=aff.map(a=>`${a.ex.name} → ${a.alt.name}`);
   if(!await uiConfirm(`Swap ${aff.length} exercise${aff.length>1?'s':''} for what your gym can do?\n\n${lines.join('\n')}\n\nSets, reps and rest are kept.`,{ok:'Swap exercises'}))return;
-  for(const a of aff){const e=PROG.days[a.dayKey].ex[a.idx];e.name=a.alt.name;e.perSide=a.alt.unilateral;if(a.alt.metric==='time'&&e.mode==='reps'){e.mode='time';e.tgt={sets:e.tgt?.sets||8,secs:40};}e.target=targetLabel(e.tgt,e.perSide?sideWord(a.alt):false);}
+  for(const a of aff)swapExTo(PROG.days[a.dayKey].ex[a.idx],a.alt);
   await saveProgram();toast('Plan adapted to your kit');
   renderAdaptCard('#gymAdapt');planRefresh();if(curView==='gym'){const h=$('#gymAdapt .scr-h');if(h){h.tabIndex=-1;h.focus();}} // whichever plan screen is open repaints from the stored plan
 }

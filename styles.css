@@ -1367,3 +1367,5 @@ body.session-mode .view{padding-bottom:calc(var(--sp-10) + 88px)}
 .readyfrom{font-weight:500;color:var(--muted)}
 .readywarn{color:var(--c-ink)}
 .readydays{display:flex;flex-direction:column;gap:var(--sp-2)}
+.readywarn svg{vertical-align:-3px}
+.sh-links:has([data-planempty]){flex-wrap:wrap;gap:0 var(--sp-4)}

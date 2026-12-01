@@ -20,7 +20,7 @@ function go(view){
   $$('.view').forEach(v=>v.classList.add('hidden'));
   const v=$('#view-'+view);v.classList.remove('hidden');
   v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter');
-  const tab={planview:'train',dayedit:'train',history:'train',session:'train',exhist:'train',togdone:'train',body:'today',photos:'today'}[view]||view; // sub-screens keep their tab lit
+  const tab={planview:'train',dayedit:'train',history:'train',session:'train',exhist:'train',togdone:'train',ready:'train',body:'today',photos:'today'}[view]||view; // sub-screens keep their tab lit
   $$('.nav button').forEach(b=>{const on=b.dataset.nav===tab;b.classList.toggle('on',on);
     if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   window.scrollTo(0,0);
@@ -121,7 +121,7 @@ document.addEventListener('click',async e=>{
   if(t.closest('[data-planempty]')){closeModal();planNew();return;}
   if(t.closest('[data-planaskcoach]')){closeModal();go('coach');setTimeout(()=>{const i=$('#coachInput');if(i&&i.offsetParent!==null){i.value='Build me a new training plan for my goal and my gym.';i.focus();}else toast(navigator.onLine?'Sign in to ask the coach':'The coach needs an internet connection');},60);return;}
   {const rd=t.closest('[data-readyplan]');if(rd){readyOpen=rd.dataset.readyplan;closeModal();go('ready');return;}}
-  if(t.closest('#readyBack')){readyOpen=null;go('train');readyModal();return;}
+  if(t.closest('#readyBack')){readyOpen=null;go('train');const pn=$('#plNew');if(pn)pn.focus({preventScroll:true});readyModal();return;}
   if(t.closest('#readyAdd')){readyAdd();return;}
   if(t.closest('#pvBack')){go('train');return;}
   if(t.closest('#deBack')){deBack();return;}

@@ -285,12 +285,12 @@ async function activityRefresh(){if(curView==='train')await renderTrainStart();i
    A short list anyone can start from. Adding one makes YOUR copy (source 'ready'), fitted to your gym:
    an exercise your kit can't do is swapped for the closest one it can (same idea as My gym's "Swap"). */
 const READY_PLANS=[
- {id:'barbell',name:'Full body, barbell',freq:'3 days a week',mins:60,desc:'Three full-body days built on the squat, bench press, deadlift and overhead press. The programme the app was built around.'},
+ {id:'barbell',name:'Full body, barbell',freq:'3 days a week',mins:60,desc:'Three full-body days built on the squat, bench press, deadlift and overhead press.'},
  {id:'dumbbell',name:'Full body, dumbbells',freq:'3 days a week',mins:45,desc:'Three full-body days with dumbbells and a bench. Good for a home gym.',days:{
    A:['Day A',[['DB Goblet Squat','3 × 10–12',90],['DB Bench Press','3 × 8–10',90],['DB Row','3 × 10',75],['DB Romanian Deadlift','3 × 10',90],['DB Shoulder Press','3 × 10',75],['Plank','3 × 40s',45]]],
    B:['Day B',[['DB Split Squat','3 × 10',75],['Incline DB Press','3 × 10',90],['DB Row','3 × 12',75],['Glute Bridge','3 × 12',60],['DB Curl','3 × 12',60],['Triceps Kickback','3 × 12',60]]],
    C:['Day C',[['DB Squat','3 × 10',90],['DB Floor Press','3 × 10',90],['DB Romanian Deadlift','3 × 12',90],['Incline Rear-delt Fly','3 × 15',60],['DB Shrug','3 × 12',60],['Dead Bug','3 × 10',45]]]}},
- {id:'upperlower',name:'Upper and lower',freq:'4 days a week',mins:50,desc:'Four days a week: two upper body, two lower body. Good for building strength once full body feels easy.',days:{
+ {id:'upperlower',name:'Upper and lower',freq:'4 days a week',mins:50,desc:'Two upper-body and two lower-body days. Good for building strength once full body feels easy.',days:{
    A:['Upper A',[['Bench Press','4 × 6–8',120],['Barbell Row','4 × 8–10',90],['Overhead Press','3 × 8–10',90],['Lat Pulldown','3 × 10–12',75],['DB Curl','3 × 10–12',60]]],
    B:['Lower A',[['Back Squat','4 × 5',150],['Romanian Deadlift','3 × 8–10',90],['DB Split Squat','3 × 10',75],['Calf Raise','3 × 15',45],['Hanging Leg Raise','3 × 10–15',60]]],
    C:['Upper B',[['Overhead Press','4 × 6–8',120],['Incline DB Press','3 × 8–10',90],['Pull-ups','3 × 6–10',90],['DB Row','3 × 10',75],['Triceps Pushdown','3 × 12',60]]],
@@ -303,49 +303,63 @@ const READY_PLANS=[
    A:['Mobility and core',[['World’s Greatest Stretch','2 × 5',30],['90/90 Hip Switch','2 × 8',30],['Couch Stretch','2 × 40s',30],['Thoracic Rotation (open book)','2 × 8',30],['Cat–Cow','2 × 10',30],['Dead Bug','3 × 10',45],['Side Plank','3 × 20s',45],['Bird Dog','2 × 10',30]]]}},
 ];
 let readyOpen=null;
+// ticked only when this would be their first plan of their own, and never for a rest-day plan
+function readyMainDefault(rp){return rp.id!=='mobility'&&!PLANS.some(p=>p.source&&p.source!=='seed'&&!/^plan-(default|legacy)$/.test(p.id));}
 // a ready-made plan's days, fitted to your gym: [{key,title,ex:[…]}], plus the swaps made and anything still missing
 function readyBuild(rp){
-  const src=rp.days?Object.entries(rp.days).map(([k,[title,list]])=>({key:k,title,ex:list.map(([name,target,rest])=>({name,target,rest,...(/\d+\s*s$/.test(target)?{mode:'time'}:{})}))}))
-    :Object.entries(DEFAULT_PROGRAM.days).map(([k,d])=>({key:k,title:d.title,ex:JSON.parse(JSON.stringify(d.ex))}));
+  const src=rp.days?Object.entries(rp.days).map(([k,[title,list]])=>({key:k,title,ex:list.map(([name,target,rest])=>{const e={name,target,rest,...(/\d+\s*s$/.test(target)?{mode:'time'}:{})};normalizeTarget(e);return e;})})) // fresh copies, so normalising here is safe
+    :Object.entries(DEFAULT_PROGRAM.days).map(([k,d])=>({key:k,title:dayTitle(d.title),ex:JSON.parse(JSON.stringify(d.ex))}));
   const swaps=[],missing=[];let needsKit=false;
-  for(const d of src)for(const e of d.ex){const c=exFind(e.name);if(!c||e.mode==='rounds')continue;
-    if((c.equipment||[]).some(t=>t!=='none'))needsKit=true;
-    if(exAvailable(c))continue;
-    const alt=exAlternatives(c,8).find(exAvailable);
-    if(alt){swaps.push({from:exDisplay(c.name),to:exDisplay(alt.name),kit:exMissing(c)});e.swappedFrom=c.name;e.name=alt.name;}else missing.push(exDisplay(c.name));}
-  return{days:src,swaps,missing,needsKit};
+  for(const d of src){const used=new Set(d.ex.map(e=>exIdOf(e.name))); // a day never gets the same exercise twice
+    for(const e of d.ex){const c=exFind(e.name);if(!c||e.mode==='rounds')continue;
+      if((c.equipment||[]).some(t=>t!=='none'))needsKit=true;
+      if(exAvailable(c))continue;
+      const alt=exAlternatives(c,16).filter(a=>exAvailable(a)&&!used.has(a.id)&&!READY_HARD.test(a.name)).sort((a,b)=>((b.pattern===c.pattern)-(a.pattern===c.pattern))*2+((b.metric===c.metric)-(a.metric===c.metric)))[0]; // same movement, then same kind (reps/seconds); never an advanced move
+      if(alt){swaps.push({from:exDisplay(c.name),to:exDisplay(alt.name),kit:exMissing(c)});e.swappedFrom=c.name;swapExTo(e,alt);used.add(alt.id);
+        if(/^bw/.test(alt.loadType||'')&&e.tgt&&e.tgt.reps&&e.tgt.reps.max<8){e.tgt.reps={min:10,max:15};e.target=targetLabel(e.tgt,e.perSide?sideWord(alt):false);}} // bodyweight: higher reps than a barbell 5 × 5
+      else{missing.push(exDisplay(c.name));e.needs=exMissing(c);}}}
+  const seen=new Set();
+  const total=src.reduce((n,d)=>n+d.ex.length,0),needKit=[...new Set(src.flatMap(d=>d.ex.flatMap(e=>e.needs||[])))];
+  return{days:src,swaps:swaps.filter(x=>{const k=x.from+'>'+x.to;return !seen.has(k)&&seen.add(k);}),swapCount:swaps.length,missing:[...new Set(missing)],missingCount:missing.length,needKit,total,needsKit};
 }
+const READY_HARD=/handstand|archer|pistol|shrimp|nordic|dragon|crow|skin the cat|sissy|planche|muscle-up|one-arm/i; // never swapped in for a beginner
+const kitWords=ks=>gymListL([...new Set(ks)].map(k=>(typeof KIT_PLAIN!=='undefined'&&KIT_PLAIN[k])||k.replace(/-/g,' ')));
 function readyFitText(b){
-  if(b.missing.length)return{t:`Needs kit you don’t have for ${gymListL(b.missing)}`,warn:true};
-  if(b.swaps.length){const kit=[...new Set(b.swaps.flatMap(x=>x.kit))].map(k=>(typeof KIT_PLAIN!=='undefined'&&KIT_PLAIN[k])||k);return{t:`${b.swaps.length} exercise${b.swaps.length===1?' needs':'s need'} ${gymListL(kit)} · swapped for you`,warn:true};}
-  return{t:b.needsKit?'Your gym can do all of it':'Nothing needed',warn:false};
+  const n=b.swapCount,m=b.missingCount,parts=[];
+  if(m)parts.push(`Needs ${kitWords(b.needKit)} for ${m} exercise${m===1?'':'s'}`);
+  if(n)parts.push(`${n} swapped for you`);
+  if(!parts.length)return{t:b.needsKit?'Your gym can do all of it':'Nothing needed',warn:false,score:0};
+  return{t:parts.join(' · ')+((n+m)*2>b.total?'. Most of it doesn’t suit your gym':''),warn:true,score:n+m*3};
 }
 function readyModal(){
   const CHEV='<span class="chev" aria-hidden="true">›</span>';
   openModal(`${shHead('New plan','Start from a ready-made plan. You get your own copy to change.')}
-    <div class="rowlist">${READY_PLANS.map(rp=>{const f=readyFitText(readyBuild(rp));
-      return `<button type="button" class="rowitem strow rowtap" data-readyplan="${rp.id}"><span class="rowmain"><span class="rowt">${esc(rp.name)}</span><span class="rows">${esc(rp.freq)} · about ${rp.mins} min</span><span class="rows${f.warn?' readywarn':''}">${esc(f.t)}</span></span>${CHEV}</button>`;}).join('')}</div>
-    <div class="sh-links"><button type="button" class="linkbtn" data-planempty>Start an empty plan</button><button type="button" class="linkbtn" data-planaskcoach>Ask the coach to build one</button></div>`);
+    <div class="rowlist">${READY_PLANS.map(rp=>({rp,f:readyFitText(readyBuild(rp))})).map((x,i,a)=>({...x,best:a.every(y=>y.f.score>=x.f.score)&&a.some(y=>y.f.score>x.f.score)})).map(({rp,f,best})=>{const have=PLANS.some(p=>p.readyId===rp.id);
+      return `<button type="button" class="rowitem strow rowtap" data-readyplan="${rp.id}"><span class="rowmain"><span class="rowt">${esc(rp.name)}${best?' <span class="tagpill">Best fit for your gym</span>':''}</span><span class="rows">${esc(rp.freq)} · about ${rp.mins} min${have?' · you have this one':''}</span><span class="rows${f.warn?' readywarn':''}">${f.warn?'<svg class="ic-s" aria-hidden="true"><use href="#i-alert"/></svg> ':''}${esc(f.t)}</span></span>${CHEV}</button>`;}).join('')}</div>
+    <div class="sh-links"><button type="button" class="linkbtn" data-planempty>Start an empty plan</button>${coachAvailable()?`<button type="button" class="linkbtn" data-planaskcoach>Ask the coach to build one</button>`:''}</div>`);
 }
 function renderReady(){
   const rp=READY_PLANS.find(x=>x.id===readyOpen),root=$('#readyBody');if(!rp||!root)return;
   const b=readyBuild(rp);
-  const exRow=e=>`<div class="rowitem readyex"><span class="rowmain"><span class="rowt">${esc(exDisplay(e.name))}${e.swappedFrom?` <span class="readyfrom">· instead of ${esc(exDisplay(e.swappedFrom))}</span>`:''}</span><span class="rows">${esc(e.target)}${e.rest?` · rest ${esc(restLabel(e.rest))}`:''}</span></span></div>`;
-  const day=(d,i)=>i===0?`<section><h3 class="exh-h">${esc(dayName(d.title))}</h3><div class="rowlist">${d.ex.map(exRow).join('')}</div></section>`
+  const exRow=e=>`<div class="rowitem readyex"><span class="rowmain"><span class="rowt">${esc(exDisplay(e.name))}${e.swappedFrom?` <span class="readyfrom">· instead of ${esc(exDisplay(e.swappedFrom))}</span>`:''}${e.needs?` <span class="readywarn">· needs ${esc(kitWords(e.needs))}</span>`:''}</span><span class="rows">${esc(exTargetText(e))}${e.rest?` · rest ${esc(restLabel(e.rest))}`:''}</span></span></div>`;
+  const day=(d,i)=>i===0?`<section>${b.days.length>1?`<h3 class="exh-h">${esc(dayName(d.title))}</h3>`:''}<div class="rowlist">${d.ex.map(exRow).join('')}</div></section>`
     :foodFold(esc(dayName(d.title)),`${d.ex.length} exercises`,`<div class="rowlist">${d.ex.map(exRow).join('')}</div>`);
   root.innerHTML=`<h2 class="notes-h" id="readyH" tabindex="-1">${esc(rp.name)}</h2>
-    <p class="ms-lead">${esc(rp.desc)}</p><p class="ms-empty">${esc(rp.freq)} · about ${rp.mins} min a session</p>
-    ${b.swaps.length||b.missing.length?`<div class="note-box"><svg class="ic-s" aria-hidden="true"><use href="#i-info"/></svg><div><b>${b.missing.length?'Some kit is missing':'Fitted to your gym'}</b><span>${b.swaps.map(x=>`${esc(x.from)} becomes ${esc(x.to)}`).join('. ')}${b.swaps.length?'. ':''}${b.missing.length?`Your gym can’t do ${esc(gymListL(b.missing))} yet: change My gym, or swap them after adding.`:''}</span></div></div>`:''}
+    <p class="ms-lead">${esc(rp.desc)} ${esc(rp.freq)}, about ${rp.mins} minutes.</p>
+    ${b.swaps.length||b.missing.length?`<div class="note-box"><svg class="ic-s" aria-hidden="true"><use href="#i-info"/></svg><div><b>${b.missing.length?'Some kit is missing':'Fitted to your gym'}</b><span>${b.swaps.length&&b.swaps.length<=3?b.swaps.map(x=>`${esc(x.from)} becomes ${esc(x.to)}`).join('. ')+'. ':b.swaps.length?`${b.swapCount} exercises swapped for ones your gym can do, marked below. `:''}${b.missing.length?`${b.missingCount} need${b.missingCount===1?'s':''} ${esc(kitWords(b.needKit))}: add it in My gym, or swap them after adding.`:''}</span></div></div>`:''}
     <div class="readydays">${b.days.map(day).join('')}</div>
-    <label class="checkrow"><input type="checkbox" id="readyMain" checked>Make it my main plan</label>
+    ${PLANS.some(p=>p.readyId===rp.id)?`<p class="ms-empty">You already have this plan. Adding it again makes a second copy.</p>`:''}
+    <label class="checkrow"><input type="checkbox" id="readyMain"${readyMainDefault(rp)?' checked':''}>Make it my main plan</label>
     <button type="button" class="btn sh-go" id="readyAdd">Add to my plans</button>
     <p class="ms-empty">Your copy is yours: change any exercise, sets or days after adding it.</p>`;
 }
 async function readyAdd(){
   const rp=READY_PLANS.find(x=>x.id===readyOpen);if(!rp)return;const btn=$('#readyAdd');if(btn.disabled)return;btn.disabled=true;
+  try{
   const b=readyBuild(rp),main=$('#readyMain').checked,days={};
   for(const d of b.days){for(const e of d.ex){delete e.swappedFrom;normalizeTarget(e);}days[d.key]={title:d.title,ex:d.ex};}
-  const p={id:'plan-'+uid(),name:rp.name,description:rp.desc,days,schedule:{},source:'ready',readyId:rp.id,createdAt:Date.now()};
+  const n=PLANS.filter(x=>x.readyId===rp.id).length,p={id:'plan-'+uid(),name:n?`${rp.name} (${n+1})`:rp.name,description:rp.desc,days,schedule:{},source:'ready',readyId:rp.id,createdAt:Date.now()};
   await idbPut('plans',p);await loadProgram();if(main)await setActivePlan(p.id);
-  readyOpen=null;go('train');toast(main?`Now following ${rp.name}`:`Added ${rp.name} to your plans`);
+  readyOpen=null;await go('train');toast(main?`Now following ${p.name}`:`Added ${p.name} to your plans`);setTimeout(()=>{const r=$(`#plList [data-plan="${p.id}"]`);if(r)r.focus();},150);
+  }catch(e){btn.disabled=false;toast('That didn’t save. Try again');}
 }

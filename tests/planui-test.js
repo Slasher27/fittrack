@@ -158,7 +158,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  const rtxt=await p.textContent('#readyBody');
  ok(/Upper and lower/.test(rtxt)&&/Upper A/.test(rtxt),'a ready-made plan opens with its first day');
  const rn0=await p.evaluate(()=>PLANS.length);
- await p.click('#readyAdd');await wt(500);
+ ok(!(await p.$eval('#readyMain',c=>c.checked)),'"Make it my main plan" is not pre-ticked when you already have plans of your own');await p.check('#readyMain');await p.click('#readyAdd');await wt(500);
  const added=await p.evaluate(()=>{const pl=PLANS.find(x=>x.source==='ready'&&x.readyId==='upperlower');return pl&&{n:Object.keys(pl.days).length,main:PROG.id===pl.id,names:Object.values(pl.days).flatMap(d=>d.ex.map(e=>e.name)),avail:Object.values(pl.days).flatMap(d=>d.ex).every(e=>{const c=exFind(e.name);return !c||exAvailable(c);}),tgt:Object.values(pl.days).every(d=>d.ex.every(e=>e.tgt))};});
  ok(added&&added.n===4&&added.main&&added.tgt,'Add to my plans makes my own 4-day copy, set as main, with structured targets');
  ok(added&&added.avail,'every exercise in my copy is one my gym can do (swapped where needed): '+(added&&added.names.join(', ')));

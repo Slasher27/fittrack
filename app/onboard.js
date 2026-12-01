@@ -235,8 +235,8 @@ function renderGenerate(){
     ${on?'':'<div id="obGenOut" aria-live="polite"></div>'}
     <div class="obgo obplan"><h2 class="scr-h">Now, a training plan</h2>
       ${on?`<details class="sh-more"><summary><span><span class="sh-mt">Add a note for the coach</span><span class="sh-sub">Optional, e.g. keep workouts short</span></span><svg class="ic-s" aria-hidden="true"><use href="#i-next"/></svg></summary><label class="sh-fl" for="obNote">Note<input id="obNote" autocomplete="off" placeholder="e.g. keep sessions under 45 min; I love kettlebells"></label></details>
-      <button type="button" class="btn" id="obGen">Make my plan with the coach</button><div id="obGenOut" aria-live="polite"></div><button type="button" class="btn-quiet" id="obDefault">Use the starter plan</button><p class="scr-note">The starter plan: 3 full-body workouts a week, matched to your equipment.</p>`
-      :`<button type="button" class="btn" id="obDefault">Use the starter plan</button><p class="scr-note">3 full-body workouts a week, matched to your equipment. ${navigator.onLine?'Sign in from the account menu and the coach can make a plan just for you.':'The coach needs an internet connection: ask it later from the Coach screen.'}</p>`}</div>`;
+      <button type="button" class="btn" id="obGen">Make my plan with the coach</button><div id="obGenOut" aria-live="polite"></div><button type="button" class="btn-quiet" id="obDefault">Choose a ready-made plan</button><p class="scr-note">Five plans for different kit and time, each fitted to your equipment.</p>`
+      :`<button type="button" class="btn" id="obDefault">Choose a ready-made plan</button><p class="scr-note">Five plans for different kit and time, each fitted to your equipment. ${navigator.onLine?'Sign in from the account menu and the coach can make a plan just for you.':'The coach needs an internet connection: ask it later from the Coach screen.'}</p>`}</div>`;
   if(on)$('#obGen').onclick=()=>generatePlan(($('#obNote')||{value:''}).value.trim());
   $('#obDefault').onclick=async()=>{await adoptDefaultPlan();};
   window.scrollTo(0,0);requestAnimationFrame(()=>{const h=$('#obBody .obtitle');if(h)h.focus({preventScroll:true});});
@@ -246,11 +246,11 @@ async function adoptDefaultPlan(){
   if(!PLANS.length){await loadProgram();}
   // the starter plan is the owner's barbell plan: swap what this person's kit can't do (sets, reps and rest kept)
   const aff=(typeof planAffected==='function'?planAffected():[]).filter(a=>a.alt);
-  for(const a of aff){const e=PROG.days[a.dayKey].ex[a.idx];e.name=a.alt.name;e.perSide=a.alt.unilateral;if(a.alt.metric==='time'&&e.mode==='reps'){e.mode='time';e.tgt={sets:e.tgt?.sets||8,secs:40};}e.target=targetLabel(e.tgt,e.perSide?sideWord(e.name):false);}
+  for(const a of aff)swapExTo(PROG.days[a.dayKey].ex[a.idx],a.alt);
   if(aff.length)await saveProgram();
-  toast(aff.length?`Using the starter plan, with ${aff.length} exercise${aff.length>1?'s':''} swapped for your equipment`:'Using the starter plan. Ask the coach to tailor it any time');finishToApp();
+  finishToApp('train');readyModal(); // a fitted plan is in place either way; they pick from the ready-made list
 }
-function finishToApp(){OB.gen=null;document.body.classList.remove('ob-mode');go('coach');renderCoachTab();setTimeout(()=>{if(typeof checkPlanShares==='function')checkPlanShares();},600);}
+function finishToApp(view){OB.gen=null;document.body.classList.remove('ob-mode');go(view||'coach');renderCoachTab();setTimeout(()=>{if(typeof checkPlanShares==='function')checkPlanShares();},600);}
 async function generatePlan(note){
   const out=$('#obGenOut'),token=OB.genToken=uid(),gb=$('#obGen');gb.disabled=true;gb.textContent='Making your plan\u2026';
   out.innerHTML='<p class="scr-note">This takes 20 to 60 seconds. <button type="button" class="linkbtn" id="obGenStop">Stop</button></p>';
@@ -266,7 +266,7 @@ async function generatePlan(note){
     const v=validateGeneratedPlan(use.input);
     OB.gen=v;if(still())renderPlanPreview(v);
   }catch(e){if(still()){const busy=/overload|529|503|rate|429|timeout|fetch|network/i.test(e.message);
-      out.innerHTML=`<p class="scr-note err" tabindex="-1">${busy?'The coach is busy right now.':'The coach couldn\u2019t make a plan this time.'} Try again, or use the starter plan and ask the coach later.</p>`;
+      out.innerHTML=`<p class="scr-note err" tabindex="-1">${busy?'The coach is busy right now.':'The coach couldn\u2019t make a plan this time.'} Try again, or choose a ready-made plan and ask the coach later.</p>`;
       for(const s of ['#obGen','#obDefault','#obBody [data-obresback]']){const b=$(s);if(b)b.disabled=false;}gb.textContent='Try again';out.querySelector('p').focus();}}
   finally{if(OB.genToken===token)OB.genBusy=false;}
 }
