@@ -1052,3 +1052,16 @@ button.strow{width:100%;text-align:left;background:none;border-left:0;border-rig
 #erYes:not(:disabled){background:var(--danger);border-color:var(--danger);color:#1A0806}
 :root[data-theme="light"] #erYes:not(:disabled){color:#fff}
 #erYes:disabled{opacity:.45}
+
+/* after the Settings reviews */
+html{scroll-padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + var(--sp-4))} /* a focused control never sits under the bottom menu */
+html:has(.view:not(.hidden) .scrbar:not(:empty)){scroll-padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 104px)}
+@media (max-height:740px){#view-targets .scrbar{position:static}} /* short phones: the Save bar sits after the fields instead of over them */
+.stswitch::before{inset:-8px -6px}
+.stswitch[aria-disabled="true"]{opacity:.4;cursor:default}
+button.strow{border-bottom:1px solid var(--line)}
+.rowlist>button.strow:last-child{border-bottom:0}
+.stemail{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.stend .linkbtn{margin-left:calc(var(--sp-1) * -1)}
+.sh-amt.small .sh-unit{font-size:var(--fs-caption);color:var(--muted)}
+.dlg .btnrow .btn-quiet{min-height:48px;width:100%}

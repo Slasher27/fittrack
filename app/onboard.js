@@ -185,7 +185,7 @@ async function finishOnboarding(){
   await saveSettings();
   await saveProfile(d);
   $('#calTarget').textContent=SET.targets.kcal;
-  if(OB.editing){toast('Profile saved');go('coach');
+  if(OB.editing){toast('Profile saved');go(OB.from||'coach');
     if(await confirmAsync('Your profile changed. Ask the coach to check whether your plan should change?'))coachOpenWith('My profile just changed — please review whether my plan or targets should change, and propose updates.');
     return;}
   renderGenerate();

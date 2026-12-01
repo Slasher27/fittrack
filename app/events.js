@@ -122,7 +122,7 @@ document.addEventListener('click',async e=>{
   const oc=t.closest('[data-obchip]');if(oc){obChip(oc.dataset.obchip,oc.dataset.val);return;}
   if(t.closest('[data-obnext]')){obNext();return;}
   if(t.closest('[data-obprev]')){obCollect();OB.step=Math.max(0,OB.step-1);renderOnboard();requestAnimationFrame(()=>{const h=$('#obBody .obtitle');if(h)h.focus({preventScroll:true});});return;}
-  if(t.closest('[data-obcancel]')){if(!OB.editing&&!PROFILE){SET.setupLater=true;saveSettings();}go(PROFILE?'coach':'today');return;}
+  if(t.closest('[data-obcancel]')){if(!OB.editing&&!PROFILE){SET.setupLater=true;saveSettings();}go(OB.from||(PROFILE?'coach':'today'));return;}
   if(t.closest('[data-obresback]')){if(OB.genBusy)return;renderOnboard();requestAnimationFrame(()=>{const h=$('#obBody .obtitle');if(h)h.focus({preventScroll:true});});return;}
   if(t.closest('[data-obtargets]')){renderGenerate();return;}
   const ok2=t.closest('[data-obkit]');if(ok2){obKit(ok2.dataset.obkit);return;}

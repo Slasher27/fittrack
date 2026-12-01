@@ -564,6 +564,12 @@ narrow phone screen.
   sign up a new person must leave setup (`[data-obcancel]`) before using the menu.
   Fields the new UI no longer shows (goal body fat, timeframe, weekdays, review
   day) are kept in the profile, never cleared.
+- **Settings rebuilt (2026-12-01).** `settingsModal()` keeps its name but opens the
+  `#view-settings` screen (`renderSettings`, `settingsFrom` for Back, `settingsFocus` for
+  the row to refocus); targets live on `#view-targets` (`renderTargets`). A sync never
+  repaints `settings`, `targets`, `onboard` or `session` (app/main.js). Backups now
+  include `plans` and custom `exercises`. Custom dialogs without `#dlgMsg` are skipped
+  by tests/dlg.js; drive them directly.
 - **Data from another user is never trusted**: a shared plan goes through
   `cleanSharedPlan()` (`app/share.js`) before it is shown or stored.
 

@@ -85,7 +85,7 @@ const PLAN={planName:'Recomp 3-day',description:'Full body, Mon/Wed/Fri',targets
  await p.click('#stProfile');await wt(200);ok(await p.evaluate(()=>curView==='onboard'&&OB.editing&&document.querySelector('#ob_age').value==='45'),'edit mode prefilled');
  for(let i=0;i<6;i++){await p.click('[data-obnext]');await wt(120);}
  await wt(300);ok(await p.evaluate(()=>SET.targets.kcal===2111),'saving a profile without changing size, activity or goal keeps your targets');
- await wt(10);ok(await p.evaluate(()=>curView==='coach'),'saving an edited profile returns to Coach');
+ await wt(10);ok(await p.evaluate(()=>curView==='settings'),'saving a profile edited from Settings returns to Settings');
  console.log('E. existing device with data is not forced through onboarding');
  const ctx2=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});const p2=await require('./dlg')(await ctx2.newPage());
  await p2.route('**/app/config.js',r=>r.fulfill({contentType:'application/javascript',body:`export const CONFIG={supabaseUrl:'',supabaseKey:''};`}));

@@ -148,6 +148,7 @@ let modalBack=null; // what had focus before the sheet opened
 function openModal(html){const r=$('#modalRoot');
   if(!r.children.length)modalBack=document.activeElement;
   r.innerHTML=`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`;
+  {const h=r.querySelector('.modal h3');if(h){h.id=h.id||'sheetTitle';r.querySelector('.modal').setAttribute('aria-labelledby',h.id);}} // the sheet is named by its title
   r.querySelector('.modal-bg').addEventListener('click',e=>{if(e.target.classList.contains('modal-bg'))closeModal();});
   r.querySelectorAll('.x').forEach(b=>b.setAttribute('aria-label','Close'));
   document.body.style.overflow='hidden'; // lock background scroll while the sheet is open
