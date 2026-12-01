@@ -126,7 +126,13 @@ What it creates: a `partners` table (requests and who accepted) and a
 person finishes, a short summary of their own sets). The database itself
 stamps who sent each row, only lets you invite someone who accepted you, and
 only lets each person write their own side. There is no way to search or list
-other users.
+other users. A partnership is tied to the *account* that accepted it, not to
+the email address.
+
+**Strongly recommended with Train together:** Supabase → Authentication →
+Sign In / Providers → Email → turn on **Confirm email** and **Secure email
+change**. Without them anyone can sign up (or switch their account) to an
+address they don't own and receive partner requests sent to that address.
 
 ## Notes
 

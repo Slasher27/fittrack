@@ -16,7 +16,8 @@ async function loadExercises(){
 }
 function exFind(name){ // by id first (v2 records), then name, then alias
   if(!name)return null;
-  return EXBYID[name]||EXBYNAME[exKey(name)]||null;
+  const k=exKey(name); // own keys only: a name like 'constructor' must not find Object's own properties
+  return (Object.hasOwn(EXBYID,name)?EXBYID[name]:null)||(Object.hasOwn(EXBYNAME,k)?EXBYNAME[k]:null);
 }
 /* Plans are entities (store `plans`, synced): the coach's plan, plans shared with you,
    plans you built. Exactly one is active (kv `activePlan`, synced). PROG points at the

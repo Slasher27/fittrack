@@ -16,7 +16,7 @@ function sesPlanRowHtml(ex,ei,si){return `<div class="setrow plan" data-si="${si
 // what a past workout looks like, to tell whether Back has anything to save (re-opening a set and saving it unchanged is not a change)
 function sesSig(s){return JSON.stringify([s.date,(s.notes||'').trim(),s.exercises.map(e=>[e.name,e.sets.map(x=>[String(x.weight??''),String(x.reps??''),String(x.secs??''),String(x.rest??''),!!x.done])])]);}
 async function drawSession(session,lastMap,drafting){
-  wakeOn();SESDONE=null;lastMap=lastMap||{};
+  wakeOn();SESDONE=null;lastMap=lastMap||Object.create(null);
   restHide(); // a rest from an earlier workout never shows on this one
   const workouts=await idbGetAll('workouts');
   // sessions saved before modes existed: pull mode/rest/items from today's program
@@ -53,7 +53,7 @@ function sesActiveSet(ei){ // the set that has the input fields: the one being e
 function sesMetaText(){
   const{session,drafting}=SES,n=session.exercises.length;
   const mins=drafting&&session.ts&&session.date===todayStr()?Math.max(0,Math.round((Date.now()-session.ts)/60000)):null;
-  return (n?`Exercise ${Math.min(SES.cur+1,n)} of ${n}`:'No exercises yet')+(mins!=null&&mins>=1&&mins<600?` · ${mins} min`:'')+(drafting?'':` · ${niceDate(session.date)}`);
+  return (n?`Exercise ${Math.min(SES.cur+1,n)} of ${n}`:'No exercises yet')+(mins!=null&&mins>=1&&mins<600?` · ${mins} min`:'')+(session.together?` · with ${togNames(session.together.with)}`:'')+(drafting?'':` · ${niceDate(session.date)}`);
 }
 function phFor(ex,si){ // what last time suggests for this set (shown as the plan; used when a field is left empty)
   const prev=((SES.lastMap&&SES.lastMap[ex.name])||[])[si]||{};
@@ -422,7 +422,7 @@ async function openWorkout(id){const w=await idbGet('workouts',id);if(!w)return 
   if(SES&&SES.drafting&&(curView==='session'||curView==='exhist')){toast('Finish or leave your current workout first');return;} // never swap out a live workout
   if(SES&&!SES.drafting&&SES.session.id!==id&&SES.isChanged&&SES.isChanged()){toast('Save or discard your changes to this workout first');return;} // nor unsaved corrections to a past one
   if(curView==='exhist')exhistKeep=exhistFrom; // Back from this workout returns to the history, which keeps its own way back
-  sesFrom=curView==='session'?'history':curView;const all=(await idbGetAll('workouts')).filter(x=>!isActivity(x)&&x.dayKey===w.dayKey&&(!x.planId||!w.planId||x.planId===w.planId)&&x.date<w.date).sort((a,b)=>a.date<b.date?1:-1);const lastMap={};if(all[0])all[0].exercises.forEach(e=>lastMap[e.name]=e.sets);drawSession(w,lastMap,false);}
+  sesFrom=curView==='session'?'history':curView;const all=(await idbGetAll('workouts')).filter(x=>!isActivity(x)&&x.dayKey===w.dayKey&&(!x.planId||!w.planId||x.planId===w.planId)&&x.date<w.date).sort((a,b)=>a.date<b.date?1:-1);const lastMap=w.together?togLastMap(await idbGetAll('workouts'),w):Object.create(null);if(!w.together&&all[0])all[0].exercises.forEach(e=>lastMap[e.name]=e.sets);drawSession(w,lastMap,false);}
 // Screen wake lock: keep the phone awake while a session is open.
 // The OS releases the lock whenever the tab is hidden, so re-acquire on return.
 let wakeLock=null,wantWake=false;

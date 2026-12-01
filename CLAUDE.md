@@ -596,18 +596,24 @@ narrow phone screen.
 - **Data from another user is never trusted**: a shared plan goes through
   `cleanSharedPlan()` (`app/share.js`) before it is shown or stored.
 - **Train together (2026-12-01, `app/together.js`, `#view-togdone`).** Tables
-  `partners` (request by exact sign-in email → accept) and `together` (one row
-  per invite, today only) — triggers in `supabase-schema.sql` stamp the sender
-  and email, allow invites only between accepted partners and let each side write
-  only its own result. There is NO user search or listing; never add one. Rows
-  from the other person go through `togCleanWorkout()` / `togCleanResult()`
-  (built on `cleanPlanEx`/`cleanStr`/`cleanNum`) and a partner is named only by
-  the part of their server-stamped email before the @. Sessions carry
-  `together:{ids, with, role:'from'|'to'}`; the receiver's session has
-  `planId:'together'` (it never advances their plan). The invite becomes
-  `started` only in the finish PATCH (`togFinish`, queued in kv `togQueue` when
-  offline); kv `togSent` (device-local) lets `togAttach()` in `startSession`
-  link the sender's workout. Partner numbers are only shown, never stored.
+  `partners` (request by exact sign-in email → accept; answering stamps `to_user`,
+  so identity is the ACCOUNT id, never the email claim) and `together` (one row
+  per partner per day, `to_user` derived from an accepted partnership, `plan_id`/
+  `day_key` from the sender) — triggers + RLS in `supabase-schema.sql` stamp the
+  sender and let each side write only its own result. There is NO user search or
+  listing; never add one. Rows from the other person go through
+  `togCleanWorkout()` / `togCleanResult()` (built on `cleanPlanEx`/`cleanStr`/
+  `cleanNum`); names that are Object.prototype keys (`constructor`, `__proto__`…)
+  are dropped by `protoName()` (share.js) and `exFind` only reads own keys — keep
+  maps keyed by exercise name as `Object.create(null)`. A partner's name is what
+  YOU typed (kv `partnerNames`, synced) or their stamped email before the @.
+  Every request goes through `togSb()` (calls `ensureToken()` first). Sessions
+  carry `together:{ids, with, role:'from'|'to'}`; the receiver's has
+  `planId:'together'` and its "Last time" comes from `togLastMap()`. The invite
+  becomes `started` only in the finish PATCH (`togFinish`, kv `togQueue`; a job is
+  dropped only on 2xx/400/404/409). "Not today" / "Decline" are held for the 8 s
+  Undo (`togHold`, sent early on tab hide). Partner numbers are only shown, never
+  stored.
 
 - **Plans and workouts (2026-11-30, `app/plans.js`).** A plan's workouts are
   a **sequence, not weekdays**: `nextWorkout(workouts, plan)` is the workout
