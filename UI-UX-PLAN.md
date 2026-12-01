@@ -38,8 +38,30 @@
 >    text; tabs Foods / Meal plan / My foods; "You often have at <meal>"; "+"
 >    puts a food in a tray, pinned bar "Add to <meal>" logs them all for the
 >    day being viewed.
-> 5. [ ] Sheets and dialogs (sentence case, one button style), My gym, library.
-> 6. [ ] Coach, Settings.
+> 5. [ ] Sheets: these clash most, because the rebuilt flows open them. One amount sheet
+>    (one big amount field, live "297 kcal · 56 g protein", meal from context, one
+>    "Add" button, date only when not today), weigh-in = one weight field focused +
+>    "More measurements" disclosure, new food = name + per 100 g / per item + four
+>    labelled fields, the meal builder as plain rows. Spell out protein/carbs/fat
+>    (no "31P 0C 3.6F"); labels tied to inputs (`for`).
+> 6. [ ] Coach: 33 px title, progress + insights as plain rows with sprite icons
+>    (no emoji), one filled button, a "Sign in" row instead of the input when
+>    unavailable; the Home coach pill becomes a plain row and doesn't nag in the morning.
+> 7. [ ] Onboarding (first screen family members see): real words on options,
+>    tick + outline for selected, hide the menu, 44 px chips, kit as Home/Gym/Both.
+> 8. [ ] Settings as a full screen of plain rows (Targets / Account / Appearance /
+>    Backup, save on change; drop "Mon/Wed/Fri" wording); Weight (one number +
+>    chart + "Weigh in", history rows); My gym (44 px targets, sentence-case
+>    title); library (search first, filters behind one button, first 30 + more);
+>    Coaching notes (title matches the menu; hide owner-only text for others).
+> Smaller items from the 2026-12-01 UX review still open: Food list A–Z within
+> groups + a first-run "common foods" block; merge the two olive oils; one
+> "New…" button near the top of Food instead of three at the bottom; Meal plan
+> tab opens at today; Home eaten list grouped by meal with subtotals; a
+> week-at-a-glance row on Home; recorder: move "Remove this set" away from
+> "Set done", keep only target + last time above the fields, no "est. 1RM" /
+> "AMRAP" jargon, one label each for Finish/Save; contrast of the amber kit
+> warning and History's volt number in light theme.
 >
 > **Parked, NOT deployable as is** (local branch `feat/train-together`): train
 > together with any registered user + people search. Review found the invite
@@ -53,7 +75,7 @@
 > a new plan from chat or edit a non-main plan. Coach prompts still mention
 > weekdays.
 >
-> Regression battery: **`tests/`** (14 Playwright suites, ~470 checks — see
+> Regression battery: **`tests/`** (14 Playwright suites, ~500 checks — see
 > `tests/README.md`), all green. `tests/planui-test.js` drives Train and the
 > plan screens through the real buttons. Serve with
 > `python -m http.server 8099`; bump the SW `CACHE` on every shipped change.
@@ -103,6 +125,7 @@ Older batches and the session log up to 2026-08-21 are in
 
 | Date | Session summary |
 |---|---|
+| 2026-12-01 | **Rebuild, part 2: workout recorder, Home, Food.** Recorder (one exercise open, two big fields, ± 2.5 kg, one "Set N done", Enter = done, rest bar that counts up once over, "Start N s" clock for intervals, Finish drops never-done sets after asking, past workouts open as done sets). Home (calories left, one "Add food", plain rows). Food (one box that searches and describes, "+" tray with one "Add to <meal>" button). Two independent reviews (correctness; usability across the app). Fixed from them: double taps logged foods twice, added tray items twice and ticked two sets; a partial workout shrank the exercise next time; weight "Change" created a duplicate weigh-in; Food gave no sign it was logging to another day, and saving an old workout moved Home to that date; a deleted food stuck in the tray; the interval clock could mark the wrong interval; weight carry-forward flattened ramps; Back asked to save unchanged workouts (dialog now has "Keep editing"); Enter in the Food box spent an AI request on a plain search; wrong "Offline" message; amount sheet ignored the last amount and bypassed the tray; remove from Home now has Undo; "3 eggs" instead of "3 × 1 egg"; dead CSS removed. The usability review's findings for the not-yet-rebuilt screens are the plan for stages 5–8 above. A third review checked the fixes. Tests: food 29, train3 77. SW → `fittrack-v37`. |
 | 2026-11-30 (cont. 3) | **Rebuild, part 1: Train + plans + History.** After the owner said the app was still cluttered and that features had been bolted on, work stopped and a six-screen design was drawn and approved (artifact link in the status block). Train and the plan screens were then REPLACED: old Train (day list, week card, kit card, recent sessions), the plan-list sheet, the old plan screen and the workout-editor screen are gone. Three independent reviews (correctness, design/usability, regressions/tests) ran before deploy; fixed from them: leaving or starting from a day screen re-stamped the plan and could overwrite newer synced changes (the day screen now always paints the STORED plan and leaving never writes); "Apply swaps" on a one-day main plan was silently undone; removing a day's last exercise reordered the plan on Undo (now refused for multi-day plans); one-day plans logged workouts under a stale name; a frozen rest banner leaked into later sessions; dismissing the unfinished-workout dialog resumed the old workout (now "Keep it" does nothing); picker had nothing to browse (type chips, "+" rows that stay ticked); mobility drills got strength defaults; toasts covered the main button; My gym / library Back always went to Train; nav tab not lit on sub-screens; light-theme contrast; History lost its scroll position. `tests/planui-test.js` added (40 checks through real buttons); `tests/dlg.js` now lets the first handler answer. Also shipped earlier the same day: shared plans are rebuilt from known fields (`cleanSharedPlan`) after a review found a script-injection path. SW → `fittrack-v33`. |
 | 2026-11-30 (cont. 2) | **Plan redesign** (owner: tapping a plan switched it; a new plan could not be filled; days must not be weekdays; off-plan days and calories burnt). New `app/plans.js`: plan screen `#view-planview`, workout editor `#view-dayedit` (replaces `editDayModal`), `nextWorkout()`, `dayTitle/dayName/daySub` (strip weekday suffixes for display), `otherDayModal`, activities + `kcalEst` ((MET × effort − 1) × kg × hours, MET from the Compendium of Physical Activities) and `burntOn`. `startSession(dayKey, existing, planId)` starts any plan's workout; `resumeDraft()` resumes the self-contained draft even if its plan was deleted; sessions store `mins` (start → last logged set, capped 180). Second independent review: 13 defects fixed before deploy (endless "Resume it" dialog after deleting a draft's plan; weekday logic still driving week cards, kcal target, a "missed session" insight and the SW reminder; reused workout keys inheriting history, now unique `W…` keys; rename lost without blur; sessions left open inflating burn; activity edits not re-estimating; Undo after leaving the editor; negative numbers; non-main plans not normalised; activities counted as training by the insights engine). Home food box → growing textarea; chevrons and mic are drawn icons. Tests: plans 42, targets 26, train3 56; all suites green. SW → `fittrack-v31`. |
 | 2026-11-30 (cont.) | **Logger stage + header + dialogs.** `session.js`: Options sheet, picker (`exPickModal`, catalog + plan-only exercises, gym-available first, already-in-session excluded), `SES.act` add/swap/remove/move via collect → mutate → redraw, swap keeps target/rest/set count and prefills weights from that exercise's own last session, `SES.flush()` on back and on tab hide (fixes the long-red "draft offered for resume" check), `sessionDoneInfo/Card/Action` + `planExFromSession`. An independent review agent found six defects, all fixed before commit: plan update could write into a different active plan (now tied to `planId`); Undo wiped by the "Rest done" toast; hidden Undo button still operable; Undo toast swallowing taps and wrapping at 320 px; plan targets derived from ticked sets only; four-KPI rows overflowing at 320 px (also on exercise history). train3-test → 56 checks; all suites green. SW → `fittrack-v29`. |

@@ -14,7 +14,7 @@ function exitSession(){restHide();clearInterval(sesClock);wakeOff();document.bod
 
 function sesPlanRowHtml(ex,ei,si){return `<div class="setrow plan" data-si="${si}"><span class="setn">${si+1}</span><span class="setv">${esc(planText(ex,si))}</span></div>`;}
 // what a past workout looks like, to tell whether Back has anything to save (re-opening a set and saving it unchanged is not a change)
-function sesSig(s){return JSON.stringify([s.date,(s.notes||'').trim(),s.exercises.map(e=>[e.name,e.sets.map(x=>[x.weight??'',x.reps??'',x.secs??'',x.rest??'',!!x.done])])]);}
+function sesSig(s){return JSON.stringify([s.date,(s.notes||'').trim(),s.exercises.map(e=>[e.name,e.sets.map(x=>[String(x.weight??''),String(x.reps??''),String(x.secs??''),String(x.rest??''),!!x.done])])]);}
 async function drawSession(session,lastMap,drafting){
   wakeOn();SESDONE=null;lastMap=lastMap||{};
   restHide(); // a rest from an earlier workout never shows on this one
@@ -28,7 +28,7 @@ async function drawSession(session,lastMap,drafting){
   // a workout saved by the old recorder (or typed but never ticked) has values without a done flag: when you open a
   // PAST workout those are what you did, so they show as done lines, not as "planned"
   if(!drafting)session.exercises.forEach(ex=>ex.sets.forEach(s=>{if(!s.done&&(+s.reps||+s.secs))s.done=true;}));
-  SES={session,lastMap,drafting,bests,workouts,bestsFor,cur:0,edit:null,touched:new Set(),from:sesFrom,orig:sesSig(session)};
+  SES={session,lastMap,drafting,bests,workouts,bestsFor,cur:0,edit:null,touched:new Set(),wBase:new WeakMap(),from:sesFrom,orig:sesSig(session)};
   SES.cur=Number.isInteger(session.cur)&&session.exercises[session.cur]?session.cur
     :drafting?sesFirstOpen():Math.max(0,session.exercises.findIndex(ex=>ex.sets.length)); // a past workout opens on the first exercise you did
   document.body.classList.add('session-mode');
@@ -242,7 +242,7 @@ function wireSession(){
   root.addEventListener('input',e=>{ // typing writes straight into the session
     const inp=e.target.closest('.setrow.active input[data-f]');if(!inp)return;
     const ei=SES.cur,ex=session.exercises[ei],si=sesActiveSet(ei);if(!ex||si<0)return;
-    const f=inp.dataset.f,old=ex.sets[si][f];ex.sets[si][f]=inp.value;SES.touched.add(ex.sets[si]);
+    const f=inp.dataset.f,cs=ex.sets[si];if(f==='weight'&&!SES.wBase.has(cs))SES.wBase.set(cs,cs.weight);const old=SES.wBase.get(cs);cs[f]=inp.value;SES.touched.add(cs);
     // a new weight carries to the sets still to come that had the same weight (a ramp like 40/45/50 is left alone),
     // unless you already changed those yourself
     if(f==='weight'&&ex.mode==='reps')ex.sets.forEach((x,j)=>{if(j>si&&!x.done&&!SES.touched.has(x)&&(String(x.weight??'')===String(old??'')||x.weight==='')){x.weight=inp.value;

@@ -864,7 +864,7 @@ body.session-mode .toast.toast{top:calc(76px + env(safe-area-inset-top));bottom:
 
 /* ---------- after the Home/Food reviews (2026-12-01) ---------- */
 #view-food:has(#foodBar:not(:empty)){padding-bottom:calc(var(--nav-h) + 168px + env(safe-area-inset-bottom))} /* the last rows and the New buttons stay reachable above the tray */
-body:has(#foodBar:not(:empty)) .toast{top:calc(16px + env(safe-area-inset-top));bottom:auto}
+body:has(#view-food:not(.hidden) #foodBar:not(:empty)) .toast{top:calc(16px + env(safe-area-inset-top));bottom:auto}
 .pickmark,.foodrow2 .pickmark{border-color:var(--edge)}
 .seg{border-color:var(--edge)}
 :root[data-theme="light"] .seg button.on{color:var(--ink);box-shadow:inset 0 -3px 0 var(--brand-d)}

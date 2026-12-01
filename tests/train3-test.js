@@ -148,6 +148,9 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  ok(await p.evaluate(()=>{const e=SES.session.exercises[0],t=e.tgt&&e.tgt.sets;return !t||e.sets.length>=t;}),'stopping after one set last time does not shrink the exercise');
  await p.fill('#view-session .setrow.active input[data-f="reps"]','5');await p.evaluate(()=>{const q=()=>document.querySelector('#view-session [data-setdone]');q().click();q().click();});await wt(300);
  ok(await p.evaluate(()=>SES.session.exercises[0].sets.filter(s=>s.done).length===1),'a double tap on Set done ticks one set');
+ await p.evaluate(()=>{const s=SES.session.exercises[0].sets;while(s.length<4)s.push({weight:'',reps:''});s[1].weight='40';s[2].weight='45';s[3].weight='50';renderSes();});
+ for(let i=0;i<3;i++){await p.click('[data-step="2.5"]');await wt(60);}
+ ok(await p.evaluate(()=>SES.session.exercises[0].sets.slice(1).map(s=>+s.weight).join('/')==='47.5/45/50'),'stepping the weight up leaves a 40/45/50 ramp alone: '+await p.evaluate(()=>SES.session.exercises[0].sets.slice(1).map(s=>s.weight).join('/')));
  await p.click('#sesBack');await wt(300);await p.evaluate(async()=>{await idbDel('kv','woDraft');SESDONE=null;});
  await p.evaluate(()=>startSession('B'));await p.waitForSelector('#view-session:not(.hidden) #woSave');
  const ti=await p.evaluate(()=>SES.session.exercises.findIndex(e=>e.mode==='time'));

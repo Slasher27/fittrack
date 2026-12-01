@@ -30,7 +30,7 @@ async function renderToday(){
   const row=(label,title,sub,action)=>`<div class="rowitem todayrow"><span class="rowmain"><span class="rows">${label}</span><span class="rowt">${title}</span>${sub?`<span class="rows">${sub}</span>`:''}</span>${action||''}</div>`;
   const grouped={};entries.forEach(e=>{const k=String(e.meal||'').toLowerCase(),g=['breakfast','lunch','snack','dinner'].includes(k)?k:'other';(grouped[g]=grouped[g]||[]).push(e);});
   const dayAbbr=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][parseD(curDate).getDay()];
-  const planMeals=(await idbGetAll('meals')).filter(m=>m.day===dayAbbr&&m.slot).sort((a,b)=>(SLOT_ORDER[a.slot]??9)-(SLOT_ORDER[b.slot]??9));
+  const planMeals=Object.values((await idbGetAll('meals')).filter(m=>m.day===dayAbbr&&m.slot).reduce((o,m)=>{if(!o[m.slot]||(m.custom&&!o[m.slot].custom))o[m.slot]=m;return o;},{})).sort((a,b)=>(SLOT_ORDER[a.slot]??9)-(SLOT_ORDER[b.slot]??9));
   const fmap=foodMap(await idbGetAll('foods'));
   const mealState=[];for(const m of planMeals)mealState.push({m,done:!!(grouped[SLOT_KEY[m.slot]]||[]).length,t:await mealMacros(m,fmap)});
   const next=mealState.find(x=>!x.done),later=mealState.filter(x=>!x.done&&x!==next);

@@ -111,7 +111,7 @@ python3 -m http.server 8099
 ```
 
 **The regression battery lives in [`tests/`](tests/)** — 13 Playwright
-(headless Chromium) suites, ~300 checks, driving the real app against mocked
+(headless Chromium) suites, ~500 checks, driving the real app against mocked
 backends; `tests/README.md` has setup and the mocking conventions. Run the
 relevant suites after any change and add checks alongside new features. Key smoke flows: sign up / sign in at the gate, log a food, log a
 meal, add a measurement, log a workout, and confirm `#calRemain` / macro bars

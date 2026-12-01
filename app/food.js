@@ -11,7 +11,7 @@ function mealNow(){const d=new Date(),h=d.getHours()+d.getMinutes()/60;return h<
 function foodDayNote(){return curDate===todayStr()?'':`<p class="fooddate">Adding to ${esc(niceDate(curDate))}. <button type="button" class="linkbtn" data-foodtoday>Switch to today</button></p>`;}
 // the amount you last logged of a food, in that food's servings (a line saved from "Check macros" is logged as "250 g" x1 but stored per 100 g)
 function servFrom(e,f){const sv=+e.servings||1,a=servingUnit(e.serving||''),b=servingUnit(f.serving||'');
-  return a&&b&&a.unit===b.unit&&a.base!==b.base?sv*a.base/b.base:sv;}
+  return a&&b&&a.base!==b.base?sv*a.base/b.base:sv;}
 function foodQuery(){const i=$('#dtlInput');return i?i.value.trim().toLowerCase():'';}
 const FOOD_PLUS='<svg class="ic-s" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
 const FOOD_TICK='<svg class="ic-s" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
@@ -82,8 +82,9 @@ function renderFoodBar(){
     <button type="button" class="btn" id="trayAdd">Add to ${MEAL_LABEL[meal].toLowerCase()}${curDate===todayStr()?'':', '+esc(niceDate(curDate))}</button>`;
 }
 const trayBusy=new Set(); // foods being added right now: a double tap must not add one twice
+const trayLast={};
 async function trayToggle(foodId){
-  if(trayBusy.has(foodId))return;
+  if(trayBusy.has(foodId)||Date.now()-(trayLast[foodId]||0)<400)return;trayLast[foodId]=Date.now();
   const i=FOODTRAY.findIndex(t=>t.foodId===foodId);
   if(i>=0)FOODTRAY.splice(i,1);
   else{trayBusy.add(foodId);
