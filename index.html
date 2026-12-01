@@ -98,7 +98,7 @@
 
 <!-- FOOD -->
 <div class="view hidden scr" id="view-food">
-  <h2 class="scr-title">Food</h2>
+  <div class="scr-titlerow"><h2 class="scr-title">Food</h2><button type="button" class="btn-quiet sm" id="foodNewBtn" aria-haspopup="dialog">New…</button></div>
   <form id="dtlForm" class="dtlform" autocomplete="off">
     <label class="fl" for="dtlInput">Search, or describe what you ate</label>
     <textarea id="dtlInput" rows="1" placeholder="e.g. chicken, or 2 eggs on toast and a flat white" enterkeyhint="search"></textarea>
@@ -111,7 +111,6 @@
     <button type="button" data-fseg="mine">My foods</button>
   </div>
   <div id="foodList"></div>
-  <div class="foodnew"><button type="button" class="btn-quiet" id="addFoodBtn">New food</button><button type="button" class="btn-quiet" id="addRecipeBtn">New recipe</button><button type="button" class="btn-quiet" id="addMealBtn">New meal</button></div>
   <div class="scrbar" id="foodBar"></div>
 </div>
 

@@ -34,7 +34,8 @@ function targetLabel(t,perSide){
   return t.sets?`${t.sets} sets${side}`:'';
 }
 /* label for a program/session exercise, whatever generation of record it is */
-function exTargetText(e){
+function exTargetText(e){return exTargetRaw(e).replace(/AMRAP/g,'max reps');}
+function exTargetRaw(e){
   if(!e)return '';
   if(e.tgt)return targetLabel(e.tgt,e.perSide?sideWord(e.name):false);
   const t=String(e.target||'');

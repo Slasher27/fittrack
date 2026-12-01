@@ -37,7 +37,6 @@ const SEED_FOODS=[
  ['honey','Honey','Fruit','1 tsp (10 g)',30,0,8,0],
  // Fats
  ['olive-oil-tsp','Olive oil','Fats','1 tsp',40,0,0,4.5],
- ['olive-oil-tbsp','Olive oil','Fats','1 tbsp',120,0,0,14],
  ['avocado','Avocado','Fats','½ medium',160,2,9,15],
  ['peanut-butter','Peanut butter','Fats','1 tbsp',95,4,3,8],
  ['nuts','Mixed nuts','Fats','30 g',180,5,6,15],
@@ -279,6 +278,12 @@ async function seedIfEmpty(){
     }
     await idbPut('kv',{k:'exerciseSeedVersion',v:EXERCISE_SEED_VERSION});
   }
+  // Food seed v1 (2026-12-01): the two "Olive oil" entries (1 tsp / 1 tbsp) become one (1 tsp; 3 tsp = 1 tbsp).
+  // Device-local version, deterministic delete, so every device converges. Kept if a meal of yours still uses it.
+  const fv=(await idbGet('kv','foodSeedVersion'))?.v||0;
+  if(fv<1){const tb=await idbGet('foods','olive-oil-tbsp');
+    if(tb&&!tb.custom&&!(await idbGetAll('meals')).some(m=>(m.items||[]).some(i=>i.foodId==='olive-oil-tbsp')))await idbDel('foods','olive-oil-tbsp');
+    await idbPut('kv',{k:'foodSeedVersion',v:1});}
   // program & equipment: seed once, then they're user data (edited in-app, synced)
   if(!await idbGet('kv','equipment'))await idbPut('kv',{k:'equipment',v:DEFAULT_EQUIPMENT});
   // Versioned meal seed: refresh the built-in plan meals while keeping your own custom meals.

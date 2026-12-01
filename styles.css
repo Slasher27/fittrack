@@ -828,8 +828,6 @@ body.session-mode .toast{bottom:calc(104px + env(safe-area-inset-bottom))}
 .pickmark{background:none;cursor:pointer;padding:0}
 button.pickmark.on{background:var(--volt);border-color:var(--volt);color:var(--volt-ink)}
 .foodonline{margin-top:var(--sp-4)}
-.foodnew{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-2);margin:var(--sp-6) 0 var(--sp-4)}
-.foodnew .btn-quiet{padding:0 var(--sp-1);font-size:var(--fs-caption)}
 .foodbar{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);margin-bottom:var(--sp-3)}
 .foodbar-t{display:flex;flex-direction:column;line-height:1.15;font-size:var(--fs-caption);color:var(--muted)}
 .foodbar-t b{font-family:var(--font-display);font-size:var(--fs-xl);color:var(--ink)}
@@ -1229,3 +1227,19 @@ button.strow{border-bottom:1px solid var(--line)}
 .note-ex li span{font-size:var(--fs-caption);color:var(--muted)}
 .note-ex li span:nth-of-type(1){color:var(--ink)}
 .note-body .linkbtn{margin-left:calc(var(--sp-1) * -1)}
+
+/* ---------- SMALLER ITEMS (2026-12-01 review) ---------- */
+.scr-titlerow{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3)}
+.scr-titlerow .scr-title{margin:0}
+.scr-titlerow .btn-quiet{flex:none}
+.eatgrp+.eatgrp{margin-top:var(--sp-4)}
+.eatgrp-h{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-3);margin:0 0 var(--sp-1);font-size:var(--fs-body);font-weight:700;text-transform:none;letter-spacing:0}
+.setrow-top{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);width:100%}
+.setrow-top .linkbtn{align-self:center}
+:root[data-theme="light"] .vtable td.good,:root[data-theme="light"] .prline{color:var(--brand)}
+:root[data-theme="light"] .hero2-warn,:root[data-theme="light"] .sesrest.over .sesrest-t b{color:#8A5300}
+.sescue{margin-top:var(--sp-1)}
+.sescue summary{display:flex;align-items:center;gap:var(--sp-2);min-height:44px;cursor:pointer;list-style:none;font-size:var(--fs-caption);font-weight:600;color:var(--ink)}
+.sescue summary::-webkit-details-marker{display:none}
+.sescue[open] summary .chev{transform:rotate(90deg)}
+.sescue ol{margin:0;padding-left:var(--sp-5);display:flex;flex-direction:column;gap:var(--sp-1);font-size:var(--fs-caption);color:var(--muted);line-height:1.5}

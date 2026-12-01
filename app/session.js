@@ -32,13 +32,13 @@ async function drawSession(session,lastMap,drafting){
   SES.cur=Number.isInteger(session.cur)&&session.exercises[session.cur]?session.cur
     :drafting?sesFirstOpen():Math.max(0,session.exercises.findIndex(ex=>ex.sets.length)); // a past workout opens on the first exercise you did
   document.body.classList.add('session-mode');
-  $('#sesFinish').textContent=drafting?'Finish':'Save';
+  $('#sesFinish').textContent=drafting?'Finish':'Save'; // the same word top and bottom
   $('#sesBody').innerHTML=`<div id="woBody"></div>
     <button type="button" class="btn-quiet sesadd" id="woAddEx">Add an exercise</button>
     <details class="sesmore"><summary>Date and notes</summary>
       <label class="fl" for="woDate">Date</label><input id="woDate" type="date" value="${esc(session.date)}">
       <label class="fl" for="woNotes">Notes</label><textarea id="woNotes" placeholder="Energy, niggles, how it felt">${esc(session.notes||'')}</textarea></details>
-    <button type="button" class="btn-quiet" id="woSave">${drafting?'Finish workout':'Save changes'}</button>`;
+    <button type="button" class="btn-quiet" id="woSave">${drafting?'Finish':'Save'}</button>`;
   go('session');
   wireSession();renderSes();
   clearInterval(sesClock);sesClock=setInterval(()=>{const m=$('#sesMeta');if(m&&SES)m.textContent=sesMetaText();},30000); // keeps "· 14 min" current
@@ -114,23 +114,20 @@ function sesCardHtml(ex,ei){ // the open exercise
       const steps=!timed&&!rounds&&!drill?`<div class="sessteps"><button type="button" class="btn-quiet sm" data-step="-2.5" aria-label="2.5 kg less">− 2.5 kg</button><button type="button" class="btn-quiet sm" data-step="2.5" aria-label="2.5 kg more">+ 2.5 kg</button></div>`:'';
       const go=timed&&!editing&&SES.drafting?`<button type="button" class="btn sesgo" data-setwork>Start ${+shown(s.secs,ph.secs)||40} s</button><button type="button" class="btn-quiet" data-setdone data-tickset>Interval ${si+1} done</button>`
         :`<button type="button" class="btn sesgo" data-setdone data-tickset>${editing?`Save ${unit.toLowerCase()} ${si+1}`:`${unit} ${si+1} done`}</button>`;
-      return `<div class="setrow active" data-si="${si}"><span class="setn">${si+1}</span><div class="sesfields">${fields}</div>${steps}
+      return `<div class="setrow active" data-si="${si}"><div class="setrow-top"><span class="setn">${si+1}</span><button type="button" class="linkbtn danger" data-delset>Remove ${unit.toLowerCase()} ${si+1}</button></div><div class="sesfields">${fields}</div>${steps}
         ${go}
-        <div class="sesacts">${editing?`<button type="button" class="btn-quiet sm" data-setundone>Not done yet</button>`:''}<button type="button" class="btn-quiet sm" data-delset>Remove this ${unit.toLowerCase()}</button></div></div>`;}
+        ${editing?`<div class="sesacts"><button type="button" class="btn-quiet sm" data-setundone>Not done yet</button></div>`:''}</div>`;}
     if(s.done){const k=rounds||!b.sessions?null:setPR(s,b,mode);const pr=!!k&&k!=='first';
       if(pr){const rank={weight:3,e1rm:2,time:2,reps:1}[k]||0;if(!topPR||rank>topPR.rank)topPR={rank,k,s};}
       return `<button type="button" class="setrow done${pr?' pr':''}" data-setedit="${si}" aria-label="${unit} ${si+1}: ${esc(setText(ex,s))}. Tap to change"><span class="setn">${si+1}</span><span class="setv">${esc(setText(ex,s))}</span>${pr?'<span class="badge">PB</span>':''}${SES_CHECK}</button>`;}
     return sesPlanRowHtml(ex,ei,si);
   }).join('');
-  const bt=rounds?'':bestText(b,mode);
   return `<section class="sescard" data-ex="${ei}">
     <div class="sescard-h"><div class="sescard-t">
         <h3 class="sesname-h"><button type="button" class="en exlink sesname" data-exhist="${esc(ex.name)}" aria-label="History for ${esc(ex.name)}">${esc(ex.name)}&nbsp;<span class="chev" aria-hidden="true">›</span></button></h3>
         <div class="sesmeta et">${ex.target?esc(exTargetText(ex)):''}${ex.rest?`${ex.target?' · ':''}rest ${restLabel(ex.rest)}`:''}</div>
         ${rounds&&ex.items&&ex.items.length?`<div class="sesmeta">Each round: ${esc(itemsLabel(ex.items))}</div>`:''}
-        ${last?`<div class="sesmeta lasthint">${esc(last)}</div>`:c&&c.cues?`<div class="sesmeta">${esc(c.cues)}</div>`:''}
-        ${bt&&!anyDone?`<div class="sesmeta">${esc(bt)}</div>`:''}
-        ${adv&&!anyDone?`<div class="sesmeta sesadv">${esc(adv.charAt(0).toUpperCase()+adv.slice(1))}</div>`:''}
+        ${last?`<div class="sesmeta lasthint">${esc(last)}${adv&&!anyDone?`. ${esc(adv.charAt(0).toUpperCase()+adv.slice(1))}`:''}</div>`:c&&c.cues?`<details class="sescue"><summary>How to do it<span class="chev" aria-hidden="true">›</span></summary><ol>${String(c.cues).split(/(?<=[.!])\s+|;\s+/).map(x=>x.trim()).filter(Boolean).map(x=>`<li>${esc(x.replace(/[.;]$/,''))}</li>`).join('')}</ol></details>`:''}
       </div><button type="button" class="iconbtn" data-exopts="${ei}" aria-label="Swap, move or remove ${esc(ex.name)}" title="Swap, move or remove"><svg class="ic-s" aria-hidden="true"><use href="#i-more"/></svg></button></div>
     <div class="sets">${rows}</div>
     <div class="prline${topPR?'':' hidden'}" data-prline="${ei}">${topPR?'New personal best · '+esc(prLabel(topPR.k,topPR.s)):''}</div>
@@ -447,13 +444,13 @@ async function renderExHist(name){
   $('#exhTitle').textContent=typeof exDisplay==='function'?exDisplay(c?c.name:name):(c?c.name:name);
   const kpi=(v,l)=>`<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
   const stats=mode==='reps'
-    ?[kpi(b.bestW?`${b.bestW.w||'bw'}×${b.bestW.r}`:'–','heaviest set'),kpi(b.bestE?b.bestE.e1rm+' kg':'–','est. 1RM'),kpi(b.bestVol?`${b.bestVol.w}×${b.bestVol.r}`:'–','best volume set'),kpi(hist.length,'sessions')]
+    ?[kpi(b.bestW?`${b.bestW.w||'bw'}×${b.bestW.r}`:'–','heaviest set'),kpi(b.bestE?b.bestE.e1rm+' kg':'–','estimated 1-rep max'),kpi(b.bestVol?`${b.bestVol.w}×${b.bestVol.r}`:'–','best volume set'),kpi(hist.length,'sessions')]
     :[kpi(b.bestSec?b.bestSec.secs+' s':'–','longest'),kpi(hist.length,'sessions'),kpi(hist.length?niceDate(hist[hist.length-1].date):'–','last done')];
   const rows=hist.slice().reverse().slice(0,12).map(h=>`<div class="entry" role="button" tabindex="0" data-openwo="${esc(h.woId)}"><div><div class="n">${niceDate(h.date)}</div><div class="s">${h.sets.map(fmtSet).join(' · ')}${h.tonnage?` · ${fmtKg(h.tonnage)}`:''}</div></div><span class="pillbtn">${h.top?(h.top.e1rm!=null?`e1RM ${h.top.e1rm}`:h.top.secs!=null?`${h.top.secs}s`:'✓'):''}</span></div>`).join('');
   $('#exhBody').innerHTML=`
     ${c?`<p class="sm muted" style="margin:0 0 10px">${(c.primary||[]).join(', ')}${c.equipment.filter(t=>t!=='none').length?' · '+c.equipment.join(', '):''}${c.unilateral?` · reps per ${sideWord(c)}`:''}${c.cues?`<br>${esc(c.cues)}`:''}</p>`:''}
     <div class="kpis k${stats.length}">${stats.join('')}</div>
-    ${hist.length>1?`<div class="card" style="margin-top:12px"><div class="row between"><b>${mode==='reps'?'Estimated 1RM':'Longest interval'} over time</b><span class="xs muted">${hist.length} sessions</span></div><canvas id="exhChart" height="150" style="width:100%;margin-top:6px"></canvas></div>`:''}
+    ${hist.length>1?`<div class="card" style="margin-top:12px"><div class="row between"><b>${mode==='reps'?'Estimated 1-rep max':'Longest interval'} over time</b><span class="xs muted">${hist.length} sessions</span></div><canvas id="exhChart" height="150" style="width:100%;margin-top:6px"></canvas></div>`:''}
     <h3 style="font-size:var(--fs-body);margin:16px 0 6px">Sessions</h3>
     ${rows||'<div class="empty">Not logged yet — it will show up here after your first session.</div>'}`;
   if(hist.length>1)drawSimpleLine($('#exhChart'),hist.map(h=>({x:h.date,y:h.top?(h.top.e1rm!=null?h.top.e1rm:h.top.secs||0):0})),mode==='reps'?' kg':' s');

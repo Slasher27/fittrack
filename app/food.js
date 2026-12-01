@@ -28,14 +28,15 @@ async function renderFood(){
     const filt=meals.filter(m=>(m.name+' '+(m.day?DAY_FULL[m.day]:'')+' '+(m.slot||'')).toLowerCase().includes(q));
     if(stale())return;
     renderFoodBar();
-    if(!filt.length){root.innerHTML=foodDayNote()+`<p class="scr-empty">No meals match. Build your own with “New meal” below.</p>`;return;}
+    if(!filt.length){root.innerHTML=foodDayNote()+`<p class="scr-empty">No meals match. Build your own with New… at the top.</p>`;return;}
     const mealRow=async m=>{const t=await mealMacros(m,fmap);
       return `<div class="rowitem foodrow2"><button type="button" class="rowmain rowtap" data-logmeal="${esc(m.id)}" aria-label="Log ${esc(m.name)}"><span class="rowt">${esc(m.name)}</span><span class="rows">${m.slot?esc(m.slot)+' · ':''}${m.items.length} item${m.items.length===1?'':'s'} · ${rnd(t.kcal)} kcal · ${rnd(t.protein)} g protein</span></button><button type="button" class="btn-quiet sm" data-editmeal="${esc(m.id)}">Edit</button>${m.custom?`<button type="button" class="iconbtn" data-delmeal="${esc(m.id)}" aria-label="Delete ${esc(m.name)}" title="Delete"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button>`:''}</div>`;};
-    const plan=filt.filter(m=>m.day).sort((a,b)=>(DAY_ORDER.indexOf(a.day)-DAY_ORDER.indexOf(b.day))||((SLOT_ORDER[a.slot]??9)-(SLOT_ORDER[b.slot]??9)));
+    const today=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][parseD(curDate).getDay()],d0=Math.max(0,DAY_ORDER.indexOf(today)),dpos=d=>(DAY_ORDER.indexOf(d)-d0+7)%7; // the plan opens at the day being viewed
+    const plan=filt.filter(m=>m.day).sort((a,b)=>(dpos(a.day)-dpos(b.day))||((SLOT_ORDER[a.slot]??9)-(SLOT_ORDER[b.slot]??9)));
     const custom=filt.filter(m=>!m.day);
     let h='';let curDay='';
     if(custom.length){h+=`<h3 class="scr-h foodgrp">My meals</h3><div class="rowlist">`;for(const m of custom)h+=await mealRow(m);h+='</div>';}
-    for(const m of plan){if(m.day!==curDay){if(curDay)h+='</div>';curDay=m.day;h+=`<h3 class="scr-h foodgrp">${DAY_FULL[m.day]}</h3><div class="rowlist">`;}h+=await mealRow(m);}
+    for(const m of plan){if(m.day!==curDay){if(curDay)h+='</div>';curDay=m.day;h+=`<h3 class="scr-h foodgrp">${m.day===today?(curDate===todayStr()?'Today, ':'')+DAY_FULL[m.day]:DAY_FULL[m.day]}</h3><div class="rowlist">`;}h+=await mealRow(m);}
     if(curDay)h+='</div>';
     if(stale())return;
     root.innerHTML=foodDayNote()+h;return;
@@ -57,18 +58,20 @@ async function renderFood(){
     if(top.length<3){top=count(false);label='You often have';}
     top=top.slice(0,6);
     if(top.length)usual=`<h3 class="scr-h foodgrp">${label}</h3><div class="rowlist">${top.map(id=>foodRow(fm[id])).join('')}</div>`;
+    else{const common=['egg','chicken-breast','rice','banana','milk','greek-yog','bread','potato'].map(id=>fm[id]).filter(Boolean); // nothing logged yet: a few everyday foods to start from
+      if(common.length)usual=`<h3 class="scr-h foodgrp">Common foods</h3><div class="rowlist">${common.map(foodRow).join('')}</div>`;}
   }
   foods=foods.filter(f=>f.name.toLowerCase().includes(q)).sort((a,b)=>q?((b.name.toLowerCase().startsWith(q))-(a.name.toLowerCase().startsWith(q)))||a.name.localeCompare(b.name):0);
   const offBtn=q&&q.length<40?`<button type="button" class="btn-quiet foodonline" id="offSearchBtn">Search products online for “${esc(q)}”</button>`:'';
   if(stale())return;
   renderFoodBar();
-  if(!foods.length){root.innerHTML=foodDayNote()+`<p class="scr-empty">${foodSeg==='mine'&&!q?'No foods of your own yet. Add one with “New food” below.':(coachAvailable()?'No food matches. Tap “Check macros” to estimate it from your description.':'No food matches. Try a shorter word, or add it with “New food” below.')}</p>`+offBtn;return;}
+  if(!foods.length){root.innerHTML=foodDayNote()+`<p class="scr-empty">${foodSeg==='mine'&&!q?'No foods of your own yet. Add one with New… at the top.':(coachAvailable()?'No food matches. Tap “Check macros” to estimate it from your description.':'No food matches. Try a shorter word, or add it with New… at the top.')}</p>`+offBtn;return;}
   let h=foodDayNote()+usual;
   if(q)h+=`<div class="rowlist">${foods.map(foodRow).join('')}</div>`;
   else{const groups={};foods.forEach(f=>{(groups[f.group]=groups[f.group]||[]).push(f);});
     const gorder=['Protein','Dairy','Carbs','Fruit','Veg','Fats','Recipes','Other','Online'];
     for(const g of [...gorder,...Object.keys(groups).filter(g=>!gorder.includes(g)).sort()]){if(!groups[g])continue;
-      h+=`<h3 class="scr-h foodgrp">${esc(g)}</h3><div class="rowlist">${groups[g].map(foodRow).join('')}</div>`;}}
+      h+=`<h3 class="scr-h foodgrp">${esc(g)}</h3><div class="rowlist">${groups[g].sort((a,b)=>a.name.localeCompare(b.name)).map(foodRow).join('')}</div>`;}}
   if(stale())return;
   root.innerHTML=h+offBtn;
 }
@@ -392,4 +395,11 @@ async function foodSetSheet(kind,editId){
       closeModal();toast(`Saved ${name}`);
     }else{await idbPut('meals',{id:uid(),name,items:out,custom:true});closeModal();toast(`Saved ${name}`);}
     foodSeg='meals';renderFood();};
+}
+
+/* one "New…" near the top of Food: the three things you can make */
+function foodNewModal(){
+  const opt=(id,t,sub)=>`<button type="button" class="rowitem strow rowtap" id="${id}"><span class="rowmain"><span class="rowt">${t}</span><span class="rows">${sub}</span></span><span class="chev" aria-hidden="true">›</span></button>`;
+  openModal(`${shHead('Make something new')}
+    <div class="rowlist">${opt('addFoodBtn','New food','From the numbers on a label')}${opt('addRecipeBtn','New recipe','Something you cook, logged by the gram')}${opt('addMealBtn','New meal','Foods you often have together')}</div>`);
 }

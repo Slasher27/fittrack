@@ -192,6 +192,7 @@ document.addEventListener('click',async e=>{
   if(t.closest('[data-notetrain]')){go('train');return;}
   if(t.closest('#notesClear')){const i=$('#notesQ');i.value='';notesSearch('');i.focus();return;}
   if(t.closest('#gearBtn')){settingsModal();return;}
+  if(t.closest('#foodNewBtn')){foodNewModal();return;}
   if(t.closest('#addFoodBtn')){addFoodModal();return;}
   if(t.closest('#addRecipeBtn')){recipeModal();return;}
   if(t.closest('#addMealBtn')){buildMealModal();return;}

@@ -39,7 +39,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  await p.evaluate(()=>go('train'));await wt(200);
  await p.evaluate(()=>startSession('A'));await p.waitForSelector('#view-session:not(.hidden) #woSave');
  const hint=await p.textContent('#view-session .sescard');
- ok(/Last time: 60 kg for 5, 5/.test(hint)&&/Best: 60 kg × 5/.test(hint)&&/est\. 1RM 70 kg/.test(hint),'Last time + Best + est. 1RM shown on the open exercise');
+ ok(/Last time: 60 kg for 5, 5/.test(hint)&&!/Best:|1RM/.test(hint),'only the target and last time above the fields (no Best / est. 1RM)');
  await p.fill('#view-session .setrow.active input[data-f="weight"]','65');await p.fill('#view-session .setrow.active input[data-f="reps"]','5');await p.click('[data-setdone]');await wt(250);
  ok(await p.$eval('#view-session [data-ex="0"] .sets .setrow:nth-child(1)',r=>r.classList.contains('pr')),'65×5 flagged as a PB once done');
  ok(/New personal best · heaviest ever: 65 kg × 5/.test(await p.textContent('#view-session [data-prline="0"]')),'PB line text');

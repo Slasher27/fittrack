@@ -32,7 +32,7 @@ const reqs=[];let script=[];
  ok(await p.$eval('#dtlInput',i=>i.value==='')&&!(await p.textContent('#dtlOut')).trim(),'box cleared after logging');
  ok((await p.textContent('#view-today')).includes('Toast'),'Today shows the entries');
  console.log('C. recipe: ingredients + cooked weight → per-100 g food, logged by grams');
- await p.evaluate(()=>go('food'));await wt(200);await p.click('#addRecipeBtn');await p.waitForSelector('#msSave');
+ await p.evaluate(()=>go('food'));await wt(200);await p.click('#foodNewBtn');await p.waitForSelector('#modalRoot #addRecipeBtn');await p.click('#addRecipeBtn');await p.waitForSelector('#msSave');
  await p.fill('#msName','Beef curry');
  const chick=await p.evaluate(()=>idbGetAll('foods').then(a=>{const f=a.find(f=>/chicken breast/i.test(f.name)&&servingUnit(f.serving));return f&&{id:f.id,name:f.name};}));
  ok(!!chick,'found a weight-based seed food: '+(chick&&chick.name));
