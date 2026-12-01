@@ -148,7 +148,9 @@ document.addEventListener('click',async e=>{
   const ad=t.closest('[data-arcdel]');if(ad){coachArchiveDelete(ad.dataset.arcdel);return;}
   const av=t.closest('[data-arcview]');if(av){coachArchiveView(av.dataset.arcview);return;}
   if(t.closest('[data-arcback]')){coachArchiveModal();return;}
-  const xh=t.closest('[data-exhist]');if(xh){renderExHist(xh.dataset.exhist);go('exhist');return;}
+  const xh=t.closest('[data-exhist]');if(xh){renderExHist(xh.dataset.exhist);go('exhist');setTimeout(()=>{const h=$('#exhTitle');if(h)h.focus({preventScroll:true});},80);return;}
+  if(t.closest('[data-exhmore]')){exhLimit+=12;const n=$$('#exhBody [data-openwo]').length;await renderExHist();const r=$$('#exhBody [data-openwo]')[n];if(r)r.focus();return;}
+  {const xl=t.closest('[data-exlib]');if(xl){const id=xl.dataset.exlib;go('library');libOpen=id;await renderLibrary();window.scrollTo(0,0);return;}}
   const lg=t.closest('[data-libgo]');if(lg){libFocus=null;libOpen=lg.dataset.libgo;window.scrollTo(0,0);renderLibrary();return;}
   const lx=t.closest('[data-libex]');if(lx){libFocus=null;toastClear();libOpen=lx.dataset.libex;libBackTo=lx.dataset.libex;libScroll=window.scrollY;window.scrollTo(0,0);renderLibrary();return;}
   if(t.closest('[data-libminel]')){libMine=!libMine;libLimit=60;libFocus='#libMine';renderLibrary();return;}

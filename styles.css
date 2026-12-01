@@ -1250,3 +1250,19 @@ button.strow{border-bottom:1px solid var(--line)}
 .trayitem:first-child{border-top:0}
 .trayitem .rowtap{min-height:48px}
 .trayitem .iconbtn{background:none;border-color:transparent;color:var(--muted)}
+
+/* ---------- EXERCISE HISTORY (rebuilt 2026-12-01, canvas row 9) ---------- */
+#exhBody{display:flex;flex-direction:column;gap:var(--sp-6)}
+.exh-hero{display:flex;flex-direction:column;gap:var(--sp-1)}
+.exh-lab{font-size:var(--fs-caption);font-weight:600;color:var(--muted)}
+.exh-big{font-family:var(--font-display);font-size:var(--fs-hero);font-weight:700;line-height:1}
+.exh-sub{font-size:var(--fs-caption);color:var(--ink)}
+.exh-note{font-size:var(--fs-caption);color:var(--muted)}
+.exh-sec{display:flex;flex-direction:column;gap:var(--sp-2)}
+.exh-h{margin:0;font-size:var(--fs-lg);font-weight:700;text-transform:none;letter-spacing:0}
+#exhChart{display:block;width:100%;height:170px}
+.exh-empty{display:flex;flex-direction:column;gap:var(--sp-2)}
+.exh-empty .exh-h{font-size:var(--fs-xl)}
+.exh-empty p{margin:0;font-size:var(--fs-body);line-height:1.5}
+#exhBody .badge{font-size:var(--fs-caption);padding:0 var(--sp-2);vertical-align:middle}
+.exh-lib{height:auto;padding:var(--sp-3) var(--sp-4);line-height:1.3;text-align:center}
