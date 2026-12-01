@@ -1155,3 +1155,23 @@ button.strow{border-bottom:1px solid var(--line)}
 .libneed{min-height:52px}
 #view-library #libBody{padding-bottom:96px} /* an Undo toast never sits on the Add button */
 #view-library .subhead .vt.hidden{display:none}
+
+/* ---------- SHEETS, part 2 (2026-12-01): meals, recipes, activities, photos, plan and recorder sheets ---------- */
+.ms-pane{display:flex;flex-direction:column;gap:var(--sp-4)}
+.ms-sec{display:flex;flex-direction:column;gap:var(--sp-2)}
+.ms-h{margin:0 0 var(--sp-1);font-size:var(--fs-caption);font-weight:600;color:var(--muted);text-transform:none;letter-spacing:0}
+.ms-lead{margin:0;font-size:var(--fs-body);color:var(--ink)}
+.ms-empty{margin:0;font-size:var(--fs-caption);color:var(--muted)}
+.ms-row{min-height:60px}
+.ms-k{flex:none;font-size:var(--fs-caption);color:var(--muted)}
+.ms-reslabel{flex-basis:100%;font-size:var(--fs-caption);font-weight:600;color:var(--muted)}
+.sh-res>span:only-child{color:var(--muted)}
+.sh-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sh-grid .sh-fl{min-width:0}
+.sh-checks{display:flex;flex-direction:column}
+.sh-checks .checkrow{margin-top:0}
+.sh-checks input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--volt)}
+.modal:has(.sh-h) .optlist,.modal:has(.sh-h) .pickpats,.modal:has(.sh-h) .picklist,.modal:has(.sh-h) .exmoves{margin-top:0}
+.modal:has(.sh-h) .exmoves{margin-top:calc(var(--sp-2) * -1)}
+.sh-fl input[type=file]{min-height:52px;padding:var(--sp-3);font-size:var(--fs-caption)}
+.sh-links>span:empty{flex:1}

@@ -214,7 +214,7 @@ const EX_SEED=[
  ['calf-raise','Calf Raise','isolation','calves','','none',{load:'bw+',rest:45}],
  ['walk','Zone 2 Walk','conditioning','full-body','','none',{t:1,load:'none',rest:0}],
 ];
-const EXERCISE_SEED_VERSION=2; // v2 (2026-08-18): +~190 entries (app/exercises.js), cues, mobility pattern
+const EXERCISE_SEED_VERSION=3; // v2 (2026-08-18): +~190 entries (app/exercises.js), cues, mobility pattern · v3 (2026-12-01): steps for the 87 that had none (EX_CUES)
 const EX_CATALOG=[...EX_SEED,...(typeof EX_SEED_MORE!=='undefined'?EX_SEED_MORE:[])].map(([id,name,pattern,pri,sec,equip,o])=>{
   o=o||{};
   const primary=pri?pri.split(','):[],secondary=sec?sec.split(','):[];
@@ -226,7 +226,7 @@ const EX_CATALOG=[...EX_SEED,...(typeof EX_SEED_MORE!=='undefined'?EX_SEED_MORE:
     defaultRest:o.rest!=null?o.rest:(PATTERN_REST[pattern]||75),
     region:pattern==='mobility'?'mobility':(o.t||pattern==='conditioning')?'conditioning':(MUSCLE_REGION[primary[0]]||'other'),
     aliases:o.alias?o.alias.split(','):[],
-    cues:o.c||'',
+    cues:o.c||(typeof EX_CUES!=='undefined'&&EX_CUES[id])||'',
     custom:false};
 });
 /* "per leg" / "per arm" / "per side" — the word a unilateral exercise's reps are counted in */

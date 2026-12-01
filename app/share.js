@@ -9,7 +9,7 @@ function inviteCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';const 
 function inviteLink(code){return location.origin+location.pathname+'?invite='+encodeURIComponent(code);}
 async function inviteModal(){
   if(!authSignedIn())return toast('Sign in first — invites are tied to your account');
-  openModal(`<div class="mh"><h3>Invite someone</h3><button class="x" onclick="closeModal()">✕</button></div>
+  openModal(`${shHead('Invite someone')}
    <p class="sm" style="margin:0 0 10px">They scan the code (or open the link), create an account, answer the setup questions, and the coach builds their own plan. Each code works once.</p>
    <div class="row" style="gap:8px"><input id="invNote" placeholder="Who is it for? (optional)" style="flex:1"><button class="btn sm" id="invNew">New invite</button></div>
    <div id="invOut" style="margin-top:12px"></div>
@@ -36,10 +36,10 @@ async function inviteValid(code){
 async function sharePlanModal(planId){
   const plan=PLANS.find(p=>p.id===planId);if(!plan)return;
   if(!authSignedIn())return toast('Sign in to share plans');
-  openModal(`<div class="mh"><h3>Share “${esc(plan.name)}”</h3><button class="x" onclick="closeModal()">✕</button></div>
-   <p class="sm" style="margin:0 0 10px">Enter the FitTrack email of the person. They get a copy in their plan library — with their own logs, targets and meals. Your copy stays yours.</p>
-   <label class="fl" for="shEmail">Their email</label><input id="shEmail" type="email" inputmode="email" autocapitalize="off" placeholder="name@example.com">
-   <button class="btn" id="shSend" style="margin-top:12px;width:100%">Share plan</button>`);
+  openModal(`${shHead('Share this plan',esc(plan.name))}
+   <p class="ms-lead">They get their own copy in their plans, with their own logs, targets and meals. Your copy stays yours.</p>
+   <label class="sh-fl" for="shEmail">The email they use for FitTrack<input id="shEmail" type="email" inputmode="email" autocapitalize="off" autocomplete="off" placeholder="name@example.com"></label>
+   <button type="button" class="btn sh-go" id="shSend">Share plan</button>`);
   $('#shSend').onclick=async()=>{const to=$('#shEmail').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to))return toast('Enter a valid email');
     const snap={name:plan.name,description:plan.description||'',days:plan.days,schedule:plan.schedule,weeks:plan.weeks||null,sourcePlanId:plan.id};
     const res=await sb('/rest/v1/plan_shares',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({to_email:to,from_email:(authUser()||{}).email||'',plan:snap})});
@@ -100,7 +100,7 @@ function planKitIssues(plan){
 function offerSharedPlan(r){
   return new Promise(resolve=>{
     const p=cleanSharedPlan(r.plan);const days=Object.entries(p.days);const issues=planKitIssues(p); // never use r.plan directly
-    openModal(`<div class="mh"><h3>Plan shared with you</h3><button class="x" id="shLater">✕</button></div>
+    openModal(`<div class="sh-h"><div class="sh-ht"><h3>Plan shared with you</h3></div><button type="button" class="iconbtn x" id="shLater" aria-label="Decide later"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button></div>
       <p class="sm" style="margin:0 0 6px"><b>${esc(r.from_email||'Someone')}</b> shared <b>${esc(p.name||'a plan')}</b>${p.description?` — ${esc(p.description)}`:''}.</p>
       ${days.map(([k,d])=>`<div class="sm"><b>${esc(d.title)}</b>: ${d.ex.map(e=>esc(e.name)).join(' · ')}</div>`).join('')}
       ${issues.length?`<div class="sm" style="margin-top:8px;color:var(--danger)">Needs kit you don’t have: ${esc(issues.join('; '))} — you can adapt it after importing.</div>`:''}

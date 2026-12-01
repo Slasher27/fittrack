@@ -149,7 +149,7 @@ function openModal(html){const r=$('#modalRoot');
   if(!r.children.length)modalBack=document.activeElement;
   r.innerHTML=`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`;
   {const h=r.querySelector('.modal h3');if(h){h.id=h.id||'sheetTitle';r.querySelector('.modal').setAttribute('aria-labelledby',h.id);}} // the sheet is named by its title
-  r.querySelector('.modal-bg').addEventListener('click',e=>{if(e.target.classList.contains('modal-bg'))closeModal();});
+  r.querySelector('.modal-bg').addEventListener('click',e=>{if(e.target.classList.contains('modal-bg'))sheetDismiss();});
   r.querySelectorAll('.x').forEach(b=>b.setAttribute('aria-label','Close'));
   document.body.style.overflow='hidden'; // lock background scroll while the sheet is open
   const m=r.querySelector('.modal');
@@ -169,7 +169,9 @@ function closeModal(){const b=modalBack;modalBack=null;$('#modalRoot').innerHTML
 /* ---------- Sheets (rebuilt 2026-12-01 from the approved design) ----------
    One title with a close button, one big field, the result spelled out, the meal as four
    buttons, ONE main button. The date only shows when it is not today. */
-function shHead(title,sub){return `<div class="sh-h"><div class="sh-ht"><h3>${title}</h3>${sub?`<p class="sh-sub">${sub}</p>`:''}</div><button type="button" class="iconbtn x" onclick="closeModal()" aria-label="Close"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button></div>`;}
+async function sheetDismiss(){const m=$('#modalRoot .modal');if(!m)return;
+  if(m.dataset.dirty==='1'&&!(await uiConfirm('Close without saving?',{ok:'Close',cancel:'Keep editing',safe:true})))return;closeModal();}
+function shHead(title,sub){return `<div class="sh-h"><div class="sh-ht"><h3>${title}</h3>${sub?`<p class="sh-sub">${sub}</p>`:''}</div><button type="button" class="iconbtn x" onclick="sheetDismiss()" aria-label="Close"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button></div>`;}
 function shAmount(id,label,value,unit,step){return `<label class="sh-amtl" for="${id}">${label}<span class="sh-amt"><input id="${id}" type="number" inputmode="decimal" step="${step||'any'}" min="0" value="${esc(String(value))}">${unit?`<span class="sh-unit">${esc(unit)}</span>`:''}</span></label>`;}
 function shMeals(id,cur){return `<fieldset class="sh-meals"><legend>Meal</legend><div class="sh-mealbtns">${Object.entries(MEAL_LABEL).map(([k,l])=>`<button type="button" data-shmeal="${k}" aria-pressed="${k===cur}">${l}</button>`).join('')}</div><input type="hidden" id="${id}" value="${cur}"></fieldset>`;}
 function shWireMeals(onPick){const m=$('#modalRoot .modal');if(!m)return;m.addEventListener('click',e=>{const b=e.target.closest('[data-shmeal]');if(!b)return;
@@ -211,24 +213,25 @@ async function logMealModal(mealId){
   const meal=await idbGet('meals',mealId);
   if(!meal){toast('That meal no longer exists');renderToday();if(curView==='food')renderFood();return;}
   const fmap=foodMap(await idbGetAll('foods'));const t=await mealMacros(meal,fmap);
-  const rows=meal.items.map(it=>{const f=fmap[it.foodId];if(!f)return '';const m=scale(f,it.servings);
-    return `<div class="entry"><div><div class="n">${esc(f.name)}</div><div class="s">${esc(qtyLabel(f.serving,it.servings))}</div></div><div class="k">${rnd(m.kcal)}<div class="xs muted" style="font-weight:600">${rnd(m.protein)}P ${rnd(m.carbs)}C ${rnd(m.fat)}F</div></div></div>`;
-  }).join('');
-  const slotSel=meal.slot?SLOT_KEY[meal.slot]:'lunch';
-  openModal(`<div class="mh"><h3>${esc(meal.name)}</h3><div class="row" style="gap:6px"><button class="pillbtn" id="mEdit" aria-label="Edit meal">✎ Edit</button><button class="x" onclick="closeModal()">✕</button></div></div>
-    ${meal.day?`<div class="sm muted" style="margin:-2px 0 10px">${DAY_FULL[meal.day]} · ${esc(meal.slot)}</div>`:''}
-    <div class="card" style="box-shadow:none;background:var(--brand-soft);border:none;margin-bottom:6px"><b style="font-size:var(--fs-body)">${rnd(t.kcal)} kcal</b> · ${rnd(t.protein)}P ${rnd(t.carbs)}C ${rnd(t.fat)}F</div>
-    <div class="grp">Ingredients</div>
-    <div class="card" style="padding:2px 14px;margin-bottom:14px">${rows||'<p class="sm muted">No items.</p>'}</div>
-    <label class="fl">Log to meal slot</label>
-    <select id="mSlot">${['breakfast','lunch','snack','dinner'].map(s=>`<option value="${s}"${s===slotSel?' selected':''}>${s[0].toUpperCase()+s.slice(1)}</option>`).join('')}</select>
-    <label class="fl">Date</label><input id="mDate" type="date" value="${curDate}">
-    <button class="btn" style="margin-top:16px" id="mSave">Add whole meal to log</button>`);
+  const its=(meal.items||[]).filter(it=>fmap[it.foodId]);
+  let slot=meal.slot&&SLOT_KEY[meal.slot]?SLOT_KEY[meal.slot]:(foodMeal||mealNow());
+  const goLabel=()=>`Add to ${MEAL_LABEL[slot].toLowerCase()}`;
+  const sub=meal.day?`${DAY_FULL[meal.day]}, ${esc(String(meal.slot||'').toLowerCase())}, from your meal plan`:`${its.length} food${its.length===1?'':'s'}`;
+  openModal(`${shHead(esc(meal.name),sub)}
+    <div class="sh-res">${shResult(t)}</div>
+    <div><h4 class="ms-h">What's in it</h4>${its.length?`<div class="rowlist">${its.map(it=>{const f=fmap[it.foodId],m=scale(f,it.servings);
+      return `<div class="rowitem ms-row"><span class="rowmain"><span class="rowt">${esc(f.name)}</span><span class="rows">${esc(qtyLabel(f.serving,it.servings))}</span></span><span class="ms-k">${rnd(m.kcal)} kcal</span></div>`;}).join('')}</div>`:'<p class="ms-empty">Nothing in this meal yet.</p>'}</div>
+    ${shMeals('mSlot',slot)}
+    ${curDate!==todayStr()?`<p class="sh-note">Adding to ${esc(niceDate(curDate))}</p>`:''}
+    <button type="button" class="btn sh-go" id="mSave"${its.length?'':' disabled'}>${goLabel()}</button>
+    <div class="sh-links"><button type="button" class="linkbtn" id="mEdit">Change what's in it</button></div>`);
+  shWireMeals(k=>{slot=k;$('#mSave').textContent=goLabel();});
   $('#mEdit').onclick=()=>{closeModal();buildMealModal(meal.id);};
-  $('#mSave').onclick=async()=>{const date=$('#mDate').value,slot=$('#mSlot').value;
-    for(const it of meal.items){const f=fmap[it.foodId];if(!f)continue;const m=scale(f,it.servings);
-      await idbPut('log',{id:uid(),date,meal:slot,foodId:f.id,name:f.name,serving:f.serving,servings:it.servings,kcal:m.kcal,protein:m.protein,carbs:m.carbs,fat:m.fat,ts:Date.now()});}
-    closeModal();buzz();toast('Logged '+meal.name);curDate=date;go('today');};
+  $('#mSave').onclick=async()=>{const date=curDate,s=$('#mSlot').value,ids=[];let ts=Date.now();$('#mSave').disabled=true; // one tap logs it once
+    for(const it of its){const f=fmap[it.foodId],m=scale(f,it.servings),id=uid();ids.push(id);
+      await idbPut('log',{id,date,meal:s,foodId:f.id,name:f.name,serving:f.serving,servings:it.servings,kcal:m.kcal,protein:m.protein,carbs:m.carbs,fat:m.fat,ts:ts++});}
+    closeModal();buzz();go('today');
+    toastAction(`Added ${meal.name} to ${MEAL_LABEL[s].toLowerCase()}${date===todayStr()?'':', '+dateInText(date)}`,'Undo',async()=>{for(const id of ids)await idbDel('log',id);renderToday();});};
 }
 
 async function editLogModal(id){
@@ -280,35 +283,106 @@ function addFoodModal(){
     closeModal();toast(`Saved ${name}`);foodSeg='mine';renderFood();};
 }
 
-async function buildMealModal(editId){
-  const foods=await idbGetAll('foods');
-  const meal=editId?await idbGet('meals',editId):null;
-  if(editId&&!meal){toast('That meal no longer exists');renderFood();return;}
-  openModal(`<div class="mh"><h3>${meal?'Edit meal':'Build a meal'}</h3><button class="x" onclick="closeModal()">✕</button></div>
-   ${meal&&meal.day?`<div class="sm muted" style="margin:-2px 0 6px">${DAY_FULL[meal.day]} · ${esc(meal.slot)} — from your plan; your edited version replaces it and survives plan updates.</div>`:''}
-   <label class="fl">Meal name</label><input id="bmName" placeholder="e.g. My Monday lunch" value="${meal?esc(meal.name):''}">
-   <label class="fl">Add items</label>
-   <div class="row" style="gap:8px"><select id="bmFood" style="flex:2">${foods.map(f=>`<option value="${f.id}">${esc(f.name)} (${esc(f.serving)})</option>`).join('')}</select>
-     <input id="bmServ" type="number" step="0.1" value="1" style="flex:1" inputmode="decimal">
-     <button class="btn sm sec" id="bmAdd" style="flex:none">Add</button></div>
-   <div id="bmItems" style="margin-top:10px"></div>
-   <button class="btn" style="margin-top:14px" id="bmSave">${meal?'Save changes':'Save meal'}</button>`);
-  const items=meal?meal.items.map(i=>({...i})):[];const fmap=foodMap(foods);
-  const draw=()=>{$('#bmItems').innerHTML=items.length?items.map((it,i)=>{const f=fmap[it.foodId];if(!f)return '';return `<div class="entry"><div class="n">${(it.servings+'').replace(/\.0$/,'')}× ${esc(f.name)}</div><button class="pillbtn" data-rm="${i}" aria-label="Remove item">✕</button></div>`;}).join(''):'<p class="sm muted">No items yet.</p>';};
-  draw();
-  $('#bmAdd').onclick=()=>{items.push({foodId:$('#bmFood').value,servings:parseFloat($('#bmServ').value)||1});draw();};
-  $('#bmItems').onclick=e=>{const b=e.target.closest('[data-rm]');if(b){items.splice(+b.dataset.rm,1);draw();}};
-  $('#bmSave').onclick=async()=>{const name=$('#bmName').value.trim();if(!name)return toast('Enter a name');if(!items.length)return toast('Add items');
-    if(meal){
-      if(meal.custom)await idbPut('meals',{...meal,name,items:items.slice()});
-      else{ // plan meal: replace with a custom copy in the same day/slot so seed updates keep it
-        await idbDel('meals',meal.id);
-        await idbPut('meals',{id:uid(),day:meal.day,slot:meal.slot,name,items:items.slice(),custom:true});
-      }
-      closeModal();toast('Meal updated');
-    }else{
-      await idbPut('meals',{id:uid(),name,items:items.slice(),custom:true});closeModal();toast('Meal saved');
-    }
+/* A meal or a recipe: a name, the foods in it with their amounts, ONE Save. Adding a food happens
+   inside the same sheet (find it, type the amount, back to the list), so nothing is lost.
+   Amounts are typed the way you weigh them: grams / ml for weight foods, a count for "1 egg". */
+function buildMealModal(editId){return foodSetSheet('meal',editId);}
+async function foodSetSheet(kind,editId){
+  const recipe=kind==='recipe',foods=await idbGetAll('foods'),fmap=foodMap(foods);
+  const src=editId?(recipe?fmap[editId]:await idbGet('meals',editId)):null;
+  if(editId&&!src){toast(recipe?'That recipe no longer exists':'That meal no longer exists');renderFood();return;}
+  const wu=f=>f?servingUnit(f.serving):null;
+  const servOf=it=>{const u=wu(fmap[it.foodId]);return u?it.amt/u.base:it.amt;};
+  const macOf=it=>{const f=fmap[it.foodId];return f?scale(f,servOf(it)):{kcal:0,protein:0,carbs:0,fat:0};};
+  // internal rows: {foodId, amt (g/ml or a count), orig (kept as is when the food was deleted)}
+  let items=recipe?((src&&src.ingredients)||[]).map(i=>({foodId:i.foodId,amt:+i.g||0,orig:i}))
+    :((src&&src.items)||[]).map(i=>{const u=wu(fmap[i.foodId]);return{foodId:i.foodId,amt:u?Math.round(i.servings*u.base*10)/10:+i.servings||0,orig:i};});
+  const word=recipe?'recipe':'meal',title=src?(recipe?'Change recipe':'Change meal'):(recipe?'New recipe':'New meal');
+  const recent=[...new Set((await idbGetAll('log')).sort((a,b)=>(b.ts||0)-(a.ts||0)).map(e=>e.foodId))].filter(id=>fmap[id]);
+  const usable=f=>!recipe||!!foodPer100(f);
+  openModal(`${shHead(title)}
+    <div class="ms-pane" id="msMain">
+      <label class="sh-fl" for="msName">Name<input id="msName" autocomplete="off" value="${esc(src?src.name:'')}" placeholder="${recipe?'e.g. Beef curry':'e.g. My usual lunch'}"></label>
+      ${recipe?`<p class="ms-lead">Add what goes in, raw. Weigh the whole pot once it's cooked. After that you log it by the gram, like any food.</p>`:''}
+      ${!recipe&&src&&src.day?`<p class="ms-lead">From your meal plan (${DAY_FULL[src.day]}, ${esc(String(src.slot||'').toLowerCase())}). Your version takes its place.</p>`:''}
+      <div class="ms-sec"><h4 class="ms-h" id="msListH">${recipe?'What goes in, raw':'What’s in it'}</h4><div id="msList"></div>
+        <button type="button" class="btn-quiet" id="msAdd">${recipe?'Add an ingredient':'Add a food'}</button></div>
+      ${recipe?`<label class="sh-fl" for="msCooked">Weight of the whole pot, cooked<span class="sh-amt small"><input id="msCooked" type="number" inputmode="decimal" min="0" step="any" value="${esc(String(src&&src.cookedG||''))}" placeholder="e.g. 1850"><span class="sh-unit">g</span></span></label>`:''}
+      <div class="sh-res" id="msRes" aria-live="polite"></div>
+      <button type="button" class="btn sh-go" id="msSave">${src?'Save changes':(recipe?'Save recipe':'Save meal')}</button>
+    </div>
+    <div class="ms-pane hidden" id="msPick">
+      <label class="sh-fl" for="msQ">${recipe?'Find an ingredient':'Find a food'}<input id="msQ" type="search" autocomplete="off" placeholder="e.g. chicken, rice"></label>
+      ${recipe?`<p class="ms-empty">Only foods measured in grams or ml can go in a recipe.</p>`:''}
+      <div id="msFoods"></div>
+      <button type="button" class="btn-quiet" id="msPickBack">Back to the ${word}</button>
+    </div>
+    <div class="ms-pane hidden" id="msAmtPane">
+      <div id="msAmtField"></div>
+      <div class="sh-res" id="msAmtRes" aria-live="polite"></div>
+      <button type="button" class="btn sh-go" id="msAmtGo">Add to the ${word}</button>
+      <div class="sh-links"><button type="button" class="linkbtn" id="msAmtBack">Back</button><button type="button" class="linkbtn danger hidden" id="msAmtDel">Take it out</button></div>
+    </div>`);
+  const m=$('#modalRoot .modal'),h=$('#sheetTitle');let editIx=null,pick=null;
+  const dirty=()=>{m.dataset.dirty='1';};
+  const show=(pane,head)=>{['msMain','msPick','msAmtPane'].forEach(id=>$('#'+id).classList.toggle('hidden',id!==pane));h.textContent=head||title;m.scrollTop=0;};
+  const totals=()=>items.reduce((t,it)=>{const x=macOf(it);return{kcal:t.kcal+x.kcal,protein:t.protein+x.protein,carbs:t.carbs+x.carbs,fat:t.fat+x.fat};},{kcal:0,protein:0,carbs:0,fat:0});
+  const drawRes=()=>{const t=totals(),box=$('#msRes');
+    if(!items.length){box.innerHTML=`<span>${recipe?'Add the ingredients to see the numbers.':'Add foods to see the numbers.'}</span>`;return;}
+    if(!recipe){box.innerHTML=shResult(t);return;}
+    const cooked=+$('#msCooked').value,k=cooked>0?100/cooked:0;
+    box.innerHTML=k?`<span class="ms-reslabel">Per 100 g cooked</span>${shResult({kcal:t.kcal*k,protein:t.protein*k,carbs:t.carbs*k,fat:t.fat*k})}`
+      :`<span class="ms-reslabel">The whole pot</span>${shResult(t)}<span>Add the cooked weight to get the numbers per 100 g.</span>`;};
+  const drawList=()=>{
+    $('#msList').innerHTML=items.length?`<div class="rowlist">${items.map((it,i)=>{const f=fmap[it.foodId],x=macOf(it),nm=f?esc(f.name):'A food you deleted';
+      return `<div class="rowitem foodrow2 ms-row">${f?`<button type="button" class="rowmain rowtap" data-msedit="${i}" aria-label="${nm}, ${esc(qtyLabel(f.serving,servOf(it)))}: change the amount"><span class="rowt">${nm}</span><span class="rows">${esc(qtyLabel(f.serving,servOf(it)))} · ${rnd(x.kcal)} kcal · ${rnd(x.protein)} g protein</span></button>`
+        :`<span class="rowmain"><span class="rowt">${nm}</span><span class="rows">Take it out, or keep it as it was</span></span>`}<button type="button" class="iconbtn" data-msrm="${i}" aria-label="Take out ${nm}"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button></div>`;}).join('')}</div>`
+      :`<p class="ms-empty">Nothing in it yet.</p>`;
+    drawRes();};
+  const foodRows=q=>{const toks=q.toLowerCase().split(/\s+/).filter(Boolean);
+    let list=foods.filter(usable);
+    if(toks.length)list=list.filter(f=>toks.every(t=>f.name.toLowerCase().includes(t))).sort((a,b)=>(b.name.toLowerCase().startsWith(toks[0])-a.name.toLowerCase().startsWith(toks[0]))||a.name.localeCompare(b.name));
+    else{const r=recent.map(id=>fmap[id]).filter(usable);list=r.length?r:list.sort((a,b)=>a.name.localeCompare(b.name));}
+    const shown=list.slice(0,40);
+    $('#msFoods').innerHTML=(!toks.length&&recent.some(id=>usable(fmap[id]))?`<h4 class="ms-h">You have these often</h4>`:'')
+      +(shown.length?`<div class="rowlist">${shown.map(f=>`<button type="button" class="rowitem strow rowtap" data-msfood="${esc(f.id)}"><span class="rowmain"><span class="rowt">${esc(f.name)}</span><span class="rows">${esc(f.serving)} · ${rnd(f.kcal)} kcal · ${rnd(f.protein)} g protein</span></span></button>`).join('')}</div>`:`<p class="ms-empty">No food matches. Add it under New food first.</p>`)
+      +(list.length>shown.length?`<p class="ms-empty">Type to find more.</p>`:'');};
+  const openAmt=(foodId,ix)=>{const f=fmap[foodId];if(!f)return;pick=foodId;editIx=ix;const u=wu(f),it=ix!=null?items[ix]:null;
+    $('#msAmtField').innerHTML=shAmount('msQty',u?'Amount':'How many',it?it.amt:(u?u.base:1),u?u.unit:countWord(f.serving),u?'1':'0.5');
+    $('#msAmtGo').textContent=ix!=null?'Save amount':`Add to the ${word}`;$('#msAmtDel').classList.toggle('hidden',ix==null);
+    show('msAmtPane',f.name);const q=$('#msQty'),upd=()=>{const v=+q.value||0;$('#msAmtRes').innerHTML=shResult(scale(f,u?v/u.base:v));};
+    q.addEventListener('input',upd);q.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#msAmtGo').click();}});upd();shFocus('msQty');};
+  const backToList=focusSel=>{show('msMain');drawList();setTimeout(()=>{const b=$(focusSel)||$('#msAdd');if(b)b.focus();},40);};
+  drawList();
+  $('#msName').addEventListener('input',dirty);
+  if(recipe)$('#msCooked').addEventListener('input',()=>{dirty();drawRes();});
+  $('#msAdd').onclick=()=>{$('#msQ').value='';foodRows('');show('msPick',recipe?'Add an ingredient':'Add a food');shFocus('msQ');};
+  $('#msQ').addEventListener('input',e=>foodRows(e.target.value));
+  $('#msPickBack').onclick=()=>backToList('#msAdd');
+  $('#msAmtBack').onclick=()=>{if(editIx!=null)backToList(`[data-msedit="${editIx}"]`);else{show('msPick',recipe?'Add an ingredient':'Add a food');shFocus('msQ');}};
+  $('#msAmtDel').onclick=()=>{if(editIx==null)return;items.splice(editIx,1);dirty();backToList('#msAdd');};
+  $('#msAmtGo').onclick=()=>{const v=Math.round((+$('#msQty').value||0)*10)/10;if(!(v>0)){toast('Enter an amount above 0');$('#msQty').focus();return;}
+    if(editIx!=null){items[editIx].amt=v;items[editIx].orig=null;backToList(`[data-msedit="${editIx}"]`);}
+    else{items.push({foodId:pick,amt:v});backToList('#msAdd');}
+    dirty();};
+  m.addEventListener('click',e=>{const f=e.target.closest('[data-msfood]');if(f){openAmt(f.dataset.msfood,null);return;}
+    const ed=e.target.closest('[data-msedit]');if(ed){const i=+ed.dataset.msedit;openAmt(items[i].foodId,i);return;}
+    const rm=e.target.closest('[data-msrm]');if(rm){const i=+rm.dataset.msrm,gone=items.splice(i,1)[0];dirty();drawList();
+      const nb=$(`[data-msrm="${Math.min(i,items.length-1)}"]`)||$('#msAdd');nb.focus();
+      const f2=fmap[gone.foodId];const say=$('#msRes');if(say)say.insertAdjacentHTML('afterbegin',`<span class="sr-only">Took out ${esc(f2?f2.name:'the food')}.</span>`);}});
+  $('#msSave').onclick=async()=>{const name=$('#msName').value.trim();
+    if(!name){toast(`Name the ${word}`);$('#msName').focus();return;}
+    if(!items.length){toast(recipe?'Add at least one ingredient':'Add at least one food');$('#msAdd').focus();return;}
+    if(recipe){const cooked=+$('#msCooked').value;if(!(cooked>0)){toast('Enter the cooked weight');$('#msCooked').focus();return;}
+      const t=totals(),k=100/cooked;
+      const ingredients=items.map(it=>fmap[it.foodId]?{foodId:it.foodId,g:it.amt}:it.orig).filter(Boolean);
+      const food={...(src||{}),id:src?src.id:uid(),name,group:'Recipes',serving:'100 g',kcal:rnd(t.kcal*k),protein:rnd(t.protein*k*10)/10,carbs:rnd(t.carbs*k*10)/10,fat:rnd(t.fat*k*10)/10,custom:true,kind:'recipe',ingredients,cookedG:cooked};
+      await idbPut('foods',food);closeModal();toast(`Saved ${name}. Log it by the gram`);foodSeg='mine';renderFood();return;}
+    const out=items.map(it=>fmap[it.foodId]?{foodId:it.foodId,servings:Math.round(servOf(it)*1000)/1000}:it.orig).filter(Boolean);
+    if(src){
+      if(src.custom)await idbPut('meals',{...src,name,items:out});
+      else{await idbDel('meals',src.id);await idbPut('meals',{id:uid(),day:src.day,slot:src.slot,name,items:out,custom:true});} // a plan meal: your copy in the same day and slot, so plan updates keep it
+      closeModal();toast(`Saved ${name}`);
+    }else{await idbPut('meals',{id:uid(),name,items:out,custom:true});closeModal();toast(`Saved ${name}`);}
     foodSeg='meals';renderFood();};
 }
-

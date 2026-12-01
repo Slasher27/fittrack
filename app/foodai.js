@@ -65,31 +65,4 @@ function renderDtl(){
 }
 
 /* ---------- recipes ---------- */
-async function recipeModal(editId){
-  const foods=await idbGetAll('foods');const fmap=foodMap(foods);
-  const rec=editId?foods.find(f=>f.id===editId):null;
-  const st={name:rec?.name||'',ingredients:rec?.ingredients?JSON.parse(JSON.stringify(rec.ingredients)):[],cookedG:rec?.cookedG||''};
-  openModal(`<div class="mh"><h3>${rec?'Edit recipe':'New recipe'}</h3><button class="x" onclick="closeModal()">✕</button></div>
-   <p class="sm muted" style="margin:0 0 8px">Add the raw ingredients, weigh the finished pot, and from then on you log "220 g of …" like any food. Cooked weight matters — water loss is what makes eyeballing wrong.</p>
-   <label class="fl">Recipe name</label><input id="rcName" value="${esc(st.name)}" placeholder="e.g. Beef curry">
-   <label class="fl">Ingredients</label><div id="rcList"></div>
-   <div class="row" style="gap:6px;margin-top:6px"><input id="rcQ" list="rcFoods" placeholder="Search a food…" style="flex:2" autocomplete="off"><input id="rcG" type="number" inputmode="decimal" placeholder="grams" style="flex:1"><button class="btn sm sec" id="rcAdd" style="flex:none">Add</button></div>
-   <datalist id="rcFoods">${foods.filter(f=>foodPer100(f)).sort((a,b)=>a.name.localeCompare(b.name)).map(f=>`<option value="${esc(f.name)}">`).join('')}</datalist>
-   <p class="xs muted" style="margin:4px 0 0">Only weight-based foods (per 100 g / ml) can go in a recipe. Countable ones (1 egg) — add them as grams: 1 egg ≈ 50 g.</p>
-   <label class="fl">Cooked weight of the whole recipe (g)</label><input id="rcCooked" type="number" inputmode="decimal" value="${esc(String(st.cookedG))}" placeholder="e.g. 1850">
-   <div id="rcTotals" class="sm" style="margin-top:8px"></div>
-   <button class="btn" style="margin-top:14px" id="rcSave">${rec?'Save changes':'Save recipe'}</button>`);
-  const totals=()=>st.ingredients.reduce((t,i)=>{const f=fmap[i.foodId];const p=f?foodPer100(f):null;if(!p)return t;const k=i.g/100;return{kcal:t.kcal+p.kcal*k,protein:t.protein+p.protein*k,carbs:t.carbs+p.carbs*k,fat:t.fat+p.fat*k,raw:t.raw+i.g};},{kcal:0,protein:0,carbs:0,fat:0,raw:0});
-  const draw=()=>{$('#rcList').innerHTML=st.ingredients.length?st.ingredients.map((i,ix)=>{const f=fmap[i.foodId];return`<div class="entry"><div><div class="n">${esc(f?f.name:'?')}</div><div class="s">${i.g} g</div></div><button class="pillbtn" data-rcrm="${ix}" aria-label="Remove">✕</button></div>`;}).join(''):'<p class="sm muted">No ingredients yet.</p>';
-    const t=totals();const cooked=+$('#rcCooked').value||t.raw;
-    $('#rcTotals').innerHTML=st.ingredients.length?`Whole recipe: <b>${rnd(t.kcal)} kcal</b> · P ${rnd(t.protein)} · C ${rnd(t.carbs)} · F ${rnd(t.fat)} · raw ${rnd(t.raw)} g${cooked?` → <b>per 100 g cooked: ${rnd(t.kcal/cooked*100)} kcal · P ${rnd(t.protein/cooked*100)} · C ${rnd(t.carbs/cooked*100)} · F ${rnd(t.fat/cooked*100)}</b>`:''}`:'';
-    $('#rcList').querySelectorAll('[data-rcrm]').forEach(b=>b.onclick=()=>{st.ingredients.splice(+b.dataset.rcrm,1);draw();});};
-  draw();
-  $('#rcCooked').oninput=draw;
-  $('#rcAdd').onclick=()=>{const name=$('#rcQ').value.trim();const g=+$('#rcG').value;const f=foods.find(x=>x.name.toLowerCase()===name.toLowerCase()&&foodPer100(x));if(!f)return toast('Pick a weight-based food from the list');if(!(g>0))return toast('Enter grams');st.ingredients.push({foodId:f.id,g});$('#rcQ').value='';$('#rcG').value='';draw();};
-  $('#rcSave').onclick=async()=>{const name=$('#rcName').value.trim();if(!name)return toast('Name the recipe');if(!st.ingredients.length)return toast('Add at least one ingredient');
-    const cooked=+$('#rcCooked').value;if(!(cooked>0))return toast('Enter the cooked weight');
-    const t=totals();const k=100/cooked;
-    const food={id:rec?rec.id:uid(),name,group:'Recipes',serving:'100 g',kcal:rnd(t.kcal*k),protein:rnd(t.protein*k*10)/10,carbs:rnd(t.carbs*k*10)/10,fat:rnd(t.fat*k*10)/10,custom:true,kind:'recipe',ingredients:st.ingredients,cookedG:cooked};
-    await idbPut('foods',food);closeModal();toast('Recipe saved — log it by grams');foodSeg='mine';renderFood();};
-}
+function recipeModal(editId){return foodSetSheet('recipe',editId);} // the meal sheet, in grams, plus the cooked weight (app/food.js)

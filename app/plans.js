@@ -161,18 +161,19 @@ function deStart(){if(!DE)return;const p=planById(DE.planId);if(!p||!p.days[DE.k
 /* one exercise: sets / reps / rest, plus move and remove */
 function deEditModal(i){
   const e=DE&&DE.day.ex[i];if(!e)return;const t=e.tgt||{},mode=e.mode||'reps',n=DE.day.ex.length;
-  const num=(id,label,val,ph)=>`<div><label class="fl" for="${id}">${label}</label><input id="${id}" type="number" inputmode="numeric" min="1" value="${val??''}" placeholder="${ph||''}"></div>`;
+  const num=(id,label,val,ph,unit)=>`<label class="sh-fl" for="${id}">${label}<span class="sh-amt small"><input id="${id}" type="number" inputmode="numeric" min="1" value="${val??''}" placeholder="${ph||''}">${unit?`<span class="sh-unit">${unit}</span>`:''}</span></label>`;
   const itemsText=(e.items||[]).map(it=>it.name+(it.secs?` ${it.secs}s`:it.reps?` ${it.reps}${it.perSide?' per side':''}`:'')).join('\n');
-  openModal(`<div class="mh"><h3>${esc(e.name)}</h3><button class="x" onclick="closeModal()">✕</button></div>
+  openModal(`${shHead(esc(exDisplay?exDisplay(e.name):e.name),esc(exTargetText(e)))}
     ${mode==='rounds'?`${num('exRounds','Rounds',t.rounds||3)}
-        <label class="fl" for="exItems">Each round (one exercise per line)</label><textarea id="exItems" rows="4" placeholder="Plank 40s&#10;Dead bug 10 per side">${esc(itemsText)}</textarea>`
-     :mode==='time'?`<div class="in2">${num('exSets','Sets',t.sets||3)}${num('exSecs','Seconds each',t.secs||30)}</div>`
-     :`<div class="in3">${num('exSets','Sets',t.sets||3)}${num('exMin','Min reps',t.reps&&t.reps!=='amrap'?t.reps.min:'','8')}${num('exMax','Max reps',t.reps&&t.reps!=='amrap'?t.reps.max:'','10')}</div>
-       <label class="checkrow"><input type="checkbox" id="exAmrap"${t.reps==='amrap'?' checked':''}>As many reps as possible (AMRAP)</label>
-       <label class="checkrow"><input type="checkbox" id="exSide"${e.perSide?' checked':''}>Reps are per side (single leg / arm)</label>`}
-    ${num('exRest',mode==='rounds'?'Rest between rounds (seconds)':'Rest between sets (seconds)',e.rest||'')}
-    <button type="button" class="btn exsave" id="exSave">Save</button>
-    <div class="exmoves"><button type="button" class="btn-quiet" id="exUp"${i===0?' disabled':''}>Up</button><button type="button" class="btn-quiet" id="exDown"${i===n-1?' disabled':''}>Down</button><button type="button" class="btn-quiet danger" id="exRemove">Remove</button></div>`);
+        <label class="sh-fl" for="exItems">Each round, one exercise per line<textarea id="exItems" rows="4" placeholder="Plank 40s&#10;Dead bug 10 per side">${esc(itemsText)}</textarea></label>`
+     :mode==='time'?`<div class="sh-grid">${num('exSets','Sets',t.sets||3)}${num('exSecs','Each set',t.secs||30,'','s')}</div>`
+     :`<div class="sh-grid three">${num('exSets','Sets',t.sets||3)}${num('exMin','Reps, from',t.reps&&t.reps!=='amrap'?t.reps.min:'','8')}${num('exMax','to',t.reps&&t.reps!=='amrap'?t.reps.max:'','10')}</div>
+       <div class="sh-checks"><label class="checkrow"><input type="checkbox" id="exAmrap"${t.reps==='amrap'?' checked':''}>As many reps as you can</label>
+       <label class="checkrow"><input type="checkbox" id="exSide"${e.perSide?' checked':''}>Reps are for each side (one leg or arm at a time)</label></div>`}
+    ${num('exRest',mode==='rounds'?'Rest between rounds':'Rest between sets',e.rest||'','','s')}
+    <button type="button" class="btn sh-go" id="exSave">Save</button>
+    <div class="exmoves"><button type="button" class="btn-quiet" id="exUp"${i===0?' disabled':''}>Move up</button><button type="button" class="btn-quiet" id="exDown"${i===n-1?' disabled':''}>Move down</button><button type="button" class="btn-quiet danger" id="exRemove">Take out</button></div>`);
+  {const m=$('#modalRoot .modal');m.addEventListener('input',()=>{m.dataset.dirty='1';});}
   {const am=$('#exAmrap');if(am){const sync=()=>{$('#exMin').disabled=$('#exMax').disabled=am.checked;};am.onchange=sync;sync();}} // AMRAP has no rep range
   const move=async dir=>{if(apply()===false)return;closeModal();await deMove(i,dir);deEditModal(i+dir);const b=$(dir<0?'#exUp':'#exDown');if(b&&!b.disabled)b.focus();}; // keeps typed values; the sheet follows the exercise
   $('#exUp').onclick=()=>move(-1);
@@ -202,8 +203,8 @@ function planMenu(){
   const main=p.id===PROG.id,id=esc(p.id),single=onDay&&deIsSingle(p),saved=onDay&&!!p.days[DE.key];
   const item=(attr,label,cls)=>`<button type="button" class="btn-quiet${cls?' '+cls:''}" ${attr}>${label}</button>`;
   const dayItems=onDay&&!single?item('data-dayren','Rename this day')+(saved?item('data-daydel','Delete this day','danger'):''):'';
-  openModal(`<div class="mh"><h3>${esc(p.name)}</h3><button class="x" onclick="closeModal()">✕</button></div>
-    ${dayItems?`<div class="grp">This day · ${esc(dayTitle(DE.day.title))}</div><div class="optlist">${dayItems}</div><div class="grp">The whole plan</div>`:''}
+  openModal(`${shHead(esc(p.name))}
+    ${dayItems?`<div><h4 class="ms-h">This day: ${esc(dayTitle(DE.day.title))}</h4><div class="optlist">${dayItems}</div></div><h4 class="ms-h">The whole plan</h4>`:''}
     <div class="optlist">
       ${main?'':item(`data-planmain="${id}"`,'Make this my main plan')}
       ${item(`data-planren="${id}"`,'Rename plan')}
@@ -240,28 +241,37 @@ async function burntOn(date,list){
 async function activityModal(id,type){
   const ex=id?await idbGet('workouts',id):null;if(id&&!isActivity(ex))return;
   const kg=await bodyKg();
-  const a0=ex?ex.activity:(type||'walk');
-  openModal(`<div class="mh"><h3>${ex?'Edit activity':'Log an activity'}</h3><button class="x" onclick="closeModal()">✕</button></div>
-    <label class="fl" for="acType">Activity</label><select id="acType">${ACTIVITIES.map(a=>`<option value="${a.id}"${a.id===a0?' selected':''}>${a.label}</option>`).join('')}</select>
-    <div class="in2"><div><label class="fl" for="acMins">Minutes</label><input id="acMins" type="number" inputmode="numeric" min="1" value="${ex?ex.mins:''}" placeholder="45"></div>
-      <div><label class="fl" for="acEffort">Effort</label><select id="acEffort">${EFFORTS.map(e=>`<option value="${e[0]}"${(ex?ex.effort:'moderate')===e[0]?' selected':''}>${e[1]}</option>`).join('')}</select></div></div>
-    <div class="in2"><div><label class="fl" for="acDate">Date</label><input id="acDate" type="date" value="${ex?ex.date:todayStr()}"></div>
-      <div><label class="fl" for="acKcal">Calories burnt</label><input id="acKcal" type="number" inputmode="numeric" min="0" value="${ex?ex.kcal:''}"></div></div>
-    <p class="sm muted acnote" id="acNote">Estimated from your weight (${rnd(kg)} kg), the time and the effort. Change it if your watch says otherwise.</p>
-    <label class="fl" for="acNotes">Note (optional)</label><input id="acNotes" value="${esc(ex?ex.notes||'':'')}" autocomplete="off">
-    <button type="button" class="btn exsave" id="acSave">${ex?'Save changes':'Save activity'}</button>
-    ${ex?`<button type="button" class="btn danger dedel" id="acDel">Delete this activity</button>`:''}`);
-  let touched=!!ex&&!ex.kcalAuto; // a number typed by hand is kept; an estimate keeps following minutes / effort
-  const est=()=>{if(touched)return;const a=ACTIVITIES.find(x=>x.id===$('#acType').value),m=+$('#acMins').value||0;$('#acKcal').value=m?kcalEst(a.met,kg,m,$('#acEffort').value):'';};
-  ['acType','acMins','acEffort'].forEach(i=>$('#'+i).addEventListener('input',est));
-  $('#acKcal').addEventListener('input',()=>{touched=true;});
+  let act=ex?ex.activity:(type||'walk'),effort=ex&&ex.effort?ex.effort:'moderate';
+  const day0=ex?ex.date:todayStr();
+  openModal(`${shHead(ex?'Change activity':'Log an activity')}
+    <fieldset class="sh-meals"><legend>What you did</legend><div class="sh-mealbtns three">${ACTIVITIES.map(a=>`<button type="button" data-acact="${a.id}" aria-pressed="${a.id===act}">${a.label}</button>`).join('')}</div></fieldset>
+    ${shAmount('acMins','How long',ex?ex.mins:'','min','1')}
+    <fieldset class="sh-meals"><legend>How hard</legend><div class="sh-mealbtns three">${EFFORTS.map(e=>`<button type="button" data-aceff="${e[0]}" aria-pressed="${e[0]===effort}">${e[1]}</button>`).join('')}</div></fieldset>
+    <label class="sh-fl" for="acKcal">Calories burnt<span class="sh-amt small"><input id="acKcal" type="number" inputmode="numeric" min="0" value="${ex?ex.kcal:''}" aria-describedby="acNote"><span class="sh-unit">kcal</span></span></label>
+    <p class="sh-note" id="acNote">An estimate from your weight (${rnd(kg)} kg), how long and how hard. If your watch says otherwise, type its number.</p>
+    <label class="sh-datel${day0===todayStr()?' hidden':''}" for="acDate" id="acDateWrap">Day<input id="acDate" type="date" value="${day0}" max="${todayStr()}"></label>
+    <label class="sh-fl" for="acNotes">Note, if you want one<input id="acNotes" value="${esc(ex?ex.notes||'':'')}" autocomplete="off"></label>
+    <button type="button" class="btn sh-go" id="acSave">${ex?'Save changes':'Save activity'}</button>
+    <div class="sh-links">${day0===todayStr()?`<button type="button" class="linkbtn" id="acDayBtn">It was another day</button>`:'<span></span>'}${ex?`<button type="button" class="linkbtn danger" id="acDel">Delete this activity</button>`:''}</div>`);
+  const m=$('#modalRoot .modal');
+  let touched=!!ex&&!ex.kcalAuto; // a number typed by hand is kept; an estimate keeps following the time and effort
+  const est=()=>{if(touched)return;const a=ACTIVITIES.find(x=>x.id===act),mins=+$('#acMins').value||0;$('#acKcal').value=mins?kcalEst(a.met,kg,mins,effort):'';};
+  m.addEventListener('click',e=>{const a=e.target.closest('[data-acact]'),f=e.target.closest('[data-aceff]');const b=a||f;if(!b)return;
+    const sel=a?'[data-acact]':'[data-aceff]';m.querySelectorAll(sel).forEach(x=>x.setAttribute('aria-pressed',x===b));
+    if(a)act=a.dataset.acact;else effort=f.dataset.aceff;m.dataset.dirty='1';est();});
+  $('#acMins').addEventListener('input',()=>{m.dataset.dirty='1';est();});
+  $('#acKcal').addEventListener('input',()=>{touched=!!$('#acKcal').value;m.dataset.dirty='1';if(!touched)est();});
+  ['acDate','acNotes'].forEach(i=>$('#'+i).addEventListener('input',()=>{m.dataset.dirty='1';}));
+  $('#acMins').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#acSave').click();}});
+  {const db=$('#acDayBtn');if(db)db.onclick=()=>{$('#acDateWrap').classList.remove('hidden');db.classList.add('hidden');$('#acDate').focus();};}
+  if(!ex)shFocus('acMins');
   $('#acSave').onclick=async()=>{
-    const a=ACTIVITIES.find(x=>x.id===$('#acType').value),mins=Math.min(1440,Math.max(0,Math.round(+$('#acMins').value||0)));
+    const a=ACTIVITIES.find(x=>x.id===act),mins=Math.min(1440,Math.max(0,Math.round(+$('#acMins').value||0)));
     const typed=Math.min(20000,Math.max(0,Math.round(+$('#acKcal').value||0)));
     if(!mins){toast('Enter how many minutes');$('#acMins').focus();return;}
     const rec={id:ex?ex.id:uid(),kind:'activity',activity:a.id,title:a.label,date:$('#acDate').value||todayStr(),ts:ex?ex.ts:Date.now(),
-      mins,effort:$('#acEffort').value,kcal:touched&&typed?typed:kcalEst(a.met,kg,mins,$('#acEffort').value),kcalAuto:!(touched&&typed),notes:$('#acNotes').value.trim(),exercises:[]};
-    closeModal();await idbPut('workouts',rec);toast(`${a.label} saved · ≈${rec.kcal} kcal`);await activityRefresh();
+      mins,effort,kcal:touched&&typed?typed:kcalEst(a.met,kg,mins,effort),kcalAuto:!(touched&&typed),notes:$('#acNotes').value.trim(),exercises:[]};
+    closeModal();await idbPut('workouts',rec);toast(`${a.label} saved, about ${rec.kcal} kcal`);await activityRefresh();
     {const f=$('#actLog');if(f&&curView==='train')f.focus({preventScroll:true});}
   };
   const del=$('#acDel');if(del)del.onclick=async()=>{closeModal();await idbDel('workouts',ex.id);

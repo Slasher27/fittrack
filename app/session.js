@@ -280,12 +280,12 @@ function wireSession(){
 /* ---------- Exercise options + picker (bottom sheets opened from the logger) ---------- */
 function exOptionsModal(ei){
   const ex=SES&&SES.session.exercises[ei];if(!ex)return;const n=SES.session.exercises.length;
-  openModal(`<div class="mh"><h3>${esc(ex.name)}</h3><button class="x" onclick="closeModal()">✕</button></div>
+  openModal(`${shHead(esc(exDisplay(ex.name)))}
     <div class="optlist">
       <button type="button" class="btn-quiet" data-opt="swap">Swap for another exercise</button>
       <button type="button" class="btn-quiet" data-opt="up"${ei===0?' disabled':''}>Move up</button>
       <button type="button" class="btn-quiet" data-opt="down"${ei===n-1?' disabled':''}>Move down</button>
-      <button type="button" class="btn-quiet danger" data-opt="remove">Remove from this session</button>
+      <button type="button" class="btn-quiet danger" data-opt="remove">Take it out of this workout</button>
     </div>`);
   $('#modalRoot .modal').addEventListener('click',e=>{
     const b=e.target.closest('[data-opt]');if(!b||!SES)return;const o=b.dataset.opt;
@@ -307,26 +307,26 @@ function exPickModal({title,forEx,onPick,exclude,multi,onDone}){ // multi: stays
   const TICK='<svg class="ic-s" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
   const row=c=>{const miss=exMissing(c),was=inSes.has(c.id),now=addedNow.has(c.id);
     const sub=c.fromPlan?'from your plans':esc((c.primary||[]).join(', '));
-    if(was||now)return `<div class="entry pickrow picked"><div><div class="n">${esc(c.name)}</div><div class="s">${now?'Added':'Already in this list'}</div></div><span class="pickmark">${TICK}</span></div>`;
-    return `<button type="button" class="entry pickrow" data-pick="${esc(c.name)}"><div><div class="n">${esc(c.name)}</div><div class="s">${sub}${miss.length?`${sub?' · ':''}<span class="warnx">needs ${esc(miss.join(', '))}</span>`:''}</div></div><span class="pickmark">${PLUS}</span></button>`;};
+    if(was||now)return `<div class="entry pickrow picked"><div><div class="n">${esc(exDisplay(c.name))}</div><div class="s">${now?'Added':'Already in this list'}</div></div><span class="pickmark">${TICK}</span></div>`;
+    return `<button type="button" class="entry pickrow" data-pick="${esc(c.name)}"><div><div class="n">${esc(exDisplay(c.name))}</div><div class="s">${sub}${miss.length?`${sub?' · ':''}<span class="warnx">needs ${esc(miss.join(', '))}</span>`:''}</div></div><span class="pickmark">${PLUS}</span></button>`;};
   const byName=(a,b)=>(exAvailable(b)-exAvailable(a))||a.name.localeCompare(b.name);
   const list=q=>{
     q=exKey(q);
     if(!q&&!pat){
       if(c0){const alts=exAlternatives(c0,8).filter(c=>!inSes.has(c.id));
-        return alts.length?`<div class="grp">Suggested swaps</div>${alts.map(row).join('')}`:`<p class="sm muted">No close alternatives found. Search, or pick a type above.</p>`;}
-      return `<p class="sm muted">Search, or pick a type above to browse ${Object.keys(EXBYID).length} exercises. What your gym can do comes first.</p>`;
+        return alts.length?`<h4 class="ms-h">Close swaps</h4>${alts.map(row).join('')}`:`<p class="ms-empty">No close swaps found. Search, or pick a type above.</p>`;}
+      return `<p class="ms-empty">Search, or pick a type above to browse ${Object.keys(EXBYID).length} exercises. What your kit allows comes first.</p>`;
     }
     const toks=q?q.split(' '):[];
     const hits=pool.filter(c=>{if(pat&&c.pattern!==pat&&c.region!==pat)return false;
         const hay=exKey(c.name+' '+(c.aliases||[]).join(' ')+' '+(c.primary||[]).join(' '));return toks.every(t=>hay.includes(t));})
       .sort((a,b)=>byName(a,b)).sort((a,b)=>q?(exKey(b.name).startsWith(q)-exKey(a.name).startsWith(q)):0).slice(0,60);
     const exact=!q||pool.some(c=>exKey(c.name)===q)||inSes.has('name:'+q)||addedNow.has('name:'+q); // a name already there is not offered again
-    return (hits.length?hits.map(row).join(''):`<p class="sm muted">Nothing in the library matches.</p>`)
+    return (hits.length?hits.map(row).join(''):`<p class="ms-empty">Nothing in the library matches.</p>`)
       +(exact?'':`<button type="button" class="entry pickrow" data-pickraw><div><div class="n">Use “<span id="pickRawName"></span>”</div><div class="s">Add it under your own name</div></div><span class="pickmark">${PLUS}</span></button>`);
   };
-  openModal(`<div class="mh"><h3>${esc(title)}</h3><button class="x" onclick="closeModal()">✕</button></div>
-    <label class="fl" for="pickQ">Search exercises</label><input id="pickQ" type="search" autocomplete="off" placeholder="e.g. row, squat, biceps">
+  openModal(`${shHead(esc(title))}
+    <label class="sh-fl" for="pickQ">Search exercises<input id="pickQ" type="search" autocomplete="off" placeholder="e.g. row, squat, biceps"></label>
     <div class="pickpats" role="group" aria-label="Type of exercise">${PAT.map(([k,l])=>`<button type="button" class="chip${k===''?' on':''}" data-pickpat="${k}" aria-pressed="${k===''}">${l}</button>`).join('')}</div>
     <div id="pickList" class="picklist"></div>
     ${multi?`<button type="button" class="btn pickdone" id="pickDone">Done</button>`:''}`);

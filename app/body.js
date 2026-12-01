@@ -149,16 +149,22 @@ async function renderPhotos(){
   grid.innerHTML=list.map(p=>{if(!p.blob)return `<div class="pcell pending" aria-label="Photo syncing"><span class="tag2">${esc(p.category||'')}</span><span class="cap">${niceDate(p.date)} · syncing…</span></div>`;const url=URL.createObjectURL(p.blob);return `<div class="pcell" role="button" tabindex="0" data-photo="${p.id}"><img src="${url}" alt="${esc(p.category||'Progress')} photo, ${niceDate(p.date)}"><span class="tag2">${esc(p.category||'')}</span><span class="cap">${niceDate(p.date)}</span></div>`;}).join('');
 }
 function addPhotoModal(){
-  openModal(`<div class="mh"><h3>Add progress photo</h3><button class="x" onclick="closeModal()">✕</button></div>
-   <label class="fl">Photo</label>
-   <input id="phFile" type="file" accept="image/*" capture="environment">
-   <label class="fl">Date</label><input id="phDate" type="date" value="${todayStr()}">
-   <label class="fl">Angle</label><select id="phCat"><option>Front</option><option>Side</option><option>Back</option></select>
-   <label class="fl">Note (optional)</label><input id="phNote" placeholder="e.g. morning, fasted">
-   <button class="btn" style="margin-top:14px" id="phSave">Save photo</button>`);
-  $('#phSave').onclick=async()=>{const file=$('#phFile').files[0];if(!file)return toast('Choose a photo');
+  let cat='Front';
+  openModal(`${shHead('Add a progress photo')}
+   <label class="sh-fl" for="phFile">Photo<input id="phFile" type="file" accept="image/*" capture="environment"></label>
+   <fieldset class="sh-meals"><legend>Which side</legend><div class="sh-mealbtns three">${['Front','Side','Back'].map(c=>`<button type="button" data-phcat="${c}" aria-pressed="${c===cat}">${c}</button>`).join('')}</div></fieldset>
+   <label class="sh-datel hidden" for="phDate" id="phDateWrap">Day<input id="phDate" type="date" value="${todayStr()}" max="${todayStr()}"></label>
+   <label class="sh-fl" for="phNote">Note, if you want one<input id="phNote" placeholder="e.g. morning, before breakfast" autocomplete="off"></label>
+   <button type="button" class="btn sh-go" id="phSave">Save photo</button>
+   <div class="sh-links"><button type="button" class="linkbtn" id="phDayBtn">It was taken another day</button></div>`);
+  const m=$('#modalRoot .modal');
+  m.addEventListener('click',e=>{const b=e.target.closest('[data-phcat]');if(!b)return;cat=b.dataset.phcat;m.querySelectorAll('[data-phcat]').forEach(x=>x.setAttribute('aria-pressed',x===b));});
+  $('#phFile').addEventListener('change',()=>{m.dataset.dirty='1';});
+  $('#phDayBtn').onclick=()=>{$('#phDateWrap').classList.remove('hidden');$('#phDayBtn').classList.add('hidden');$('#phDate').focus();};
+  $('#phSave').onclick=async()=>{const file=$('#phFile').files[0];if(!file){toast('Choose a photo');$('#phFile').focus();return;}
+    const date=$('#phDate').value||todayStr(),note=$('#phNote').value.trim();$('#phSave').disabled=true;
     const blob=await compressImage(file);
-    await idbPut('photos',{id:uid(),date:$('#phDate').value,category:$('#phCat').value,note:$('#phNote').value.trim(),blob,ts:Date.now()});
+    await idbPut('photos',{id:uid(),date,category:cat,note,blob,ts:Date.now()});
     closeModal();buzz();toast('Photo saved');renderPhotos();};
 }
 function compressImage(file){return new Promise(res=>{const img=new Image();img.onload=()=>{const max=1280;let{width:w,height:h}=img;if(w>h&&w>max){h=h*max/w;w=max;}else if(h>max){w=w*max/h;h=max;}
@@ -166,7 +172,7 @@ function compressImage(file){return new Promise(res=>{const img=new Image();img.
 function viewPhotoModal(id){idbGet('photos',id).then(p=>{if(!p||!p.blob)return toast('Photo still syncing from your account');
   if(!p){toast('Photo no longer exists');renderPhotos();return;}
   const url=URL.createObjectURL(p.blob);
-  openModal(`<div class="mh"><h3>${esc(p.category)} · ${niceDate(p.date)}</h3><button class="x" onclick="closeModal()">✕</button></div>
+  openModal(`${shHead(`${esc(p.category)}, ${esc(dateInText(p.date))}`)}
    <img src="${url}" alt="${esc(p.category||'Progress')} photo, ${niceDate(p.date)}" style="width:100%;border-radius:14px">
    <div class="in2" style="margin-top:12px">
      <div><label class="fl" for="phEcat" style="margin-top:0">Angle</label><select id="phEcat">${['Front','Side','Back'].map(c=>`<option${c===p.category?' selected':''}>${c}</option>`).join('')}</select></div>
