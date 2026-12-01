@@ -77,7 +77,7 @@ async function signIn(p, email, pass, up = false) {
     await page.evaluate(() => go('food')); await page.evaluate(() => { const b = document.querySelector('#view-food [data-fseg="library"]'); b && b.click(); });
     await page.waitForTimeout(300);
     await page.click('#view-food [data-logfood]', { force: true }); await page.waitForSelector('#modalRoot .modal');
-    await page.click('#mSave', { force: true }); await page.waitForTimeout(300);
+    await page.click('#mNow', { force: true }); await page.waitForTimeout(300);
     ok(await page.evaluate(() => idbGetAll('log').then(a => a.length === 1)), 'food logged');
     await page.evaluate(() => addMeasureModal()); await page.fill('#msW', '82.5'); await page.click('#msSave'); await page.waitForTimeout(300);
     ok(await page.evaluate(() => idbGetAll('measurements').then(a => a.length === 1 && a[0].weight === 82.5)), 'measurement saved');

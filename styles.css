@@ -1271,3 +1271,56 @@ body:has(#view-exhist:not(.hidden)) #restBackWo{display:inline-flex}
 body:not(.session-mode) #restTimer{display:none}
 #restTimer{position:fixed;left:0;right:0;bottom:0;max-width:680px;margin:0 auto;padding-bottom:calc(var(--sp-4) + env(safe-area-inset-bottom))} /* lives outside the views so a peek at the history keeps it */
 body.session-mode .view{padding-bottom:calc(var(--sp-10) + 88px)}
+
+/* ---------- HOME DASHBOARD + ADD FOOD PLATE (2026-12-01, canvas row 10) ---------- */
+.dtile{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card);padding:var(--sp-4)}
+.dsec{display:flex;flex-direction:column;gap:var(--sp-3);margin-top:var(--sp-6)}
+.dsec-h{margin:0;font-size:var(--fs-caption);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.dlab{font-size:var(--fs-caption);font-weight:600;color:var(--muted)}
+#view-today .calblock{display:flex;flex-direction:column;gap:var(--sp-3);margin-top:var(--sp-4)}
+#view-today .calmacros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-3)}
+.mac{display:flex;flex-direction:column;gap:var(--sp-1);font-size:var(--fs-caption)}
+.minibar{height:6px;border-radius:3px;background:var(--track);overflow:hidden}
+.minibar i{display:block;height:100%;width:0;background:var(--p);border-radius:3px}
+.minibar.c i{background:var(--c)}.minibar.f i{background:var(--f)}
+.todayacts{display:grid;grid-template-columns:1.4fr 1fr;gap:var(--sp-3);margin-top:var(--sp-3)}
+.todayacts .todayadd{margin:0;min-height:56px}
+.watertile{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4)}
+.watertile .rowmain{gap:0;font-size:var(--fs-caption)}
+.watertile b{font-size:var(--fs-body)}
+#todaySetup:not(:empty){margin-top:var(--sp-3)}
+.setuptile{display:flex;align-items:center;gap:var(--sp-3)}
+.dlist{padding:0 var(--sp-4)}
+.mealfold{border-top:0;border-bottom:1px solid var(--line)}
+.dlist>:last-child{border-bottom:0}
+.mealfold summary .rowmain{flex:1}
+.mealk{font-family:var(--font-display);font-size:var(--fs-lg);font-weight:700}
+.mealrow{min-height:60px;border-bottom:1px solid var(--line)}
+.mealitems .rowitem{padding-left:var(--sp-3)}
+.mealadd{margin:var(--sp-1) 0 var(--sp-2) var(--sp-3)}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3)}
+.dgrid .dtile{display:flex;flex-direction:column;gap:var(--sp-1)}
+.dgrid .dtile .btn-quiet{margin-top:auto;width:100%}
+.dgrid .dtile .rows{margin-bottom:var(--sp-2)}
+.dtile-t{font-size:var(--fs-body);font-weight:700;line-height:1.25}
+.dtile-n{font-family:var(--font-display);font-size:var(--fs-2xl);font-weight:700;line-height:1}
+.dtile-n small{font-family:inherit;font-size:var(--fs-caption);color:var(--muted);font-weight:500}
+.dtile-link{display:flex;align-items:center;gap:var(--sp-3);width:100%;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
+#todayWeek:not(:empty){margin-top:0}
+#todayCoach .rowlist{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card);padding:0 var(--sp-4);margin-top:var(--sp-6)}
+.foodhead{align-items:flex-start}
+.foodhead-t{flex:1;min-width:0}
+.foodto{margin:0;font-size:var(--fs-caption);color:var(--muted)}
+.foodfolds{margin-top:var(--sp-4)}
+.foodfold .rowlist{margin-bottom:var(--sp-2)}
+.foodday{margin-left:var(--sp-3)}
+.foodday .histfold-t{font-size:var(--fs-body)}
+.foodmore{border-top:0}
+.foodmore .histfold-t{font-size:var(--fs-caption);font-weight:600}
+.platebar{display:flex;align-items:center;gap:var(--sp-3);width:100%;padding:var(--sp-3) var(--sp-4);border:0;border-radius:var(--r-lg);background:var(--volt);color:var(--volt-ink);font:inherit;text-align:left;cursor:pointer}
+.platebar-t{flex:1;display:flex;flex-direction:column;font-size:var(--fs-caption);font-weight:600}
+.platebar-t b{font-family:var(--font-display);font-size:var(--fs-lg)}
+.platebar-go{display:flex;align-items:center;gap:var(--sp-1);font-weight:700}
+.platebar .chev{color:inherit}
+.dtile-open{display:flex;flex-direction:column;gap:var(--sp-1);padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:44px}
+.dtile-open .dlab{display:flex;justify-content:space-between;align-items:center}

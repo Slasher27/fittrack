@@ -5,7 +5,7 @@
 let todaySeq=0;
 async function renderToday(){const seq=++todaySeq,stale=()=>seq!==todaySeq; // ‹ › tapped quickly: only the newest render paints
   $('#dayLabel').textContent=niceDate(curDate);
-  {const isToday=curDate>=todayStr();$('#nextDay').disabled=isToday;$('#eatenH').textContent=isToday?'Eaten today':'Eaten';}
+  $('#nextDay').disabled=curDate>=todayStr();
   const entries=(await idbByDate('log',curDate)).sort((a,b)=>a.ts-b.ts);
   const tot={kcal:0,protein:0,carbs:0,fat:0};
   entries.forEach(e=>{tot.kcal+=+e.kcal||0;tot.protein+=+e.protein||0;tot.carbs+=+e.carbs||0;tot.fat+=+e.fat||0;});
@@ -25,56 +25,56 @@ async function renderToday(){const seq=++todaySeq,stale=()=>seq!==todaySeq; // �
   $('#calTarget').textContent=T.kcal;
   $('#calBar').style.width=Math.min(100,T.kcal?tot.kcal/T.kcal*100:0)+'%';$('#calBar').classList.toggle('over',over);
   $('#calBarWrap').setAttribute('aria-label',`${rnd(tot.kcal)} of ${T.kcal} calories eaten`);
-  for(const[id,val,tg]of[['p',tot.protein,T.protein],['c',tot.carbs,T.carbs],['f',tot.fat,T.fat]]){$('#'+id+'Txt').textContent=rnd(val);$('#'+id+'Tgt').textContent=tg;}
+  for(const[id,val,tg]of[['p',tot.protein,T.protein],['c',tot.carbs,T.carbs],['f',tot.fat,T.fat]]){$('#'+id+'Txt').textContent=rnd(val);$('#'+id+'Tgt').textContent=tg;$('#'+id+'Bar').style.width=Math.min(100,tg?val/tg*100:0)+'%';}
 
-  // ---- what is next today: plain rows, each with one quiet action ----
-  const row=(label,title,sub,action)=>`<div class="rowitem todayrow"><span class="rowmain"><span class="rows">${label}</span><span class="rowt">${title}</span>${sub?`<span class="rows">${sub}</span>`:''}</span>${action||''}</div>`;
+  // ---- the dashboard below the numbers: water beside Add food, the four meals, training and body, the week ----
   const grouped={};entries.forEach(e=>{const k=String(e.meal||'').toLowerCase(),g=['breakfast','lunch','snack','dinner'].includes(k)?k:'other';(grouped[g]=grouped[g]||[]).push(e);});
   const dayAbbr=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][parseD(curDate).getDay()];
-  const planMeals=Object.values((await idbGetAll('meals')).filter(m=>m.day===dayAbbr&&m.slot).reduce((o,m)=>{if(!o[m.slot]||(m.custom&&!o[m.slot].custom))o[m.slot]=m;return o;},{})).sort((a,b)=>(SLOT_ORDER[a.slot]??9)-(SLOT_ORDER[b.slot]??9));
   const fmap=foodMap(await idbGetAll('foods'));
-  const mealState=[];for(const m of planMeals)mealState.push({m,done:!!(grouped[SLOT_KEY[m.slot]]||[]).length,t:await mealMacros(m,fmap)});
-  const next=mealState.find(x=>!x.done),later=mealState.filter(x=>!x.done&&x!==next);
-  const rows=[];
-  if(!PROFILE&&SET.setupLater)rows.push(row('Setup',`Finish setting up`,`About 2 minutes. Until then these are example targets`,`<button type="button" class="btn-quiet sm" data-obstart>Finish</button>`));
-  if(next)rows.push(row(`Next meal on your plan · ${esc(next.m.slot)}`,esc(next.m.name),`${rnd(next.t.kcal)} kcal · ${rnd(next.t.protein)} g protein`,`<button type="button" class="btn-quiet sm" data-logmeal="${esc(next.m.id)}">Log it</button>`)
-    +(later.length?`<details class="moreplans"><summary>${later.length} more planned meal${later.length===1?'':'s'} today<span class="chev" aria-hidden="true">›</span></summary>${later.map(x=>row(esc(x.m.slot),esc(x.m.name),`${rnd(x.t.kcal)} kcal · ${rnd(x.t.protein)} g protein`,`<button type="button" class="btn-quiet sm" data-logmeal="${esc(x.m.id)}">Log it</button>`)).join('')}</details>`:''));
-  const nxw=curDate===todayStr()&&!strengthToday.length?nextWorkout(await idbGetAll('workouts')):null; // the next workout in the plan's sequence, whatever the weekday
-  if(nxw){const d=PROG.days[nxw.key],multi=planDayCount(PROG)>1;
-    rows.push(row('Next workout',esc(multi?dayTitle(d.title):PROG.name),`${d.ex.length} exercise${d.ex.length===1?'':'s'}`,`<button type="button" class="btn-quiet sm" data-startday="${esc(nxw.key)}">Start</button>`));}
-  for(const w of wos){
-    if(isActivity(w)){rows.push(row('Activity',esc(w.title),`${+w.mins||0} min · ≈${+w.kcal||0} kcal`,`<button type="button" class="btn-quiet sm" data-openact="${esc(w.id)}">Edit</button>`));continue;}
-    const done=setsDone(w);if(!done)continue; // an empty workout is not worth a row
-    rows.push(row('Trained',esc(dayTitle(w.title)),`${done} set${done===1?'':'s'}${w.mins?` · ${w.mins} min`:''}`,`<button type="button" class="btn-quiet sm" data-openwo="${esc(w.id)}">View</button>`));}
-  const meas=(await idbByDate('measurements',curDate))[0];
-  rows.push(`<div class="rowitem todayrow"><button type="button" class="rowmain rowtap" data-nav="body" aria-label="Open weight and measurements"><span class="rows">Weight</span><span class="rowt">${meas&&meas.weight!=null&&+meas.weight>0?`${kgTxt(+meas.weight)} kg`:'Not weighed '+(curDate===todayStr()?'today':'this day')}</span>${meas&&meas.waist?`<span class="rows">waist ${meas.waist} cm</span>`:''}</button><button type="button" class="btn-quiet sm" data-weighin="${meas?esc(meas.id):''}">${meas?'Change':'Weigh in'}</button></div>`);
+  const plan={};for(const m of planMealsOnce((await idbGetAll('meals')).filter(m=>m.day===dayAbbr)))plan[SLOT_KEY[m.slot]]=m;
+  const labels={breakfast:'Breakfast',lunch:'Lunch',snack:'Snack',dinner:'Dinner',other:'Other'};
+  let meals='';
+  for(const slot of ['breakfast','lunch','snack','dinner','other']){const list=grouped[slot]||[],pm=plan[slot];
+    if(!list.length&&slot==='other')continue;
+    if(list.length){const k=list.reduce((t,e)=>t+(+e.kcal||0),0),p=list.reduce((t,e)=>t+(+e.protein||0),0);
+      meals+=`<details class="histfold mealfold" name="todaymeals"><summary><span class="rowmain"><span class="rowt">${labels[slot]}</span><span class="rows">${list.length} food${list.length===1?'':'s'} · ${rnd(p)} g protein</span></span><span class="mealk">${nfmt(k)}</span><span class="chev" aria-hidden="true">›</span></summary>
+        <div class="rowlist mealitems">${list.map(e=>`<div class="rowitem todayrow"><button type="button" class="rowmain rowtap" data-editlog="${esc(e.id)}" aria-label="Change ${esc(e.name)}"><span class="rowt">${esc(e.name)}${e.estimated?' · estimate':''}</span><span class="rows">${esc(qtyLabel(e.serving,+e.servings))} · ${rnd(e.protein)} g protein</span></button><span class="rowk">${rnd(e.kcal)}</span><button type="button" class="iconbtn" data-dellog="${esc(e.id)}" aria-label="Remove ${esc(e.name)}" title="Remove"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button></div>`).join('')}</div>
+        ${slot==='other'?'':`<button type="button" class="linkbtn mealadd" data-addfood="${slot}">+ Add to ${labels[slot].toLowerCase()}</button>`}</details>`;continue;}
+    const t=pm?await mealMacros(pm,fmap):null;
+    meals+=`<div class="rowitem mealrow"><span class="rowmain"><span class="rowt">${labels[slot]}</span><span class="rows">${pm?`On your plan: ${esc(pm.name)} · ${rnd(t.kcal)} kcal`:'Nothing yet'}</span></span>${pm?`<button type="button" class="btn-quiet sm" data-logmeal="${esc(pm.id)}">Log it</button>`:`<button type="button" class="btn-quiet sm" data-addfood="${slot}" aria-label="Add to ${labels[slot].toLowerCase()}">Add</button>`}</div>`;}
   if(stale())return;
-  $('#todayNext').innerHTML=`<div class="rowlist">${rows.join('')}</div>`;
-
-  // ---- eaten today ----
-  const order=['breakfast','lunch','snack','dinner','other'],labels={breakfast:'Breakfast',lunch:'Lunch',snack:'Snack',dinner:'Dinner',other:'Other'};
-  let html='';
-  for(const slot of order){const list=grouped[slot];if(!list||!list.length)continue; // by meal, each with its subtotal
-    const sk=list.reduce((t,e)=>t+(+e.kcal||0),0),sp=list.reduce((t,e)=>t+(+e.protein||0),0);
-    html+=`<div class="eatgrp"><h4 class="eatgrp-h"><span>${labels[slot]}</span>${list.length>1?`<span>${nfmt(sk)} kcal · ${rnd(sp)} g protein</span>`:''}</h4><div class="rowlist">${list.map(e=>
-      `<div class="rowitem todayrow"><button type="button" class="rowmain rowtap" data-editlog="${esc(e.id)}" aria-label="Change ${esc(e.name)}"><span class="rowt">${esc(e.name)}</span><span class="rows">${esc(qtyLabel(e.serving,+e.servings))} · ${rnd(e.protein)} g protein</span></button><span class="rowk">${rnd(e.kcal)}</span><button type="button" class="iconbtn" data-dellog="${esc(e.id)}" aria-label="Remove ${esc(e.name)}" title="Remove"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button></div>`).join('')}</div></div>`;}
+  $('#todayFood').innerHTML=meals+(entries.length?'':`<button type="button" class="linkbtn mealadd" data-repeatday>Repeat yesterday’s food</button>`);
+  $('#todaySetup').innerHTML=!PROFILE&&SET.setupLater?`<div class="dtile setuptile"><span class="rowmain"><span class="rowt">Finish setting up</span><span class="rows">About 2 minutes. Until then these are example targets</span></span><button type="button" class="btn-quiet sm" data-obstart>Finish</button></div>`:'';
+  // training and body: two tiles
+  const nxw=curDate===todayStr()&&!strengthToday.length?nextWorkout(await idbGetAll('workouts')):null;
+  let tr;
+  if(strengthToday.length){const w=strengthToday[0],n=setsDone(w);tr=`<span class="dlab">Trained</span><span class="dtile-t">${esc(dayTitle(w.title))}</span><span class="rows">${n} set${n===1?'':'s'}${w.mins?` · ${w.mins} min`:''}</span><button type="button" class="btn-quiet sm" data-openwo="${esc(w.id)}">View</button>`;}
+  else if(nxw){const d=PROG.days[nxw.key],multi=planDayCount(PROG)>1;tr=`<span class="dlab">Next workout</span><span class="dtile-t">${esc(multi?dayTitle(d.title):PROG.name)}</span><span class="rows">${d.ex.length} exercise${d.ex.length===1?'':'s'}</span><button type="button" class="btn-quiet sm" data-startday="${esc(nxw.key)}">Start</button>`;}
+  else tr=`<span class="dlab">Training</span><span class="dtile-t">Nothing planned</span><span class="rows">Rest, or pick a workout</span><button type="button" class="btn-quiet sm" data-nav="train">Open Train</button>`;
+  const acts=wos.filter(isActivity);
+  if(acts.length)tr=tr.replace('</span><button',`</span><span class="rows">${acts.map(a=>`${esc(a.title)} ${+a.mins||0} min`).join(', ')}</span><button`);
+  const meas=(await idbByDate('measurements',curDate))[0],has=meas&&+meas.weight>0;
+  const st=await computeStats();
+  const tr7=st.trend!=null?(Math.abs(st.trend)<0.05?'Steady this week':`${Math.abs(st.trend).toFixed(1)} kg ${st.trend<0?'down':'up'} a week`):'';
+  const wtile=`<button type="button" class="dtile-open" data-nav="body"><span class="dlab">Weight<span class="chev" aria-hidden="true">›</span></span><span class="dtile-n">${has?`${kgTxt(+meas.weight)}<small> kg</small>`:st.lastWeigh?`${kgTxt(+st.lastWeigh.weight)}<small> kg</small>`:'–'}</span><span class="rows">${has?esc(tr7||'Weighed in'):curDate===todayStr()?'Not weighed today':'Not weighed this day'}</span></button><button type="button" class="btn-quiet sm" data-weighin${has?`="${esc(meas.id)}"`:''}>${has?'Change':'Weigh in'}</button>`;
   if(stale())return;
-  $('#todayFood').innerHTML=html?html
-    :`<p class="scr-empty">Nothing logged ${curDate===todayStr()?'yet today':'on this day'}.</p><button type="button" class="btn-quiet" data-repeatday>Repeat yesterday’s food</button>`;
-
-  // ---- water ----
+  tr=tr.replace(/^<span class="dlab">([^<]*)<\/span>([\s\S]*?)<button/,(m,l,body)=>`<button type="button" class="dtile-open" data-nav="train"><span class="dlab">${l}<span class="chev" aria-hidden="true">›</span></span>${body}</button><button`); // the top of a tile opens its screen
+  $('#todayNext').innerHTML=`<div class="dtile">${tr}</div><div class="dtile">${wtile}</div>`;
+  // water: a tile beside Add food
   const waterMl=(await idbByDate('water',curDate)).reduce((s,w)=>s+w.ml,0);
   const litres=(waterMl/1000).toFixed(2).replace(/\.?0+$/,'')||'0';
   if(stale())return;
-  $('#todayWater').innerHTML=`<div class="rowitem todayrow waterrow"><span class="rowmain"><span class="rowt">Water</span><span class="rows">${litres} of ${WATER_TARGET_ML/1000} litres${waterMl>=WATER_TARGET_ML?' · done':''}</span></span>${waterMl?`<button type="button" class="btn-quiet sm" data-water="undo" aria-label="Undo last water entry">Undo</button>`:''}<button type="button" class="btn-quiet sm" data-wateradd>Add water</button></div>`;
-  if(curDate===todayStr()){const wk=await weekGlance();if(stale())return;
-    $('#todayWater').insertAdjacentHTML('beforeend',`<div class="rowitem todayrow"><button type="button" class="rowmain rowtap" data-coachweek><span class="rows">This week</span><span class="rowt">${esc(wk.title)}</span>${wk.sub?`<span class="rows">${esc(wk.sub)}</span>`:''}<span class="sr-only">. Open the coach</span></button><span class="chev" aria-hidden="true">›</span></div>`);}
+  $('#todayWater').innerHTML=`<span class="rowmain"><span class="dlab">Water</span><span><b>${litres}</b> / ${WATER_TARGET_ML/1000} L${waterMl>=WATER_TARGET_ML?' · done':''}</span></span><button type="button" class="iconbtn" data-wateradd aria-label="Add water, ${litres} of ${WATER_TARGET_ML/1000} litres so far"><svg class="ic-s" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>`;
+  // this week
+  if(curDate===todayStr()){const wk=await weekGlance(st);if(stale())return;
+    $('#todayWeek').innerHTML=`<button type="button" class="dtile dtile-link" data-coachweek><span class="rowmain"><span class="dlab">This week</span><span class="dtile-t">${esc(wk.title)}</span>${wk.sub?`<span class="rows">${esc(wk.sub)}</span>`:''}</span><span class="sr-only">. Open the coach</span><span class="chev" aria-hidden="true">›</span></button>`;}
+  else $('#todayWeek').innerHTML='';
   renderCoach();
 }
 
 /* "This week" in one line, from the same numbers the Coach's This week shows */
-async function weekGlance(){
-  const st=await computeStats(),wk=weeklyVolume(await idbGetAll('workouts'),1)[0]||{sessions:0},ppw=plannedPerWeek();
+async function weekGlance(st){
+  st=st||await computeStats();const wk=weeklyVolume(await idbGetAll('workouts'),1)[0]||{sessions:0},ppw=plannedPerWeek();
   const n=wk.sessions||0;
   const title=[`${n}${ppw?' of '+ppw:''} workout${(ppw||n)===1?'':'s'}`,st.kcal7!=null?`${rnd(st.kcal7)} kcal a day`:''].filter(Boolean).join(' · ');
   const tr=st.trend,sub=tr!=null?(Math.abs(tr)<0.05?'Weight steady this week':`Weight ${Math.abs(tr).toFixed(1)} kg ${tr<0?'down':'up'} a week`):'';

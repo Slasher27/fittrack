@@ -83,33 +83,32 @@
 <div class="view scr" id="view-today">
   <div class="scr-row todayhead"><h2 class="scr-title" id="dayLabel">Today</h2>
     <div class="daynav"><button class="iconbtn" id="prevDay" aria-label="Previous day" title="Previous day"><svg class="ic-s" aria-hidden="true"><use href="#i-prev"/></svg></button><button class="iconbtn" id="nextDay" aria-label="Next day" title="Next day"><svg class="ic-s" aria-hidden="true"><use href="#i-next"/></svg></button></div></div>
-  <section class="calblock" aria-label="Calories">
+  <section class="calblock dtile" aria-label="Calories">
     <div class="calbig"><span class="calnum" id="calRemain">2150</span><span class="callab" id="calLab">calories left</span></div>
     <div class="calbar" id="calBarWrap" role="img" aria-label="0 of 2150 calories eaten"><i id="calBar"></i></div>
-    <div class="calmacros"><span>Protein <b id="pTxt">0</b> of <span id="pTgt">180</span> g</span><span>Carbs <b id="cTxt">0</b> of <span id="cTgt">190</span> g</span><span>Fat <b id="fTxt">0</b> of <span id="fTgt">75</span> g</span></div>
+    <div class="calmacros">
+      <div class="mac"><span class="dlab">Protein</span><span><b id="pTxt">0</b> / <span id="pTgt">180</span> g</span><div class="minibar"><i id="pBar"></i></div></div>
+      <div class="mac"><span class="dlab">Carbs</span><span><b id="cTxt">0</b> / <span id="cTgt">190</span> g</span><div class="minibar c"><i id="cBar"></i></div></div>
+      <div class="mac"><span class="dlab">Fat</span><span><b id="fTxt">0</b> / <span id="fTgt">75</span> g</span><div class="minibar f"><i id="fBar"></i></div></div>
+    </div>
     <div class="calfoot2"><b id="calEaten">0</b> eaten of <b id="calTarget">2150</b><span id="tgtMode"></span><span id="burntWrap" class="hidden"> · ≈<b id="calBurnt">0</b> burnt</span></div>
   </section>
-  <button type="button" class="btn todayadd" data-addfood>Add food</button>
-  <div id="todayNext"></div>
-  <section><h3 class="scr-h" id="eatenH">Eaten today</h3><div id="todayFood"></div></section>
-  <div id="todayWater"></div>
+  <div class="todayacts"><button type="button" class="btn todayadd" data-addfood>Add food</button><div class="dtile watertile" id="todayWater"></div></div>
+  <div id="todaySetup"></div>
+  <section class="dsec" aria-labelledby="mealsH"><h3 class="dsec-h" id="mealsH">Meals</h3><div class="dtile dlist" id="todayFood"></div></section>
+  <section class="dsec" aria-labelledby="tbH"><h3 class="dsec-h" id="tbH">Training and body</h3><div class="dgrid" id="todayNext"></div><div id="todayWeek"></div></section>
   <div id="todayCoach"></div>
 </div>
 
 <!-- FOOD -->
 <div class="view hidden scr" id="view-food">
-  <div class="scr-titlerow"><h2 class="scr-title">Food</h2><button type="button" class="btn-quiet sm" id="foodNewBtn" aria-haspopup="dialog" aria-label="New food, recipe or meal">New…</button></div>
+  <div class="subhead foodhead"><button class="iconbtn" data-nav="today" aria-label="Back to Home" title="Back to Home"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><div class="foodhead-t"><h2 class="vt">Add food</h2><p class="foodto" id="foodTo"></p></div><button type="button" class="btn-quiet sm" id="foodNewBtn" aria-haspopup="dialog" aria-label="New food, recipe or meal">New…</button></div>
   <form id="dtlForm" class="dtlform" autocomplete="off">
     <label class="fl" for="dtlInput">Search, or describe what you ate</label>
     <textarea id="dtlInput" rows="1" placeholder="e.g. chicken, or 2 eggs on toast and a flat white" enterkeyhint="search"></textarea>
     <div class="dtlbtns"><button class="iconbtn micbtn hidden" type="button" id="dtlMic" aria-label="Dictate" title="Dictate"><svg class="ic-s" aria-hidden="true"><use href="#i-mic"/></svg></button><button class="btn-quiet" type="submit" id="dtlGo">Check macros</button></div>
   </form>
   <div id="dtlOut"></div>
-  <div class="seg" role="group" aria-label="Show">
-    <button type="button" data-fseg="library" class="on">Foods</button>
-    <button type="button" data-fseg="meals">Meal plan</button>
-    <button type="button" data-fseg="mine">My foods</button>
-  </div>
   <div id="foodList"></div>
   <div class="scrbar" id="foodBar"></div>
 </div>
