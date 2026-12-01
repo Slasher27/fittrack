@@ -5,6 +5,7 @@ function go(view){
   if(view==='session'){document.body.classList.add('session-mode');wakeOn();}
   if(view==='exhist')exhistFrom=curView==='exhist'?exhistFrom:curView;
   curView=view;
+  document.body.classList.toggle('ob-mode',view==='onboard'); // setup hides the menu and header
   $$('.view').forEach(v=>v.classList.add('hidden'));
   const v=$('#view-'+view);v.classList.remove('hidden');
   v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter');
@@ -120,6 +121,8 @@ document.addEventListener('click',async e=>{
   if(t.closest('[data-obnext]')){obNext();return;}
   if(t.closest('[data-obprev]')){obCollect();OB.step=Math.max(0,OB.step-1);renderOnboard();return;}
   if(t.closest('[data-obcancel]')){go(PROFILE?'coach':'today');return;}
+  if(t.closest('[data-obresback]')){renderOnboard();return;}
+  const ok2=t.closest('[data-obkit]');if(ok2){obKit(ok2.dataset.obkit);return;}
   if(t.closest('[data-obstart]')){startOnboarding(!!PROFILE);return;}
   if(t.closest('[data-review]')){runWeeklyReview();return;}
   const cq=t.closest('[data-coachq]');if(cq){go('coach');coachSend(cq.dataset.coachq);return;}
