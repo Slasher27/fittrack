@@ -6,7 +6,7 @@ function go(view){
   if(view==='exhist')exhistFrom=curView==='exhist'?exhistFrom:curView;
   if(view==='body'&&curView!=='body')bodyShowAll=false;
   if(view==='gym'&&curView!=='gym')gymEdit=null;
-  if(view==='library'&&curView!=='library'&&curView!=='exhist'){libOpen=null;libCounts=null;libLimit=60;} // the library opens on its list (coming back from an exercise's history keeps the exercise) // My gym always opens on its list // the history starts short each visit
+  if(view==='library'&&curView!=='library'&&!(curView==='exhist'&&exhistFrom==='library')){libOpen=null;libCounts=null;libLimit=60;libFocus='#view-library .subhead .vt';} // opening the library: focus its title // the library opens on its list (coming back from an exercise's history keeps the exercise) // My gym always opens on its list // the history starts short each visit
   curView=view;
   document.body.classList.toggle('ob-mode',view==='onboard'); // setup hides the menu and header
   $$('.view').forEach(v=>v.classList.add('hidden'));
@@ -143,8 +143,9 @@ document.addEventListener('click',async e=>{
   const av=t.closest('[data-arcview]');if(av){coachArchiveView(av.dataset.arcview);return;}
   if(t.closest('[data-arcback]')){coachArchiveModal();return;}
   const xh=t.closest('[data-exhist]');if(xh){renderExHist(xh.dataset.exhist);go('exhist');return;}
-  const lg=t.closest('[data-libgo]');if(lg){libOpen=lg.dataset.libgo;window.scrollTo(0,0);renderLibrary();return;}
-  const lx=t.closest('[data-libex]');if(lx){libOpen=lx.dataset.libex;libBackTo=lx.dataset.libex;libScroll=window.scrollY;window.scrollTo(0,0);renderLibrary();return;}
+  const lg=t.closest('[data-libgo]');if(lg){libFocus=null;libOpen=lg.dataset.libgo;window.scrollTo(0,0);renderLibrary();return;}
+  const lx=t.closest('[data-libex]');if(lx){libFocus=null;toastClear();libOpen=lx.dataset.libex;libBackTo=lx.dataset.libex;libScroll=window.scrollY;window.scrollTo(0,0);renderLibrary();return;}
+  if(t.closest('[data-libminel]')){libMine=!libMine;libLimit=60;libFocus='#libMine';renderLibrary();return;}
   if(t.closest('#libMine')){libMine=!libMine;libLimit=60;libFocus='#libMine';renderLibrary();return;}
   if(t.closest('[data-libfilter]')){libFilterSheet();return;}
   if(t.closest('[data-libmore]')){const n=$$('#libBody [data-libex]').length;libLimit+=60;await renderLibrary();const r=$$('#libBody [data-libex]')[n];if(r)r.focus();return;}

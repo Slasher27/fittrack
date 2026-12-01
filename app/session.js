@@ -444,7 +444,7 @@ async function renderExHist(name){
   const b=exerciseBests(hist);
   const c=exFind(name);
   const mode=hist.length?hist[hist.length-1].mode:(c&&c.metric==='time'?'time':'reps');
-  $('#exhTitle').textContent=c?c.name:name;
+  $('#exhTitle').textContent=typeof exDisplay==='function'?exDisplay(c?c.name:name):(c?c.name:name);
   const kpi=(v,l)=>`<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
   const stats=mode==='reps'
     ?[kpi(b.bestW?`${b.bestW.w||'bw'}×${b.bestW.r}`:'–','heaviest set'),kpi(b.bestE?b.bestE.e1rm+' kg':'–','est. 1RM'),kpi(b.bestVol?`${b.bestVol.w}×${b.bestVol.r}`:'–','best volume set'),kpi(hist.length,'sessions')]

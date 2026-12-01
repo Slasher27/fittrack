@@ -53,10 +53,12 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  await p.fill('#libQ','curl');await wt(150);
  const curls=await p.$$eval('#libBody [data-libex] .n',r=>r.map(x=>x.textContent));ok(curls.length>=8&&curls.every(n=>/curl/i.test(n)),'search "curl" → '+curls.length+' curls');
  ok(await p.$eval('[data-libex="concentration-curl"], [data-libex] ',()=>true)&&/Concentration curl/.test(curls.join('|'))&&/per arm/.test(await p.textContent('#libBody')),'names in sentence case; one-arm work says "per arm"');
+ for(const w of ['shoulders','upper back','legs','abs','dumbbell']){await p.fill('#libQ',w);await wt(120);ok(await rows()>3,`search by plain words: "${w}" finds ${await rows()}`);}
+ await p.fill('#libQ','curl');await wt(120);
  await p.click('[data-libex="ez-curl"]');await wt(250);
  const det=await p.textContent('#libBody');
  ok(/How to do it/.test(det)&&/biceps/.test(det)&&/EZ bar.*not in My gym/i.test(det),'an exercise page: steps, muscles, and kit you don\'t have');
- ok(/Instead, try/.test(det)&&/DB curl|Barbell curl|KB curl|Band curl/i.test(det),'equipment-aware alternatives offered');
+ ok(/Instead, try/.test(det)&&/Dumbbell curl|DB curl|Barbell curl|Kettlebell curl|Band curl/i.test(det),'equipment-aware alternatives offered');
  const alt=await p.$eval('#libBody [data-libgo]',b=>b.dataset.libgo);await p.click(`[data-libgo="${alt}"]`);await wt(250);
  ok(await p.evaluate(a=>libOpen===a,alt),'tapping an alternative opens it');
  const before=await p.evaluate(()=>JSON.stringify(PROG.days.A.ex.map(e=>e.name)));

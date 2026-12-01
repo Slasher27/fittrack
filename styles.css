@@ -1146,3 +1146,12 @@ button.strow{border-bottom:1px solid var(--line)}
 .libplan{margin:var(--sp-4) 0 var(--sp-1);font-size:var(--fs-caption);font-weight:700;color:var(--muted)}
 .libaddlist{max-height:60vh;overflow:auto}
 .lfclear{align-self:center}
+
+/* after the library reviews */
+.libbar-t{flex:0 1 auto;cursor:pointer}
+.libbar .btn-quiet{margin-left:auto}
+.liblabel{display:block;font-size:var(--fs-caption);font-weight:600;color:var(--muted);margin-bottom:var(--sp-1)}
+.libneed .rowt{font-weight:400}
+.libneed{min-height:52px}
+#view-library #libBody{padding-bottom:96px} /* an Undo toast never sits on the Add button */
+#view-library .subhead .vt.hidden{display:none}
