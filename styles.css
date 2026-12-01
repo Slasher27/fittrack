@@ -688,7 +688,7 @@ body.session-mode .view{padding-bottom:var(--sp-10)}
 .histfold summary{display:flex;align-items:center;gap:var(--sp-3);min-height:56px;cursor:pointer;list-style:none}
 .histfold summary::-webkit-details-marker{display:none}
 .histfold-t{flex:1;font-size:var(--fs-lg);font-weight:700}
-.histfold[open] summary .chev{transform:rotate(90deg)}
+.histfold[open]>summary .chev{transform:rotate(90deg)}
 #view-history .seg{margin-top:var(--sp-4)}
 #trainWeek{margin-bottom:var(--sp-2)}
 .hero2-warn{align-self:flex-start;min-height:44px;padding:0;background:none;border:none;color:var(--c);font:inherit;font-size:var(--fs-caption);font-weight:600;text-align:left;text-decoration:underline;cursor:pointer}
@@ -804,7 +804,6 @@ body.session-mode .toast{bottom:calc(104px + env(safe-area-inset-bottom))}
 .todayrow .btn-quiet.sm,.todayrow .iconbtn{flex:none}
 .rowtap{padding:0;background:none;border:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:52px;justify-content:center}
 .rowk{flex:none;font-family:var(--font-display);font-size:var(--fs-lg);font-weight:700;font-variant-numeric:tabular-nums}
-.waterrow{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 #view-today .scr-h{margin-bottom:var(--sp-1)}
 #view-today .moreplans{border-bottom:1px solid var(--line)}
 #view-today #todayFood .btn-quiet{margin-top:var(--sp-2)}
@@ -822,7 +821,6 @@ body.session-mode .toast{bottom:calc(104px + env(safe-area-inset-bottom))}
 #view-food .scr-title{margin-bottom:var(--sp-4)}
 #dtlInput{min-height:56px}
 #view-food .dtlbtns .btn-quiet{flex:1}
-#view-food .seg{margin:var(--sp-4) 0 var(--sp-2)}
 .foodgrp{margin:var(--sp-5) 0 var(--sp-1)}
 .foodrow2{cursor:default;min-height:64px}
 .foodrow2 .rowtap{min-height:52px;justify-content:center}
@@ -830,13 +828,7 @@ body.session-mode .toast{bottom:calc(104px + env(safe-area-inset-bottom))}
 .pickmark{background:none;cursor:pointer;padding:0}
 button.pickmark.on{background:var(--volt);border-color:var(--volt);color:var(--volt-ink)}
 .foodonline{margin-top:var(--sp-4)}
-.foodbar{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);margin-bottom:var(--sp-3)}
-.foodbar-t{display:flex;flex-direction:column;line-height:1.15;font-size:var(--fs-caption);color:var(--muted)}
-.foodbar-t b{font-family:var(--font-display);font-size:var(--fs-xl);color:var(--ink)}
-.foodbar-m{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-caption);font-weight:600;color:var(--muted)}
-.foodbar-m select{width:auto;min-height:44px;padding:0 var(--sp-3)}
 .linkbtn{background:none;border:0;padding:0 var(--sp-1);min-height:44px;font:inherit;font-size:var(--fs-caption);font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;align-self:flex-start}
-.foodbar-t .linkbtn{margin-left:calc(-1 * var(--sp-1))}
 .fooddate{display:flex;align-items:center;flex-wrap:wrap;gap:0 var(--sp-2);margin:var(--sp-3) 0 0;font-size:var(--fs-caption);font-weight:600;color:var(--ink)}
 
 /* ---------- after the recorder reviews (2026-11-30) ---------- */
@@ -1234,8 +1226,6 @@ button.strow{border-bottom:1px solid var(--line)}
 .scr-titlerow{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3)}
 .scr-titlerow .scr-title{margin:0}
 .scr-titlerow .btn-quiet{flex:none}
-.eatgrp+.eatgrp{margin-top:var(--sp-4)}
-.eatgrp-h{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-3);margin:var(--sp-2) 0 0;padding-right:52px;font-size:var(--fs-caption);font-weight:600;color:var(--muted);text-transform:none;letter-spacing:0}
 .sesacts.setdel{flex:1 0 100%;display:flex;justify-content:flex-end;gap:var(--sp-3);margin-top:var(--sp-3)}
 .sesacts.setdel .linkbtn{color:var(--muted)}
 .vtable td.good,.prline{color:var(--accent-text)}
@@ -1245,11 +1235,6 @@ button.strow{border-bottom:1px solid var(--line)}
 .sescue summary::-webkit-details-marker{display:none}
 .sescue[open] summary .chev{transform:rotate(90deg)}
 .sescue ol{margin:0;padding-left:var(--sp-5);display:flex;flex-direction:column;gap:var(--sp-1);font-size:var(--fs-caption);color:var(--muted);line-height:1.5}
-.traylist{list-style:none;margin:0 0 var(--sp-3);padding:0;max-height:32vh;overflow-y:auto;border-bottom:1px solid var(--line)}
-.trayitem{display:flex;align-items:center;gap:var(--sp-2);min-height:52px;border-top:1px solid var(--line)}
-.trayitem:first-child{border-top:0}
-.trayitem .rowtap{min-height:48px}
-.trayitem .iconbtn{background:none;border-color:transparent;color:var(--muted)}
 
 /* ---------- EXERCISE HISTORY (rebuilt 2026-12-01, canvas row 9) ---------- */
 #exhBody{display:flex;flex-direction:column;gap:var(--sp-6)}
@@ -1274,21 +1259,21 @@ body.session-mode .view{padding-bottom:calc(var(--sp-10) + 88px)}
 
 /* ---------- HOME DASHBOARD + ADD FOOD PLATE (2026-12-01, canvas row 10) ---------- */
 .dtile{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card);padding:var(--sp-4)}
-.dsec{display:flex;flex-direction:column;gap:var(--sp-3);margin-top:var(--sp-6)}
+.dsec{display:flex;flex-direction:column;gap:var(--sp-3)}
 .dsec-h{margin:0;font-size:var(--fs-caption);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .dlab{font-size:var(--fs-caption);font-weight:600;color:var(--muted)}
-#view-today .calblock{display:flex;flex-direction:column;gap:var(--sp-3);margin-top:var(--sp-4)}
-#view-today .calmacros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-3)}
+#view-today .calblock{display:flex;flex-direction:column;gap:var(--sp-3);margin:0}
+#view-today .calmacros{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.5rem,1fr));gap:var(--sp-3)}
 .mac{display:flex;flex-direction:column;gap:var(--sp-1);font-size:var(--fs-caption)}
-.minibar{height:6px;border-radius:3px;background:var(--track);overflow:hidden}
+.minibar{height:var(--sp-1);border-radius:var(--sp-1);background:var(--track);overflow:hidden}
 .minibar i{display:block;height:100%;width:0;background:var(--p);border-radius:3px}
 .minibar.c i{background:var(--c)}.minibar.f i{background:var(--f)}
-.todayacts{display:grid;grid-template-columns:1.4fr 1fr;gap:var(--sp-3);margin-top:var(--sp-3)}
+.todayacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:var(--sp-3)}
 .todayacts .todayadd{margin:0;min-height:56px}
 .watertile{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4)}
 .watertile .rowmain{gap:0;font-size:var(--fs-caption)}
 .watertile b{font-size:var(--fs-body)}
-#todaySetup:not(:empty){margin-top:var(--sp-3)}
+#todaySetup:empty{display:none}
 .setuptile{display:flex;align-items:center;gap:var(--sp-3)}
 .dlist{padding:0 var(--sp-4)}
 .mealfold{border-top:0;border-bottom:1px solid var(--line)}
@@ -1307,7 +1292,8 @@ body.session-mode .view{padding-bottom:calc(var(--sp-10) + 88px)}
 .dtile-n small{font-family:inherit;font-size:var(--fs-caption);color:var(--muted);font-weight:500}
 .dtile-link{display:flex;align-items:center;gap:var(--sp-3);width:100%;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
 #todayWeek:not(:empty){margin-top:0}
-#todayCoach .rowlist{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card);padding:0 var(--sp-4);margin-top:var(--sp-6)}
+#todayCoach .rowlist{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card);padding:0 var(--sp-4)}
+#todayCoach:empty,#todayWeek:empty{display:none}
 .foodhead{align-items:flex-start}
 .foodhead-t{flex:1;min-width:0}
 .foodto{margin:0;font-size:var(--fs-caption);color:var(--muted)}
@@ -1324,3 +1310,6 @@ body.session-mode .view{padding-bottom:calc(var(--sp-10) + 88px)}
 .platebar .chev{color:inherit}
 .dtile-open{display:flex;flex-direction:column;gap:var(--sp-1);padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:44px}
 .dtile-open .dlab{display:flex;justify-content:space-between;align-items:center}
+#view-today{gap:var(--sp-6)}
+.mealrow .rowtap{flex:1;min-height:var(--sp-12)}
+:root[data-theme="light"] #calBar,:root[data-theme="light"] .minibar:not(.c):not(.f) i{background:var(--brand)}

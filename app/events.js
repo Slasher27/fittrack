@@ -1,7 +1,8 @@
 /* ============================ Navigation ============================ */
-let libFromExh=false; // the library was opened from an exercise's history: its Back goes back there
+let libFromExh=false,foodFromAdd=false; // foodFromAdd: Food was opened from "+ Add to <meal>", which keeps its meal // the library was opened from an exercise's history: its Back goes back there
 function go(view){
   if(view!=='library'&&view!=='exhist')libFromExh=false;
+  if(view==='food'&&curView!=='food'){if(!foodFromAdd&&!FOODTRAY.length)foodMeal=null;foodFromAdd=false;} // a meal chosen earlier never leaks into a later visit
   // leaving the logger (peeking at exercise history doesn't count): stop the rest timer, release the wake lock — the draft is already saved
   if((curView==='session'&&view!=='session'&&!(view==='exhist'&&SES&&SES.drafting))||(curView==='exhist'&&exhistFrom==='session'&&view!=='session'&&view!=='exhist'))exitSession(); // a past workout left for its history ends its session-mode too
   if(view==='session'){document.body.classList.add('session-mode');wakeOn();}
@@ -54,18 +55,18 @@ document.addEventListener('click',async e=>{
   if(!$('#acctMenu').classList.contains('hidden'))acctMenu(false);
   if(!t.closest('#coachMore')&&!$('#coachMenu').classList.contains('hidden'))coachMenu(false);
   if(t.closest('#acctInvite')){inviteModal();return;}
-  if(t.closest('[data-addfood]')){const ml=t.closest('[data-addfood]').dataset.addfood;foodMeal=MEAL_LABEL[ml]?ml:null;const i=$('#dtlInput');if(i){i.value='';if(window.dtlGrow)dtlGrow();}const o=$('#dtlOut');if(o)o.innerHTML='';go('food');return;}
+  if(t.closest('[data-addfood]')){const ml=t.closest('[data-addfood]').dataset.addfood;foodMeal=MEAL_LABEL[ml]?ml:null;foodFromAdd=true;const i=$('#dtlInput');if(i){i.value='';if(window.dtlGrow)dtlGrow();}const o=$('#dtlOut');if(o)o.innerHTML='';go('food');return;}
   const nav=t.closest('[data-nav]');if(nav){go(nav.dataset.nav);return;}
   const wq=t.closest('[data-weighin]');if(wq){addMeasureModal(wq.dataset.weighin||undefined,curDate);return;}
   if(t.closest('#plateOpen')){plateModal();return;}
   if(t.closest('#plateSaveMeal')){const pre=FOODTRAY.map(x=>({foodId:x.foodId,servings:x.servings}));closeModal();buildMealModal(null,pre);return;}
   {const pm=t.closest('[data-platemeal]');if(pm){plateAddMeal(pm.dataset.platemeal);return;}}
   if(t.closest('[data-foodmeal]')){openModal(`${shHead('Which meal?')}${shMeals('fmPick',foodMeal||mealNow())}`);shWireMeals(k=>{foodMeal=k;closeModal();renderFood();});return;}
-  if(t.closest('#offSearchBtn')){offSearch(foodQuery());return;}
+  if(t.closest('#offSearchBtn')){offSearch(foodParseQ(foodQuery()).words.join(' ')||foodQuery());return;}
   const tf=t.closest('[data-trayfood]');if(tf){trayToggle(tf.dataset.trayfood);return;}
   if(t.closest('#trayAdd')){trayAdd();return;}
-  if(t.closest('#trayClear')){FOODTRAY=[];closeModal();renderFood();return;}
-  {const tr=t.closest('[data-trayrm]');if(tr){const i=+tr.dataset.trayrm,gone=FOODTRAY.splice(i,1)[0];await renderFood();if($('#modalRoot .modal')){plateModal();const nb2=$(`#modalRoot [data-trayrm="${Math.min(i,FOODTRAY.length-1)}"]`)||$('#trayAdd');if(nb2)nb2.focus();if(gone)toast(`Removed ${gone.name}`);return;}const nb=$(`[data-trayrm="${Math.min(i,FOODTRAY.length-1)}"]`)||$('#dtlInput');if(nb)nb.focus({preventScroll:true});if(gone)toast(`Removed ${gone.name}`);return;}}
+  if(t.closest('#trayClear')){const was=FOODTRAY.slice();FOODTRAY=[];foodMeal=null;closeModal();await renderFood();toastClear();toastAction('Plate cleared','Undo',async()=>{FOODTRAY=was;await renderFood();});return;}
+  {const tr=t.closest('[data-trayrm]');if(tr){const i=+tr.dataset.trayrm,gone=FOODTRAY.splice(i,1)[0];await renderFood();if($('#modalRoot .modal')){plateModal();const nb2=$(`#modalRoot [data-trayrm="${Math.min(i,FOODTRAY.length-1)}"]`)||$('#trayAdd')||$('#dtlInput');if(nb2)nb2.focus();if(gone)toast(`Removed ${gone.name}`);return;}const nb=$(`[data-trayrm="${Math.min(i,FOODTRAY.length-1)}"]`)||$('#dtlInput');if(nb)nb.focus({preventScroll:true});if(gone)toast(`Removed ${gone.name}`);return;}}
   if(t.closest('[data-foodtoday]')){curDate=todayStr();renderFood();return;}
   if(t.closest('#offBackBtn')){renderFood();return;}
   const oa=t.closest('[data-offadd]');if(oa){addOffFood(+oa.dataset.offadd);return;}
@@ -212,7 +213,6 @@ document.addEventListener('click',async e=>{
   if(t.closest('#addPhotoBtn')){addPhotoModal();return;}
 });
 $('#dtlInput').addEventListener('input',()=>{if(curView==='food')renderFood();}); // the box is also the search
-document.addEventListener('change',e=>{if(e.target&&e.target.id==='trayMeal'){foodMeal=e.target.value;renderFood();}});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&$('#modalRoot').children.length){sheetDismiss(true);return;}
   if(e.key==='Escape'&&!$('#acctMenu').classList.contains('hidden')){acctMenu(false);$('#acctBtn').focus();return;}
