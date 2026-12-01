@@ -144,21 +144,30 @@ document.addEventListener('click',async e=>{
   const lp=t.closest('[data-libpat]');if(lp){libPattern=lp.dataset.libpat;renderLibrary();return;}
   const lg=t.closest('[data-libgo]');if(lg){libOpen=lg.dataset.libgo;libQ='';libPattern='';renderLibrary();const el=document.querySelector(`[data-libex="${CSS.escape(libOpen)}"]`);if(el)el.scrollIntoView({block:'center'});return;}
   const lx=t.closest('[data-libex]');if(lx){libOpen=libOpen===lx.dataset.libex?null:lx.dataset.libex;renderLibrary();return;}
-  if(t.closest('[data-gyconfirm]')){EQUIP.unsized=[];await saveEquip();toast('Thanks. The coach now uses these weights');return;}
+  if(t.closest('[data-gyconfirm]')){EQUIP.unsized=[];gymFocus='#gyo-dumbbells';await saveEquip();gymSay('Thanks. The coach now uses these weights');return;}
   const gyo=t.closest('[data-gyopen]');if(gyo){gymEdit=gyo.dataset.gyopen;window.scrollTo(0,0);renderGym();return;}
-  const gyt=t.closest('[data-gytype]');if(gyt){const v=gyt.dataset.gytype;EQUIP.commercial=v!=='home';if(PROFILE){PROFILE.gymType=v;await saveProfile(PROFILE);}gymFocus=`[data-gytype="${v}"]`;await saveEquip();return;}
+  const gyt=t.closest('[data-gytype]');if(gyt){const v=gyt.dataset.gytype;EQUIP.commercial=v!=='home';EQUIP.gymType=v;if(PROFILE){PROFILE.gymType=v;await saveProfile(PROFILE);}gymFocus=`[data-gytype="${v}"]`;await saveEquip();return;}
   const gys=t.closest('[data-gyshow]');if(gys){const f=$('#'+gys.dataset.gyshow);f.classList.remove('hidden');gys.classList.add('hidden');const i=f.querySelector('input');if(i)i.focus();return;}
   const gyr=t.closest('[data-gyrm]');if(gyr){
     const[cat,i]=gyr.dataset.gyrm.split(':');const gone=EQUIP[cat].splice(+i,1)[0];if(gone===undefined)return;
-    gymFocus=EQUIP[cat].length?`[data-gyrm="${cat}:${Math.min(+i,EQUIP[cat].length-1)}"]`:'#gyNew';await saveEquip(cat);
-    const lab=typeof gone==='object'?`${gone.name||'bar'}`:cat==='bands'||cat==='gear'?String(gone):`${gymKg(gone)} kg`;
-    toastAction(`Removed ${lab}`,'Undo',async()=>{EQUIP[cat].splice(Math.min(+i,EQUIP[cat].length),0,gone);await saveEquip(cat);});return;}
+    gymFocus=EQUIP[cat].length?`[data-gyrm="${cat}:${Math.min(+i,EQUIP[cat].length-1)}"]`:(cat==='bars'?'[data-gyshow="gyBarForm"]':'#gyNew');await saveEquip(cat);
+    const lab=typeof gone==='object'?`${gone.name||'bar'}`:cat==='bands'||cat==='gear'?gymCap(gone):`${gymKg(gone)} kg`;
+    toastAction(`Removed ${lab}`,'Undo',async()=>{const L=EQUIP[cat]=EQUIP[cat]||[];
+      const same=x=>typeof gone==='object'?(x.name===gone.name&&+x.kg===+gone.kg):String(x).toLowerCase()===String(gone).toLowerCase();
+      if(cat!=='bands'&&L.some(same))return; // you added it again meanwhile
+      L.splice(Math.min(+i,L.length),0,gone);
+      if(cat==='dumbbells'||cat==='kettlebells')L.sort((a,b)=>a-b);else if(cat==='bars')L.sort((a,b)=>a.kg-b.kg);
+      gymFocus=`[data-gyrm="${cat}:${L.indexOf(gone)}"]`;await saveEquip(cat);gymSay(`${lab} is back`);});return;}
   const gyp=t.closest('[data-gyplate]');if(gyp){const[i,d]=gyp.dataset.gyplate.split(':').map(Number);const p=EQUIP.plates[i];if(!p)return;
     p.n=Math.max(0,p.n+d);gymFocus=`[data-gyplate="${i}:${d}"]`;
-    if(!p.n){const gone=EQUIP.plates.splice(i,1)[0];gone.n=1;gymFocus=null;await saveEquip('plates');toastAction(`Removed the ${gymKg(gone.kg)} kg plates`,'Undo',async()=>{EQUIP.plates.splice(i,0,gone);EQUIP.plates.sort((a,b)=>a.kg-b.kg);await saveEquip('plates');});return;}
-    await saveEquip('plates');return;}
-  const gyk=t.closest('[data-gytick]');if(gyk){const[key,,re]=GYM_STATIONS[+gyk.dataset.gytick];const g=EQUIP.gear=EQUIP.gear||[];
-    if(g.some(x=>re.test(x)))EQUIP.gear=g.filter(x=>!re.test(x));else g.push(key);gymFocus=`[data-gytick="${gyk.dataset.gytick}"]`;await saveEquip('gear');return;}
+    if(!p.n){const gone=EQUIP.plates.splice(i,1)[0];gone.n=1;gymFocus=EQUIP.plates.length?`[data-gyplate="${Math.min(i,EQUIP.plates.length-1)}:-1"]`:'#gyPlShow';await saveEquip('plates');gymSay(`No ${gymKg(gone.kg)} kg plates left`);
+      toastAction(`Removed the ${gymKg(gone.kg)} kg plates`,'Undo',async()=>{const ex=EQUIP.plates.find(q=>q.kg===gone.kg);if(ex)ex.n+=gone.n;else{EQUIP.plates.push(gone);EQUIP.plates.sort((a,b)=>a.kg-b.kg);}gymFocus=`[data-gyplate="${EQUIP.plates.findIndex(q=>q.kg===gone.kg)}:1"]`;await saveEquip('plates');});return;}
+    await saveEquip('plates');gymSay(`${gymKg(p.kg)} kg plates: ${p.n}`);return;}
+  const gyk=t.closest('[data-gytick]');if(gyk){const st=GYM_STATIONS[+gyk.dataset.gytick];const g=EQUIP.gear=EQUIP.gear||[];
+    gymFocus=`[data-gytick="${gyk.dataset.gytick}"]`;
+    if(g.some(x=>gymIsStation(st,x))){const gone=g.filter(x=>gymIsStation(st,x));EQUIP.gear=g.filter(x=>!gymIsStation(st,x));await saveEquip('gear');gymSay(`${st[1]} unticked`);
+      toastAction(`Removed ${st[1].toLowerCase()}`,'Undo',async()=>{EQUIP.gear=[...(EQUIP.gear||[]),...gone.filter(x=>!(EQUIP.gear||[]).includes(x))];await saveEquip('gear');});return;}
+    g.push(st[0]);await saveEquip('gear');gymSay(`${st[1]} ticked`);return;}
   if(t.closest('[data-discarddraft]')){
     if(await uiConfirm('Discard the unfinished session? Nothing you logged in it is kept.',{ok:'Discard session',cancel:'Keep it',danger:true})){await idbDel('kv','woDraft');renderTrainStart();toast('Discarded');}return;}
   const sd=t.closest('[data-startday]');if(sd){closeModal();startSession(sd.dataset.startday,null,sd.dataset.startplan);return;}
@@ -198,14 +207,20 @@ $('#prevDay').onclick=()=>{const d=parseD(curDate);d.setDate(d.getDate()-1);curD
 $('#nextDay').onclick=()=>{if(curDate>=todayStr())return;const d=parseD(curDate);d.setDate(d.getDate()+1);curDate=dstr(d);renderToday();};
 window.closeModal=closeModal;
 document.addEventListener('submit',async e=>{const f=e.target.closest('[data-gyform]');if(!f)return;e.preventDefault();
-  const cat=f.dataset.gyform,E=EQUIP;
-  if(cat==='bars'){const name=$('#gyBarName').value.trim(),kg=+$('#gyBarKg').value;if(!name||!(kg>0)){toast('A name and a weight are needed');return;}(E.bars=E.bars||[]).push({name,kg});E.bars.sort((a,b)=>a.kg-b.kg);}
-  else if(cat==='plates'){const kg=+$('#gyPlKg').value;if(!(kg>0)){toast('Enter the plate weight in kg');$('#gyPlKg').focus();return;}const ex=(E.plates=E.plates||[]).find(p=>p.kg===kg);if(ex)ex.n+=2;else E.plates.push({kg,n:2});E.plates.sort((a,b)=>a.kg-b.kg);}
-  else if(cat==='dumbbells'||cat==='kettlebells'){const v=+$('#gyNew').value;if(!(v>0&&v<=200)){toast('Enter a weight in kg');$('#gyNew').focus();return;}
-    if((E[cat]||[]).includes(v)){toast('That one is already in your gym');$('#gyNew').select();return;}(E[cat]=E[cat]||[]).push(v);E[cat].sort((a,b)=>a-b);}
-  else{const v=$('#gyNew').value.trim();if(!v){toast('Type a name');$('#gyNew').focus();return;}
-    if((E[cat]||[]).some(x=>String(x).toLowerCase()===v.toLowerCase())){toast('That one is already in your gym');return;}(E[cat]=E[cat]||[]).push(v);}
-  gymFocus=cat==='bars'||cat==='plates'?null:'#gyNew';await saveEquip(cat);toast('Added');});
+  const cat=f.dataset.gyform,E=EQUIP,errSel=cat==='plates'?'#gyErr2':'#gyErr';
+  const bad=(msg,inp)=>{const el=$(errSel),i=inp&&$(inp);if(el){el.textContent=msg;el.classList.remove('hidden');}if(i){i.setAttribute('aria-invalid','true');i.setAttribute('aria-describedby',errSel.slice(1));i.focus();try{i.select();}catch(x){}}};
+  let said='';
+  if(cat==='bars'){const name=$('#gyBarName').value.trim(),kg=+$('#gyBarKg').value;if(!name)return bad('Give the bar a name, e.g. EZ bar','#gyBarName');if(!(kg>=1&&kg<=60))return bad('Bars weigh between 1 and 60 kg','#gyBarKg');
+    (E.bars=E.bars||[]).push({name,kg});E.bars.sort((a,b)=>a.kg-b.kg);said=`Added ${name}`;gymFocus=`[data-gyrm="bars:${E.bars.findIndex(b=>b.name===name&&b.kg===kg)}"]`;}
+  else if(cat==='plates'){const kg=+$('#gyPlKg').value;if(!(kg>=0.25&&kg<=50))return bad('Plates go from 0.25 to 50 kg','#gyPlKg');const ex=(E.plates=E.plates||[]).find(p=>p.kg===kg);if(ex)ex.n+=2;else E.plates.push({kg,n:2});E.plates.sort((a,b)=>a.kg-b.kg);
+    said=`Added a pair of ${gymKg(kg)} kg plates`;gymFocus=`[data-gyplate="${E.plates.findIndex(p=>p.kg===kg)}:1"]`;}
+  else if(cat==='dumbbells'||cat==='kettlebells'){const v=+$('#gyNew').value;if(!(v>=0.5&&v<=200))return bad('Weights go from 0.5 to 200 kg','#gyNew');
+    if((E[cat]||[]).includes(v))return bad(`You already have ${cat==='dumbbells'?`a ${gymKg(v)} kg pair`:`a ${gymKg(v)} kg kettlebell`}`,'#gyNew');(E[cat]=E[cat]||[]).push(v);E[cat].sort((a,b)=>a-b);said=`Added ${gymKg(v)} kg`;gymFocus='#gyNew';}
+  else{const v=$('#gyNew').value.trim();if(!v)return bad('Type a name','#gyNew');
+    if(cat==='gear'){const st=GYM_STATIONS.find(s=>gymIsStation(s,v));if(st){if(!(E.gear||[]).some(x=>gymIsStation(st,x)))(E.gear=E.gear||[]).push(st[0]);gymFocus=`[data-gytick="${GYM_STATIONS.indexOf(st)}"]`;await saveEquip('gear');gymSay(`${st[1]} ticked`);return;}
+      if((E.gear||[]).some(x=>String(x).toLowerCase()===v.toLowerCase()))return bad('That one is already on your list','#gyNew');}
+    (E[cat]=E[cat]||[]).push(v);said=`Added ${v}`;gymFocus='#gyNew';}
+  await saveEquip(cat);gymSay(said);});
 $('#coachForm').addEventListener('submit',e=>{e.preventDefault();coachSend($('#coachInput').value);});
 $('#dtlForm').addEventListener('submit',e=>{e.preventDefault();describeToLog($('#dtlInput').value);});
 /* The Home food box grows with what you type, so a long description stays fully visible. Enter sends, Shift+Enter is a new line. */

@@ -7,7 +7,7 @@ let libQ='',libPattern='',libMine=false,libOpen=null;
 /* Which catalog equipment tokens the user's gym satisfies (see DEFAULT_EQUIPMENT / My gym). */
 function hasEquip(tok){
   const eq=EQUIP||{};if(eq.commercial)return true;
-  const gear=(eq.gear||[]).join(' ').toLowerCase();
+  const has=re=>(eq.gear||[]).some(g=>re.test(String(g))); // each gear item on its own, so words never run together
   switch(tok){
     case 'none':return true;
     case 'barbell':return (eq.bars||[]).length>0;
@@ -15,16 +15,18 @@ function hasEquip(tok){
     case 'dumbbell':return (eq.dumbbells||[]).length>0;
     case 'kettlebell':return (eq.kettlebells||[]).length>0;
     case 'band':return (eq.bands||[]).length>0;
-    case 'rack':return /rack/.test(gear);
-    case 'bench':return /bench/.test(gear);
-    case 'pull-up-bar':return /pull.?up/.test(gear);
-    case 'dip-station':return /dip/.test(gear);
-    case 'pulley':return /pulley|cable/.test(gear);
-    case 'box':return /box|step|plyo/.test(gear);
-    case 'rope':return /rope|skip/.test(gear);
-    case 'ez-bar':return /ez/.test(gear)||(eq.bars||[]).some(b=>/ez/i.test(b.name||''));
-    case 'trap-bar':return /trap|hex/.test(gear)||(eq.bars||[]).some(b=>/trap|hex/i.test(b.name||''));
-    default:return new RegExp(tok.replace(/-/g,'[ -]?')).test(gear);
+    case 'rack':return has(/squat rack|power rack|half rack|squat stand|^rack$/i); // a dumbbell rack is not a squat rack
+    case 'bench':return has(/bench/i);
+    case 'pull-up-bar':return has(/pull.?up|chin.?up/i);
+    case 'dip-station':return has(/dip (station|bar|stand)|^dips?$/i);
+    case 'pulley':return has(/pulley|cable/i);
+    case 'box':return has(/\bbox\b|plyo/i);
+    case 'rope':return has(/skip|jump.?rope|^rope$/i);
+    case 'machine':return (eq.gear||[]).some(g=>/\bmachine\b|leg press|hack squat|smith|pec deck|leg (curl|extension)/i.test(g)&&!/cable|pulley|row(ing|er)?\b/i.test(g)); // a weight-stack machine; a cable pulley or rowing machine doesn't count
+    case 'rower':return has(/rower|rowing|\berg\b/i);
+    case 'ez-bar':return has(/\bez\b/i)||(eq.bars||[]).some(b=>/\bez\b/i.test(b.name||''));
+    case 'trap-bar':return has(/trap|hex/i)||(eq.bars||[]).some(b=>/trap|hex/i.test(b.name||''));
+    default:{const re=new RegExp('\\b'+tok.replace(/-/g,'[ -]?')+'s?\\b','i');return has(re);}
   }
 }
 function exAvailable(ex){return (ex.equipment||[]).every(hasEquip);}
@@ -118,7 +120,7 @@ async function applyAdaptSwaps(){
   if(!await uiConfirm(`Swap ${aff.length} exercise${aff.length>1?'s':''} for what your gym can do?\n\n${lines.join('\n')}\n\nSets, reps and rest are kept.`,{ok:'Swap exercises'}))return;
   for(const a of aff){const e=PROG.days[a.dayKey].ex[a.idx];e.name=a.alt.name;e.perSide=a.alt.unilateral;if(a.alt.metric==='time'&&e.mode==='reps'){e.mode='time';e.tgt={sets:e.tgt?.sets||8,secs:40};}e.target=targetLabel(e.tgt,e.perSide?sideWord(a.alt):false);}
   await saveProgram();toast('Plan adapted to your kit');
-  renderAdaptCard('#gymAdapt');planRefresh(); // whichever plan screen is open repaints from the stored plan
+  renderAdaptCard('#gymAdapt');planRefresh();if(curView==='gym'){const h=$('#gymAdapt .scr-h');if(h){h.tabIndex=-1;h.focus();}} // whichever plan screen is open repaints from the stored plan
 }
 function askCoachAboutKit(){
   const aff=planAffected();

@@ -570,6 +570,11 @@ narrow phone screen.
   repaints `settings`, `targets`, `onboard` or `session` (app/main.js). Backups now
   include `plans` and custom `exercises`. Custom dialogs without `#dlgMsg` are skipped
   by tests/dlg.js; drive them directly.
+- **My gym rebuilt (2026-12-01).** One view, `gymEdit` picks the editor. Stations tick by
+  EXACT names (`GYM_STATIONS` synonyms); anything else stays in `EQUIP.gear` under "Also".
+  `hasEquip` tests each gear item on its own with tight patterns (a cable pulley is not a
+  `machine`, a dip belt is not a `dip-station`). "Where you train" lives in `EQUIP.gymType`
+  next to `EQUIP.commercial`.
 - **Data from another user is never trusted**: a shared plan goes through
   `cleanSharedPlan()` (`app/share.js`) before it is shown or stored.
 

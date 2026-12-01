@@ -135,9 +135,9 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓',m);}else{fai
  if(pl0!=null){await p.click('[data-gyplate="0:1"]');await wt(250);ok(await p.evaluate(n=>EQUIP.plates[0].n===n+1,pl0),'+ adds a plate');await p.click('[data-gyplate="0:-1"]');await wt(250);ok(await p.evaluate(n=>EQUIP.plates[0].n===n,pl0),'− takes one away');}
  await p.click('#gymBack');await wt(200);await p.click('[data-gyopen="stations"]');await wt(200);
  const had=await p.evaluate(()=>EQUIP.gear.some(g=>/treadmill/i.test(g)));
- await p.click('[data-gytick="11"]');await wt(250);
+ await p.click('[data-gytick="12"]');await wt(250);
  ok(await p.evaluate(h=>EQUIP.gear.some(g=>/treadmill/i.test(g))!==h,had),'a tick adds or removes a station');
- await p.click('[data-gytick="11"]');await wt(250);
+ await p.click('[data-gytick="12"]');await wt(250);
  await p.click('#gymBack');await wt(200);
  await p.click('[data-gytype="commercial"]');await wt(250);
  ok(await p.evaluate(()=>EQUIP.commercial===true),'"At a gym" means every exercise is available');

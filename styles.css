@@ -306,7 +306,7 @@ canvas{width:100%;height:auto;display:block}
 }
 .chip button{background:none;border:none;color:var(--muted);font-size:var(--fs-body);min-width:36px;min-height:36px;padding:0;border-radius:99px;line-height:1}
 .chip button:hover{color:var(--danger);background:var(--danger-soft)}
-.chipadd{display:flex;gap:var(--sp-2);margin-top:var(--sp-3)}
+.chipadd-unused{display:flex;gap:var(--sp-2);margin-top:var(--sp-3)}
 .chipadd input{flex:1}
 .chipadd .btn.sm{flex:none}
 
@@ -1114,3 +1114,11 @@ button.strow{border-bottom:1px solid var(--line)}
 .gyn{flex:none;width:32px;text-align:center;font-weight:700}
 #view-gym .linkbtn{margin-top:var(--sp-2);align-self:flex-start}
 #view-gym section{display:flex;flex-direction:column}
+
+/* after the My gym reviews */
+#view-gym ::placeholder{color:var(--muted);opacity:1}
+#view-gym .sh-fl label{font-size:var(--fs-caption);font-weight:600;color:var(--muted)}
+#view-gym .gylead{margin-bottom:var(--sp-4)}
+#view-gym .linkbtn{margin-left:calc(var(--sp-1) * -1)}
+#view-gym .gyadd .ob-err{margin-top:var(--sp-2)}
+.gymload .rowt{font-size:var(--fs-lg)}
