@@ -30,7 +30,7 @@ async function describeToLog(text){
     window.__myFoods=mine;
     const res=await coachRequest({kind:'food',max_tokens:2000,system:[{type:'text',text:parseFoodSystem()}],messages:[{role:'user',content:text}],tools:[PARSE_FOOD_TOOL],tool_choice:{type:'tool',name:'parse_food'}});
     const use=(res.content||[]).find(b=>b.type==='tool_use');if(!use||!use.input||!use.input.items||!use.input.items.length)throw new Error('Couldn’t read that. Try naming the foods more plainly.');
-    dtlState={meal:use.input.meal||'snack',note:use.input.note||'',items:use.input.items.map(i=>({name:i.name,grams:i.grams?+i.grams:null,kcal:rnd(i.kcal),protein:rnd(i.protein),carbs:rnd(i.carbs),fat:rnd(i.fat),confidence:i.confidence||'medium',save:false}))};
+    dtlState={meal:foodMeal||mealNow(),note:use.input.note||'',items:use.input.items.map(i=>({name:i.name,grams:i.grams?+i.grams:null,kcal:rnd(i.kcal),protein:rnd(i.protein),carbs:rnd(i.carbs),fat:rnd(i.fat),confidence:i.confidence||'medium',save:false}))};
     renderDtl();{const l=$('#dtlLive');if(l)l.textContent=`Estimate ready: ${rnd(dtlState.items.reduce((t,i)=>t+i.kcal,0))} kcal. Check the lines, then Log it.`;}
   }catch(e){box.innerHTML=`<p class="dtl-err" role="alert">${esc(e.message)}</p>`;}
 }

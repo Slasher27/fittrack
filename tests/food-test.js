@@ -21,7 +21,7 @@ const reqs=[];let script=[];
  await p.fill('#dtlInput','2 eggs, toast with butter, flat white');await p.click('#dtlGo');await wt(500);
  const r=reqs[reqs.length-1];ok(r.kind==='food'&&r.tool_choice.name==='parse_food'&&r.messages[0].content==='2 eggs, toast with butter, flat white'&&/South Africa/.test(r.system[0].text),'forced parse_food request with the raw text');
  const pv=await p.textContent('#dtlOut');ok(/505 kcal/.test(pv)&&/Boiled eggs ×2/.test(pv)&&/assumed 2 slices/.test(pv)&&/rough/.test(pv),'preview: totals, items, note, low-confidence badge: '+pv.slice(0,60));
- ok(await p.$eval('#dtlMeal',s=>s.value==='breakfast')&&await p.$eval('#dtlOut [data-shmeal="breakfast"]',b=>b.getAttribute('aria-pressed')==='true'),'meal preselected from the parse');
+ ok(await p.evaluate(()=>document.querySelector('#dtlMeal').value===(foodMeal||mealNow())),'meal starts from the one shown at the top of Add food');
  await p.click('[data-dtlrm="2"]');await wt(100);ok(/385 kcal/.test(await p.textContent('#dtlOut')),'removing a line recomputes totals');
  await p.fill('[data-dtlk="1"]','250');await p.check('[data-dtlsave="1"]');await p.click('#dtlOut [data-shmeal="lunch"]');
  await p.click('#dtlLog');await wt(400);
