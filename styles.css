@@ -1016,3 +1016,39 @@ html:has(#view-onboard:not(.hidden)){scroll-padding-bottom:calc(170px + env(safe
 .obgrid{align-items:end}
 .obtop .iconbtn{background:none;border-color:var(--edge)}
 .obplan #obGenOut .scr-note{margin:0}
+
+/* ---------- SETTINGS (rebuilt 2026-12-01) ---------- */
+#view-settings section,#view-targets .tgform{margin-top:var(--sp-5)}
+.strow{min-height:64px}
+button.strow{width:100%;text-align:left;background:none;border-left:0;border-right:0;border-top:0;color:var(--ink);font:inherit}
+.strow .chev{flex:none;color:var(--muted)}
+.strow .btn-quiet{flex:none;width:auto}
+.stlook{border:0;margin:0;padding:var(--sp-3) 0 var(--sp-4);border-bottom:1px solid var(--line);min-width:0}
+.stlook legend{float:left;width:100%;padding:var(--sp-2) 0 var(--sp-2);font-size:var(--fs-body);font-weight:600;color:var(--ink)}
+.stlook .sh-mealbtns{clear:both}
+.stswitch{flex:none;width:52px;height:32px;min-height:32px;padding:0 3px;border:2px solid var(--edge);border-radius:16px;background:none;display:flex;align-items:center;cursor:pointer;position:relative}
+.stswitch::before{content:"";position:absolute;inset:-6px -4px} /* 44 px touch area */
+.stswitch i{display:block;width:22px;height:22px;border-radius:11px;background:var(--muted);transition:transform .15s}
+.stswitch[aria-checked="true"]{background:var(--volt);border-color:var(--volt)}
+.stswitch[aria-checked="true"] i{background:var(--volt-ink);transform:translateX(20px)}
+:root[data-theme="light"] .stswitch[aria-checked="true"]{background:var(--brand-d);border-color:var(--brand-d)}
+:root[data-theme="light"] .stswitch[aria-checked="true"] i{background:#fff}
+.stswitch:disabled{opacity:.4;cursor:default}
+.stend{display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-1);margin-top:var(--sp-6);padding-top:var(--sp-2);border-top:1px solid var(--line)}
+.stend .linkbtn{font-size:var(--fs-body);text-decoration:none}
+.stend .scr-note{margin-top:var(--sp-2)}
+.tgform{display:flex;flex-direction:column;gap:var(--sp-4)}
+.tg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-3)}
+.tg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-3)}
+.tg3 .sh-fl,.tg2 .sh-fl{min-width:0}
+.sh-amt input{width:0}
+.tgform .linkbtn{align-self:flex-start}
+#view-targets .scrbar{margin-top:var(--sp-6)}
+.dlg-t{margin:0 0 var(--sp-3);font-size:var(--fs-xl);line-height:1.25}
+.dlg-msg p{margin:0 0 var(--sp-2)}
+.dlg .sh-fl{margin:var(--sp-3) 0 var(--sp-4)}
+#erIn{letter-spacing:.08em}
+
+#erYes:not(:disabled){background:var(--danger);border-color:var(--danger);color:#1A0806}
+:root[data-theme="light"] #erYes:not(:disabled){color:#fff}
+#erYes:disabled{opacity:.45}

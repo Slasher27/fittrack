@@ -108,7 +108,7 @@ async function signIn(p, email, pass, up = false) {
     ok(!errs.length, 'no console errors ' + JSON.stringify(errs));
     // sign out wipes
     await page.evaluate(() => settingsModal()); await page.waitForSelector('#sbSignOut');
-    ok((await page.textContent('#modalRoot')).includes('a@x.com'), 'settings shows account email');
+    ok((await page.textContent('#view-settings')).includes('a@x.com'), 'settings shows account email');
     page.on('dialog', d => d.accept()); await page.click('#sbSignOut');
     await page.waitForSelector('#view-auth:not(.hidden)', { timeout: 10000 });
     ok(await gateVisible(page), 'gate back after sign-out');
@@ -157,7 +157,7 @@ async function signIn(p, email, pass, up = false) {
     ok(await page.evaluate(() => idbGetAll('foods').then(a => a.length > 40)), 'seeded locally');
     ok(await page.evaluate(() => !authUser()), 'no session');
     await page.evaluate(() => settingsModal()); await page.waitForSelector('#sbSignIn');
-    ok((await page.textContent('#modalRoot')).includes('Not signed in'), 'settings shows not signed in');
+    ok((await page.textContent('#view-settings')).includes('Not signed in'), 'settings shows not signed in');
     await page.reload(); await ready(page);
     ok(!(await gateVisible(page)), 'reload stays offline-only (no nagging gate)');
     await page.evaluate(() => addMeasureModal()); await page.fill('#msW', '81'); await page.click('#msSave'); await page.waitForTimeout(200);

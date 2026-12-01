@@ -14,7 +14,7 @@ const {chromium}=require('playwright');const SB='https://mock.supabase.co';
   for(const v of ['coach','today','food','body','photos','train','history','gym','plan','library']){await p.evaluate(v=>go(v),v);await p.waitForTimeout(250);}
   await p.evaluate(()=>openPlan(PROG.id));await p.waitForTimeout(250);await p.evaluate(()=>openDayEdit(PROG.id,Object.keys(PROG.days)[0]));await p.waitForTimeout(250);
   if(await p.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth)){console.log(vp.width+'px: HORIZONTAL SCROLL on a plan screen');fails++;}
-  await p.evaluate(()=>settingsModal());await p.waitForTimeout(200);await p.screenshot({path:`settings-${vp.width}.png`,fullPage:true});await p.evaluate(()=>closeModal());
+  await p.evaluate(()=>settingsModal());await p.waitForTimeout(200);await p.screenshot({path:`settings-${vp.width}.png`,fullPage:true});await p.evaluate(()=>go('today'));
   const hscroll=await p.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth);
   console.log(vp.width+'px:',errs.length?'ERRORS '+JSON.stringify(errs):'no errors',hscroll?'| HORIZONTAL SCROLL':'| no h-scroll');
   if(errs.length||hscroll)fails++;await ctx.close();

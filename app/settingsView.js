@@ -1,80 +1,137 @@
-/* ============================ SETTINGS ============================ */
-function settingsModal(){
-  const T=SET.targets;
-  openModal(`<div class="mh"><h3>Settings</h3><button class="x" onclick="closeModal()">✕</button></div>
-   <label class="fl">Appearance</label>
-   <div class="seg" id="stTheme" style="margin-bottom:4px">
-     <button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button>
-   </div>
-   <label class="fl">Daily targets</label>
-   <div class="in2"><div><span class="xs muted">Calories</span><input id="stK" type="number" value="${T.kcal}"></div><div><span class="xs muted">Protein g</span><input id="stP" type="number" value="${T.protein}"></div></div>
-   <div class="in2" style="margin-top:8px"><div><span class="xs muted">Carbs g</span><input id="stC" type="number" value="${T.carbs}"></div><div><span class="xs muted">Fat g</span><input id="stF" type="number" value="${T.fat}"></div></div>
-   <div class="in2" style="margin-top:8px"><div><span class="xs muted">Training-day kcal (optional)</span><input id="stKT" type="number" inputmode="numeric" placeholder="e.g. 2300" value="${T.kcalTrain||''}"></div><div><span class="xs muted">&nbsp;</span><span class="xs muted" style="display:block;padding-top:12px">Used on Mon/Wed/Fri &amp; logged-workout days</span></div></div>
-   <div class="in2" style="margin-top:10px"><div><label class="fl">Start weight (kg)</label><input id="stSW" type="number" step="0.1" value="${SET.startWeight}"></div><div><label class="fl">Goal weight (kg)</label><input id="stGW" type="number" step="0.1" value="${SET.goalWeight}"></div></div>
-   <label class="fl">Profile</label>
-   <div class="row between"><div class="sm">${typeof PROFILE!=='undefined'&&PROFILE?`${esc(String(PROFILE.age))} y · ${esc(String(PROFILE.weightKg))} kg · goal ${esc(PROFILE.goal?.type||'')}`:'Not set up yet'}</div><button class="btn sec sm" id="stProfile">${typeof PROFILE!=='undefined'&&PROFILE?'Edit profile':'Set up'}</button></div>
-   <label class="fl">Account</label>
-   ${authUser()?`<div class="row between"><div><b>${esc(authUser().email||'')}</b><div class="xs muted" id="sbStatus">Checking…</div></div><button class="btn sec sm" id="sbSyncNow">Sync now</button></div>
-   <div class="btnrow" style="margin-top:8px"><button class="btn sec sm" id="sbInvite">Invite someone</button><button class="btn ghost sm" id="sbSignOut">Sign out of this device</button></div>
-   <p class="xs muted" style="margin:6px 0 0">Your food, meals, measurements, workouts, photos and program sync to your account automatically — sign in on any device to get them.</p>
-   <p class="xs muted" id="sbUsage" style="margin:4px 0 0">Coach usage: checking…</p>`
-   :`<div class="row between"><div><b>Not signed in</b><div class="xs muted">Data stays on this device only</div></div><button class="btn sec sm" id="sbSignIn">Sign in</button></div>
-   <p class="xs muted" style="margin:6px 0 0">Sign in (or create an account) to back up this device and use the same data on your phone, tablet and desktop. Everything already logged here comes with you.</p>`}
-   <label class="fl">AI assistant key (optional)</label>
-   <div class="row" style="gap:8px"><input id="stAI" type="password" autocomplete="off" style="flex:1"
-     placeholder="${SET.aiKey?'Key saved — leave blank to keep it':'Anthropic API key (sk-ant-…)'}">${
-     SET.aiKey?`<button class="btn ghost sm" id="stAIClear" style="flex:none">Remove</button>`:''}</div>
-   <p class="xs muted" style="margin:6px 0 0">Stored only on this device${SET.aiKey?' — never synced, and stripped from backups':''}. Powers “Ask” on the 📖 Plan screen; without it, Ask searches the plan offline.</p>
-   <label class="fl">Notifications</label>
-   <div class="row between"><span class="sm" id="ntStatus">…</span><button class="btn sec sm" id="ntBtn">Enable</button></div>
-   <p class="xs muted" style="margin:6px 0 0">Coach alerts when you open the app, plus training-day &amp; log reminders on Android (installed app). On iPhone, alerts only appear while the app is open — Apple requires a push server for background delivery, which FitTrack deliberately doesn't use.</p>
-   <button class="btn" style="margin-top:16px" id="stSave">Save settings</button>
-   <div class="btnrow" style="margin-top:10px"><button class="btn ghost" id="stExport">⬇︎ Backup data</button><button class="btn ghost" id="stImport">⬆︎ Restore</button></div>
-   <input id="stFile" type="file" accept="application/json" class="hidden">
-   <button class="btn danger" style="margin-top:10px" id="stClear">Erase all data</button>
-   <p class="xs muted center" style="margin-top:14px">All data is stored only on this device. Back up regularly. · FitTrack v1</p>`);
-  const paintTh=()=>$$('#stTheme button').forEach(b=>b.classList.toggle('on',b.dataset.th===(SET.theme||'auto')));
-  paintTh();
-  $('#stTheme').onclick=async e=>{const b=e.target.closest('[data-th]');if(!b)return;SET.theme=b.dataset.th;await saveSettings();applyTheme();paintTh();};
-  const ntPaint=()=>{
-    const st=$('#ntStatus'),btn=$('#ntBtn');
-    if(!notifySupported()){st.textContent='Not supported in this browser';btn.style.display='none';return;}
-    if(Notification.permission==='denied'){st.textContent='Blocked in browser settings';btn.style.display='none';return;}
-    if(SET.notify&&Notification.permission==='granted'){st.textContent='On ✓';btn.textContent='Disable';}
-    else{st.textContent='Off';btn.textContent='Enable';}
-  };
+/* ============================ SETTINGS (rebuilt 2026-12-01 from the approved design) ============================
+   A full screen of plain rows: You · Account · App · Your data. Everything saves the moment you change it;
+   only Daily targets (its own screen) has a Save button. Erasing the device asks you to type ERASE. */
+let settingsFrom='today';
+function settingsModal(){ // kept name: everything that opened the old Settings sheet now opens the screen
+  if(curView!=='settings'&&curView!=='targets'&&curView!=='gym')settingsFrom=curView;
+  closeModal();go('settings');
+}
+const ZAR_PER_USD=18.5; // rough rand value of a dollar, for the coach-usage estimate only
+const CHEV='<svg class="ic-s chev" aria-hidden="true"><use href="#i-next"/></svg>';
+function stRow(title,sub,act,attrs){ // a plain row; with attrs it is one big button
+  const main=`<span class="rowmain"><span class="rowt">${title}</span>${sub!=null?`<span class="rows"${attrs&&attrs.subId?` id="${attrs.subId}"`:''}>${sub}</span>`:''}</span>`;
+  return attrs&&attrs.btn?`<button type="button" class="rowitem strow rowtap" ${attrs.btn}>${main}${CHEV}</button>`:`<div class="rowitem strow">${main}${act||''}</div>`;
+}
+function renderSettings(){
+  const T=SET.targets,P=typeof PROFILE!=='undefined'?PROFILE:null,u=authUser();
+  const GW={fatloss:'lose fat',recomp:'lose fat and keep muscle',muscle:'build muscle',strength:'get stronger',health:'feel fitter and healthier'};
+  const prof=P?`${esc(String(P.age||''))}, ${esc(String(P.weightKg||''))} kg, ${esc(GW[P.goal?.type]||'')}`:'Not set up yet';
+  const kit=[(EQUIP.dumbbells||[]).length&&'dumbbells',(EQUIP.kettlebells||[]).length&&'kettlebells',(EQUIP.bars||[]).length&&'barbell',(EQUIP.gear||[]).some(g=>/bench/i.test(g))&&'bench'].filter(Boolean);
+  const kitText=EQUIP.commercial?'A full gym':kit.length?kit.join(', ').replace(/^./,c=>c.toUpperCase()):'Nothing added yet';
+  const th=SET.theme||'auto';
+  const quiet=(id,label)=>`<button type="button" class="btn-quiet sm" id="${id}">${label}</button>`;
+  $('#view-settings').innerHTML=`<div class="subhead"><button type="button" class="iconbtn" id="stBack" aria-label="Back"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt">Settings</h2></div>
+    <section><h3 class="scr-h">You</h3><div class="rowlist">
+      ${stRow('Your profile',prof,'',{btn:'id="stProfile"'})}
+      ${stRow('Daily targets',`${Number(T.kcal||0).toLocaleString('en-ZA').replace(/ /g,',')} kcal · ${T.protein||0} g protein${SET.goalWeight?` · goal ${esc(String(SET.goalWeight))} kg`:''}`,'',{btn:'id="stTargets"'})}
+      ${stRow('My gym',esc(kitText),'',{btn:'id="stGym"'})}</div></section>
+    <section><h3 class="scr-h">Account</h3><div class="rowlist">
+      ${u?stRow(esc(u.email||'Signed in'),'Checking…',quiet('sbSyncNow','Sync now'),{subId:'sbStatus'})
+        +stRow('Invite someone','A family member gets their own private account','',{btn:'id="sbInvite"'})
+        +stRow('Coach this month','Checking…','',{subId:'sbUsage'})
+      :stRow('Not signed in','Your data is only on this device. Sign in to back it up and use it on your other devices.',quiet('sbSignIn','Sign in'))}</div></section>
+    <section><h3 class="scr-h">App</h3><div class="rowlist">
+      <fieldset class="stlook"><legend>Look</legend><div class="sh-mealbtns three">${[['auto','Match phone'],['light','Light'],['dark','Dark']].map(([k,l])=>`<button type="button" data-th="${k}" aria-pressed="${th===k}">${l}</button>`).join('')}</div></fieldset>
+      ${stRow('Reminders','<span id="ntStatus">A nudge from the coach when you open the app. On Android also training and logging reminders.</span>',`<button type="button" class="stswitch" role="switch" id="ntBtn" aria-checked="false" aria-label="Reminders"><i></i></button>`)}
+      ${stRow('Your own AI key',SET.aiKey?'Saved on this device only':'Only needed if you use the app without signing in','',{btn:'id="stAIRow"'})}</div></section>
+    <section><h3 class="scr-h">Your data</h3><div class="rowlist">
+      ${stRow('Download a backup','Everything in one file, photos included',quiet('stExport','Download'))}
+      ${stRow('Restore from a backup','Adds what’s in the file to this device',quiet('stImport','Choose file'))}</div>
+      <input id="stFile" type="file" accept="application/json" class="hidden"></section>
+    <div class="stend">${u?`<button type="button" class="linkbtn" id="sbSignOut">Sign out of this device</button>`:''}<button type="button" class="linkbtn danger" id="stClear">Erase everything on this device</button><p class="scr-note">FitTrack</p></div>`;
+  wireSettings();
+}
+function wireSettings(){
+  $('#stBack').onclick=()=>go(settingsFrom&&$('#view-'+settingsFrom)&&!['settings','targets'].includes(settingsFrom)?settingsFrom:'today');
+  $('#stProfile').onclick=()=>startOnboarding(!!PROFILE);
+  $('#stTargets').onclick=()=>go('targets');
+  $('#stGym').onclick=()=>{menuFrom='settings';go('gym');};
+  $('#view-settings .stlook').onclick=async e=>{const b=e.target.closest('[data-th]');if(!b)return;SET.theme=b.dataset.th;await saveSettings();applyTheme();
+    $$('#view-settings [data-th]').forEach(x=>x.setAttribute('aria-pressed',x===b));};
+  const ntPaint=()=>{const st=$('#ntStatus'),btn=$('#ntBtn');
+    if(!notifySupported()){st.textContent='Not available in this browser.';btn.disabled=true;return;}
+    if(Notification.permission==='denied'){st.textContent='Blocked in your browser settings. Allow notifications there to turn this on.';btn.disabled=true;return;}
+    btn.setAttribute('aria-checked',SET.notify&&Notification.permission==='granted'?'true':'false');};
   ntPaint();
   $('#ntBtn').onclick=async()=>{
-    if(SET.notify&&Notification.permission==='granted'){SET.notify=false;await saveSettings();ntPaint();return;}
+    if(SET.notify&&Notification.permission==='granted'){SET.notify=false;await saveSettings();ntPaint();toast('Reminders off');return;}
     const p=await Notification.requestPermission();
-    if(p==='granted'){SET.notify=true;await saveSettings();registerPeriodic();toast('Notifications on');}
-    ntPaint();
-  };
-  // Secrets are never pre-filled into password inputs (browsers/password managers
-  // overwrite or blank them, and Save would then destroy the stored value).
-  // A blank secret field means "keep what's stored", never "erase it".
-  let clearAI=false;
-  const aiClr=$('#stAIClear');if(aiClr)aiClr.onclick=()=>{clearAI=true;$('#stAI').value='';$('#stAI').placeholder='Key will be removed on save';toast('Key removed on save');};
-  const si=$('#sbSignIn');if(si)si.onclick=()=>{closeModal();appShowAuth();};
-  $('#stProfile').onclick=()=>{closeModal();startOnboarding(!!PROFILE);};
-  lastSyncTime().then(t=>{const el=$('#sbStatus');if(el)el.textContent=t?'Last synced '+new Date(t).toLocaleString():'Not synced yet';});
+    if(p==='granted'){SET.notify=true;await saveSettings();registerPeriodic();toast('Reminders on');}
+    ntPaint();};
+  $('#stAIRow').onclick=aiKeyModal;
+  const si=$('#sbSignIn');if(si)si.onclick=()=>appShowAuth();
+  if($('#sbStatus'))lastSyncTime().then(t=>{const el=$('#sbStatus');if(el)el.textContent=t?'Saved to your account '+agoText(t):'Not synced yet';});
   if($('#sbUsage'))coachUsageText().then(t=>{const el=$('#sbUsage');if(el)el.textContent=t;});
   if($('#sbSyncNow'))$('#sbSyncNow').onclick=async()=>{
     if(!navigator.onLine)return toast('You are offline');
     $('#sbStatus').textContent='Syncing…';
-    try{const n=await syncNow();$('#sbStatus').textContent='Synced ✓ '+new Date().toLocaleTimeString();toast(n?`Synced — ${n} update${n>1?'s':''} pulled`:'Synced ✓');go(curView);}
-    catch(err){$('#sbStatus').textContent='Sync failed';toast('Sync failed: '+err.message);}
-  };
-  if($('#sbInvite'))$('#sbInvite').onclick=()=>{closeModal();inviteModal();};
+    try{const n=await syncNow();const el=$('#sbStatus');if(el)el.textContent='Saved to your account just now';toast(n?`Synced: ${n} update${n>1?'s':''} pulled`:'Synced');}
+    catch(err){const el=$('#sbStatus');if(el)el.textContent='Sync failed. Check your connection and try again.';}};
+  if($('#sbInvite'))$('#sbInvite').onclick=()=>inviteModal();
   if($('#sbSignOut'))$('#sbSignOut').onclick=async()=>{if(!await uiConfirm('Sign out and remove the copy of your data on this device? Your account keeps everything.',{ok:'Sign out',danger:true}))return;toast('Signing out…');await appSignOut();};
-  $('#stSave').onclick=async()=>{SET.targets={kcal:+$('#stK').value||0,protein:+$('#stP').value||0,carbs:+$('#stC').value||0,fat:+$('#stF').value||0,kcalTrain:+$('#stKT').value||null};SET.startWeight=+$('#stSW').value||83;SET.goalWeight=+$('#stGW').value||76.5;
-    const aiIn=$('#stAI').value.trim();
-    if(clearAI)SET.aiKey='';else if(aiIn)SET.aiKey=aiIn; // blank = keep the stored key
-    await saveSettings();closeModal();toast('Settings saved');renderToday();if(curView==='plan')renderPlan();syncSoon();};
   $('#stExport').onclick=exportData;
   $('#stImport').onclick=()=>$('#stFile').click();
   $('#stFile').onchange=importData;
-  $('#stClear').onclick=async()=>{if(!await uiConfirm('Erase ALL data on this device? This cannot be undone here — but your account keeps a copy, and signing in again restores it.',{ok:'Erase this device',danger:true}))return;await appEraseDevice();};
+  $('#stClear').onclick=eraseDialog;
+}
+function agoText(t){const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?`${m} minute${m===1?'':'s'} ago`:m<1440?`${Math.round(m/60)} hour${Math.round(m/60)===1?'':'s'} ago`:new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'});}
+/* your own key: a small sheet. The key is never pre-filled (password managers blank or overwrite it). */
+function aiKeyModal(){
+  openModal(`${shHead('Your own AI key',SET.aiKey?'A key is saved on this device':'')}
+    <p class="scr-note">Only needed if you use the app without signing in. It stays on this device: never synced, and left out of backups.</p>
+    <label class="sh-fl" for="stAI">Anthropic API key<input id="stAI" type="password" autocomplete="off" placeholder="${SET.aiKey?'Leave blank to keep the saved key':'sk-ant-…'}"></label>
+    <button type="button" class="btn sh-go" id="stAISave">Save key</button>
+    ${SET.aiKey?`<div class="sh-links"><span></span><button type="button" class="linkbtn danger" id="stAIClear">Remove the key</button></div>`:''}`);
+  $('#stAISave').onclick=async()=>{const v=$('#stAI').value.trim();if(!v){closeModal();return;}SET.aiKey=v;await saveSettings();closeModal();toast('Key saved');if(curView==='settings')renderSettings();};
+  const c=$('#stAIClear');if(c)c.onclick=async()=>{SET.aiKey='';await saveSettings();closeModal();toast('Key removed');if(curView==='settings')renderSettings();};
+  setTimeout(()=>{const i=$('#stAI');if(i)i.focus();},80);
+}
+/* erase: you type ERASE, so it can't happen by accident */
+function eraseDialog(){
+  let r=$('#dialogRoot');if(!r){r=document.createElement('div');r.id='dialogRoot';document.body.appendChild(r);}
+  const back=document.activeElement;
+  r.innerHTML=`<div class="dlg-bg"><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="erT" aria-describedby="erD">
+    <h2 class="dlg-t" id="erT">Erase everything on this device?</h2>
+    <div id="erD" class="dlg-msg"><p>Your food, workouts, weigh-ins and photos are removed from this device${authUser()?' and you are signed out':''}.</p><p>${authUser()?'Your account is not touched: sign in again and everything comes back.':'You are not signed in, so nothing is saved anywhere else. Download a backup first if you want to keep it.'}</p></div>
+    <label class="sh-fl" for="erIn">Type ERASE to confirm<input id="erIn" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <div class="btnrow"><button type="button" class="btn ghost" id="erNo">Keep my data</button><button type="button" class="btn danger" id="erYes" disabled>Erase</button></div></div></div>`;
+  const close=()=>{document.removeEventListener('keydown',key,true);r.innerHTML='';try{if(back&&document.contains(back))back.focus();}catch(e){}};
+  const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}};
+  document.addEventListener('keydown',key,true);
+  const inp=$('#erIn'),yes=$('#erYes');
+  inp.addEventListener('input',()=>{yes.disabled=inp.value.trim().toUpperCase()!=='ERASE';});
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!yes.disabled){e.preventDefault();yes.click();}});
+  $('#erNo').onclick=close;
+  r.querySelector('.dlg-bg').addEventListener('click',e=>{if(e.target.classList.contains('dlg-bg'))close();});
+  yes.onclick=async()=>{yes.disabled=true;yes.textContent='Erasing…';await appEraseDevice();};
+  inp.focus();
+}
+/* daily targets: its own screen with one Save button */
+function renderTargets(){
+  const T=SET.targets,v=x=>x==null||x===''?'':esc(String(x));
+  const small=(id,label,val,unit,step)=>`<label class="sh-fl" for="${id}">${label}<span class="sh-amt small"><input id="${id}" type="number" inputmode="decimal" min="0" step="${step||'1'}" value="${v(val)}"><span class="sh-unit">${unit}</span></span></label>`;
+  $('#view-targets').innerHTML=`<div class="subhead"><button type="button" class="iconbtn" id="tgBack" aria-label="Back to Settings"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt">Daily targets</h2></div>
+    <div class="tgform">
+      ${shAmount('tgK','Calories a day',T.kcal||'','kcal','10')}
+      ${small('tgKT','On days you train (optional)',T.kcalTrain,'kcal','10')}
+      <div class="tg3">${small('tgP','Protein',T.protein,'g')}${small('tgC','Carbs',T.carbs,'g')}${small('tgF','Fat',T.fat,'g')}</div>
+      <p class="sh-note" id="tgSum" aria-live="polite"></p>
+      <div class="tg2">${small('tgSW','Starting weight',SET.startWeight,'kg','0.1')}${small('tgGW','Goal weight',SET.goalWeight,'kg','0.1')}</div>
+      ${typeof PROFILE!=='undefined'&&PROFILE?`<button type="button" class="linkbtn" id="tgRecalc">Work these out again from my profile</button>`:''}
+    </div>
+    <div class="scrbar"><button type="button" class="btn" id="tgSave">Save targets</button></div>`;
+  const num=id=>parseFloat($('#'+id).value);
+  const sum=()=>{const k=num('tgK'),p=num('tgP')||0,c=num('tgC')||0,f=num('tgF')||0,tot=Math.round(p*4+c*4+f*9);
+    $('#tgSum').textContent=!(p||c||f)?'':!k?`These add up to ${tot.toLocaleString('en-ZA').replace(/ /g,',')} kcal.`:Math.abs(tot-k)<=Math.max(50,k*0.05)?`These add up to ${tot.toLocaleString('en-ZA').replace(/ /g,',')} kcal, close to your target.`:`These add up to ${tot.toLocaleString('en-ZA').replace(/ /g,',')} kcal, ${tot>k?'more':'less'} than your ${k.toLocaleString('en-ZA').replace(/ /g,',')} kcal target.`;};
+  ['tgK','tgP','tgC','tgF'].forEach(id=>$('#'+id).addEventListener('input',sum));sum();
+  $('#tgBack').onclick=()=>go('settings');
+  const rc=$('#tgRecalc');if(rc)rc.onclick=()=>{const t=nutritionTargets(PROFILE);$('#tgK').value=t.kcal;$('#tgKT').value=t.kcalTrain||'';$('#tgP').value=t.protein;$('#tgC').value=t.carbs;$('#tgF').value=t.fat;if(t.goalWeight)$('#tgGW').value=t.goalWeight;sum();toast('Worked out again. Save to keep them');};
+  $('#view-targets .tgform').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();$('#tgSave').click();}});
+  $('#tgSave').onclick=async()=>{const k=num('tgK');if(!(k>=800&&k<=6000)){toast('Enter your daily calories, between 800 and 6000');$('#tgK').focus();return;}
+    const n=(id,d)=>{const x=num(id);return x>0?x:d;};
+    SET.targets={kcal:Math.round(k),protein:Math.round(n('tgP',0)),carbs:Math.round(n('tgC',0)),fat:Math.round(n('tgF',0)),kcalTrain:num('tgKT')>0?Math.round(num('tgKT')):null};
+    SET.startWeight=n('tgSW',SET.startWeight);SET.goalWeight=n('tgGW',SET.goalWeight);
+    await saveSettings();syncSoon();toast('Targets saved');go('settings');};
 }
 async function exportData(){
   const data={version:1,exportedAt:new Date().toISOString(),
@@ -108,17 +165,18 @@ async function importData(e){const file=e.target.files[0];if(!file)return;try{co
   for(const r of d.workouts||[])await idbPut('workouts',r);
   for(const r of d.water||[])await idbPut('water',r);
   for(const p of d.photos||[])await idbPut('photos',{...p,blob:typeof p.blob==='string'?b64ToBlob(p.blob):p.blob});
-  await loadSettings();await loadProgram();closeModal();toast('Backup restored');go('today');}catch(err){toast('Could not read file');}}
+  await loadSettings();await loadProgram();closeModal();toast('Backup restored');go('today');}catch(err){toast('Could not read file');}finally{const f=$('#stFile');if(f)f.value='';}}
 
 
 /* Coach usage this month (ai_usage, RLS lets you read your own rows) — cost visibility before inviting more people. */
 async function coachUsageText(){
-  if(!authSignedIn()||!navigator.onLine)return 'Coach usage: sign in + online to see';
+  if(!authSignedIn()||!navigator.onLine)return 'Shown when you are signed in and online';
   try{const d=new Date();const from=new Date(d.getFullYear(),d.getMonth(),1).toISOString();
     const res=await sb('/rest/v1/ai_usage?select=input_tokens,output_tokens,cache_read&at=gte.'+encodeURIComponent(from));
-    if(!res.ok)return 'Coach usage: unavailable ('+res.status+')';
+    if(!res.ok)return 'Not available right now';
     const rows=await res.json();const inTok=rows.reduce((s,r)=>s+(r.input_tokens||0),0),outTok=rows.reduce((s,r)=>s+(r.output_tokens||0),0),cached=rows.reduce((s,r)=>s+(r.cache_read||0),0);
     const usd=(inTok/1e6)*5+(outTok/1e6)*25+(cached/1e6)*0.5; // Opus 5 list prices; cache reads ~10% of input
-    return `Coach usage this month: ${rows.length} request${rows.length===1?'':'s'} · ~${Math.round((inTok+outTok+cached)/1000)}k tokens · ≈ $${usd.toFixed(2)}`;}
-  catch{return 'Coach usage: unavailable';}
+    const zar=usd*ZAR_PER_USD;
+    return `${rows.length} question${rows.length===1?'':'s'}, about R${zar<10?zar.toFixed(2):Math.round(zar)}`;}
+  catch{return 'Not available right now';}
 }

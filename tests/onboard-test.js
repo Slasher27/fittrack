@@ -79,7 +79,7 @@ const PLAN={planName:'Recomp 3-day',description:'Full body, Mon/Wed/Fri',targets
  script=[{content:[{type:'text',text:'ok'}],stop_reason:'end_turn'}];
  await p.fill('#coachInput','hi');await p.click('#coachSendBtn');await wt(500);
  const cs=reqs[reqs.length-1].system[0].text;ok(/USER PROFILE/.test(cs)&&/dislikes oats/.test(cs)&&!/REFERENCE PLAN/.test(cs),'coach system uses the profile, not the owner baseline');
- await p.evaluate(()=>settingsModal());await p.waitForSelector('#stProfile');ok((await p.textContent('#modalRoot')).includes('45 y'),'settings shows profile summary');
+ await p.evaluate(()=>settingsModal());await p.waitForSelector('#stProfile');ok((await p.textContent('#view-settings')).includes('45, 83 kg'),'settings shows profile summary');
  p.once('dialog',d=>d.dismiss());
  await p.evaluate(async()=>{SET.targets={...SET.targets,kcal:2111};await saveSettings();});
  await p.click('#stProfile');await wt(200);ok(await p.evaluate(()=>curView==='onboard'&&OB.editing&&document.querySelector('#ob_age').value==='45'),'edit mode prefilled');

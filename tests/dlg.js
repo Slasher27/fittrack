@@ -24,6 +24,7 @@ module.exports = async function (page) {
     const seen = new WeakSet();
     new MutationObserver(async () => {
       const el = document.querySelector('#dialogRoot .dlg'); if (!el || seen.has(el)) return; seen.add(el);
+      if (!el.querySelector('#dlgMsg')) return; // a custom dialog (e.g. type ERASE): the suite drives it itself
       const inp = el.querySelector('#dlgIn');
       const r = await window.__appDialog({ type: inp ? 'prompt' : 'confirm', message: el.querySelector('#dlgMsg').textContent });
       if (!document.contains(el)) return;

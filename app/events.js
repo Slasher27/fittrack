@@ -26,6 +26,8 @@ function go(view){
   if(view==='library')renderLibrary();
   if(view==='exhist')renderExHist();
   if(view==='coach')renderCoachTab();
+  if(view==='settings')renderSettings();
+  if(view==='targets')renderTargets();
   if(view==='onboard')renderOnboard();
 }
 
