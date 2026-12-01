@@ -15,7 +15,7 @@ function nextScripted(){return script.length?script.shift():{content:[{type:'tex
  const wt=n=>p.waitForTimeout(n);
  console.log('A. tab + shell');
  ok(await p.$('.nav [data-nav="coach"]'),'Coach in the nav');ok(!(await p.$('.nav [data-nav="photos"]')),'Photos out of the nav');
- await p.click('.nav [data-nav="coach"]');await wt(400);
+ await p.evaluate(()=>{if(curView==='onboard')document.querySelector('[data-obcancel]').click();});await p.click('.nav [data-nav="coach"]');await wt(400);
  ok(await p.evaluate(()=>curView==='coach'&&!document.querySelector('#view-coach').classList.contains('hidden')),'coach view opens');
  ok((await p.textContent('#coachTop')).includes('This week'),'this week rendered');
  ok(await p.$('#coachChat [data-coachq]'),'quick prompts shown on empty chat');
@@ -79,13 +79,13 @@ function nextScripted(){return script.length?script.shift():{content:[{type:'tex
  await p.fill('#coachInput','hi');await p.click('#coachSendBtn');await wt(500);
  ok((await p.textContent('#coachChat .msg.err')).includes('Daily coach limit'),'server error surfaced in chat');
  ok(await p.evaluate(()=>{CHAT.push({role:'assistant',err:true,ts:Date.now(),text:'⚠️ 400 {"type":"error","error":{"type":"invalid_request_error","message":"messages.18: tool_use ids were found without tool_result blocks immediately after: toolu_01B5bVEfZgwQAiyShDrWNCrb"},"request_id":"req_011CeFQskNyonKzr3E8nin"}'});renderChat();const w=document.documentElement.scrollWidth<=window.innerWidth;CHAT.pop();renderChat();return w;}),'long unbroken error text wraps — no horizontal scroll at 390px');
- await p.reload();await p.waitForSelector('body[data-ready="1"]');await p.click('.nav [data-nav="coach"]');await wt(400);
+ await p.reload();await p.waitForSelector('body[data-ready="1"]');await p.evaluate(()=>{if(curView==='onboard')document.querySelector('[data-obcancel]').click();});await p.click('.nav [data-nav="coach"]');await wt(400);
  ok((await p.textContent('#coachChat')).includes('KB Row is in Day B'),'conversation persisted across reload');
  console.log('H. orphaned tool_use in saved transcript is healed');
  await p.evaluate(async()=>{await idbPut('kv',{k:'coachChat',v:{chat:[{role:'user',text:'swap something',ts:1}],api:[
   {role:'user',content:'CONTEXT (live data, JSON):\n{}\n\nUSER: swap something'},
   {role:'assistant',content:[{type:'text',text:'Swapping.'},{type:'tool_use',id:'tX',name:'swap_exercise',input:{dayKey:'B',from:'KB Row',to:'Barbell Row'}}]}]}});});
- await p.reload();await p.waitForSelector('body[data-ready="1"]');await p.click('.nav [data-nav="coach"]');await wt(400);
+ await p.reload();await p.waitForSelector('body[data-ready="1"]');await p.evaluate(()=>{if(curView==='onboard')document.querySelector('[data-obcancel]').click();});await p.click('.nav [data-nav="coach"]');await wt(400);
  script=[{content:[{type:'text',text:'healed ok'}],stop_reason:'end_turn'}];
  await p.fill('#coachInput','Hello?');await p.click('#coachSendBtn');await wt(600);
  const hm=reqs[reqs.length-1].body.messages;
@@ -118,7 +118,7 @@ function nextScripted(){return script.length?script.shift():{content:[{type:'tex
  ok(await p.$eval('#coachMenu',m=>!m.classList.contains('hidden')),'the more menu opens from the keyboard');
  await p.keyboard.press('Escape');await wt(100);
  ok(await p.$eval('#coachMenu',m=>m.classList.contains('hidden'))&&await p.evaluate(()=>document.activeElement.id==='coachMore'),'Escape closes it and focus returns to the button');
- await p.click('#coachMore');await p.click('.nav [data-nav="today"]');await wt(200);await p.click('.nav [data-nav="coach"]');await wt(300);
+ await p.click('#coachMore');await p.click('.nav [data-nav="today"]');await wt(200);await p.evaluate(()=>{if(curView==='onboard')document.querySelector('[data-obcancel]').click();});await p.click('.nav [data-nav="coach"]');await wt(300);
  ok(await p.$eval('#coachMenu',m=>m.classList.contains('hidden')),'leaving the screen closes the menu');
  // offline-only + own key → direct Anthropic call
  await p.route('https://api.anthropic.com/**',route=>{const body=route.request().postDataJSON();reqs.push({direct:true,body});route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({content:[{type:'text',text:'direct ok'}],stop_reason:'end_turn'})});});
@@ -126,7 +126,7 @@ function nextScripted(){return script.length?script.shift():{content:[{type:'tex
  await p2.route('**/app/config.js',r=>r.fulfill({contentType:'application/javascript',body:`export const CONFIG={supabaseUrl:'${SB}',supabaseKey:'k'};`}));
  await p2.route('https://api.anthropic.com/**',route=>{const body=route.request().postDataJSON();reqs.push({direct:true,body,h:route.request().headers()});route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({content:[{type:'text',text:'direct ok'}],stop_reason:'end_turn'})});});
  await p2.goto(APP);await p2.waitForSelector('#view-auth:not(.hidden)');await p2.click('#authSkip');await p2.waitForSelector('body[data-ready="1"]');
- await p2.click('.nav [data-nav="coach"]');await p2.waitForTimeout(300);
+ await p2.evaluate(()=>{if(curView==='onboard')document.querySelector('[data-obcancel]').click();});await p2.click('.nav [data-nav="coach"]');await p2.waitForTimeout(300);
  ok((await p2.textContent('#coachTop')).includes('Sign in'),'not signed in, no key → coach explains');
  await p2.evaluate(async()=>{SET.aiKey='sk-ant-test';await saveSettings();});
  await p2.fill('#coachInput','hello');await p2.click('#coachSendBtn');await p2.waitForTimeout(600);
