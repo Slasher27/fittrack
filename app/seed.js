@@ -51,12 +51,12 @@ const SEED_FOODS=[
 const SEED_MEALS=[
  // [id, day, slot, name, items]   — full 7-day plan from your HTML document
  // MONDAY (training)
- ['mon-b','Mon','Breakfast','Eggs & oats',[['egg',3],['egg-white',4],['oats',1.5],['banana',1]]],
+ ['mon-b','Mon','Breakfast','Eggs on toast, yoghurt & banana',[['egg',4],['bread',2],['greek-yog',1],['banana',1]]],
  ['mon-l','Mon','Lunch','Chicken, rice & salad',[['chicken-breast',1.8],['rice',1.8],['salad',1],['olive-oil-tsp',1]]],
  ['mon-s','Mon','Snack','Post-workout yoghurt & whey',[['greek-yog',2],['whey',1],['berries',0.5]]],
  ['mon-d','Mon','Dinner','Beef mince, potato & avo',[['beef-mince-5',1.5],['potato',2],['salad',1],['avocado',1]]],
  // TUESDAY (rest)
- ['tue-b','Tue','Breakfast','Yoghurt, oats & whey',[['greek-yog',2],['oats',1],['whey',1],['berries',1],['honey',1]]],
+ ['tue-b','Tue','Breakfast','Yoghurt, whey, berries & banana',[['greek-yog',2],['whey',1],['berries',1],['banana',1],['honey',2]]],
  ['tue-l','Tue','Lunch','Tuna sandwich & salad',[['tuna',1.6],['bread',2],['salad',1],['mayo-light',1]]],
  ['tue-s','Tue','Snack','Biltong & apple',[['biltong',1.7],['apple',1]]],
  ['tue-d','Tue','Dinner','Chicken thigh & sweet potato',[['chicken-thigh',1.8],['sweet-potato',1.5],['green-beans',1],['broccoli',1]]],
@@ -66,12 +66,12 @@ const SEED_MEALS=[
  ['wed-s','Wed','Snack','Post-workout shake',[['whey',1],['banana',1],['greek-yog',2]]],
  ['wed-d','Wed','Dinner','Chicken, mash & salad',[['chicken-breast',1.8],['potato',2],['salad',1],['olive-oil-tsp',1]]],
  // THURSDAY (rest)
- ['thu-b','Thu','Breakfast','Eggs, oats & peanut butter',[['egg',3],['egg-white',3],['oats',1.5],['peanut-butter',1],['banana',0.5]]],
+ ['thu-b','Thu','Breakfast','Eggs, peanut-butter toast & yoghurt',[['egg',4],['bread',2],['peanut-butter',1],['greek-yog',1]]],
  ['thu-l','Thu','Lunch','Beef bolognese & pasta',[['beef-mince-5',1.5],['pasta-ww',1.5],['salad',1]]],
  ['thu-s','Thu','Snack','Cottage cheese & nuts',[['cottage',2],['nuts',1]]],
  ['thu-d','Thu','Dinner','Salmon & baby potatoes',[['salmon',1.8],['potato',1.5],['salad',1]]],
  // FRIDAY (training)
- ['fri-b','Fri','Breakfast','Protein oats',[['oats',1.5],['whey',1],['banana',1],['peanut-butter',0.6]]],
+ ['fri-b','Fri','Breakfast','Yoghurt, whey & peanut-butter toast',[['greek-yog',2],['whey',1],['banana',1],['bread',1],['peanut-butter',0.6]]],
  ['fri-l','Fri','Lunch','Chicken, rice & veg',[['chicken-breast',1.8],['rice',1.8],['salad',1],['olive-oil-tsp',1]]],
  ['fri-s','Fri','Snack','Post-workout yoghurt & whey',[['greek-yog',2],['whey',1],['berries',0.5]]],
  ['fri-d','Fri','Dinner','Beef burgers & potato wedges',[['beef-mince-5',1.5],['potato',2],['salad',1]]],
@@ -265,7 +265,7 @@ let PLANS=[];             // every plan in the library (plans store), oldest fir
 
 /* ---------- Seeding & migrations (runs on every launch, after restore) ---------- */
 /* ---------- init ---------- */
-const MEAL_SEED_VERSION=3; // v3: restore seed meals wrongly deleted by pre-LWW sync tombstones (2026-07-29)
+const MEAL_SEED_VERSION=4; // v3: restore seed meals wrongly deleted by pre-LWW sync tombstones (2026-07-29) · v4 (2026-12-01): no oats, no egg-white-only breakfasts (the owner dislikes oats and won't discard yolks)
 async function seedIfEmpty(){
   const f=await idbGetAll('foods');if(!f.length)for(const x of SEED_FOODS)await idbPut('foods',x);
   // Exercise catalog: versioned like meals, and seeded with fromSync=true so the
