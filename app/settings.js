@@ -85,6 +85,7 @@ function applyTheme(){
   const t=SET.theme||'dark';
   const dark=t==='dark'||(t==='auto'&&darkMQ.matches);
   document.documentElement.dataset.theme=dark?'dark':'light';
+  if(window.curView==='exhist'&&typeof renderExHist==='function')renderExHist(); // the chart is drawn in the theme's colours
   const meta=document.querySelector('meta[name=theme-color]');
   if(meta)meta.setAttribute('content',dark?'#0B0D0C':'#F3F5F1');
   if(curView==='body')renderBody(); // canvas chart samples CSS vars at draw time

@@ -1,9 +1,12 @@
 /* ============================ Navigation ============================ */
+let libFromExh=false; // the library was opened from an exercise's history: its Back goes back there
 function go(view){
+  if(view!=='library'&&view!=='exhist')libFromExh=false;
   // leaving the logger (peeking at exercise history doesn't count): stop the rest timer, release the wake lock — the draft is already saved
-  if((curView==='session'&&view!=='session'&&view!=='exhist')||(curView==='exhist'&&exhistFrom==='session'&&view!=='session'&&view!=='exhist'))exitSession();
+  if((curView==='session'&&view!=='session'&&!(view==='exhist'&&SES&&SES.drafting))||(curView==='exhist'&&exhistFrom==='session'&&view!=='session'&&view!=='exhist'))exitSession(); // a past workout left for its history ends its session-mode too
   if(view==='session'){document.body.classList.add('session-mode');wakeOn();}
-  if(view==='exhist')exhistFrom=curView==='exhist'?exhistFrom:curView;
+  if(view==='exhist'&&curView!=='exhist'){if(exhistKeep!=null){exhistFrom=exhistKeep;exhistKeep=null;}else{exhistFrom=curView;exhLimit=6;}
+    setTimeout(()=>{const h=$('#exhTitle');if(h)h.focus({preventScroll:true});},80);}
   if(view==='body'&&curView!=='body')bodyShowAll=false;
   if(view==='gym'&&curView!=='gym')gymEdit=null;
   if(view==='plan'&&curView!=='plan'){const back=curView==='targets'&&window.targetsFrom==='plan'; // back from "See your targets": same note, same way out
@@ -117,6 +120,7 @@ document.addEventListener('click',async e=>{
   // My gym and the exercise library open from the account menu on any screen: Back returns to where you were
   if(t.closest('#gymBtn')||t.closest('#libBtn')||t.closest('#kitGym')){if(SES&&SES.flush)await SES.flush();if(curView!=='gym'&&curView!=='library')menuFrom=curView;go(t.closest('#libBtn')?'library':'gym');return;}
   if(t.closest('#gymBack')&&renderGymBack())return;
+  if(t.closest('#libBack')&&libFromExh){libFromExh=false;exhistKeep=exhistFrom;go('exhist');return;}
   if(t.closest('#libBack')&&libOpen){libOpen=null;await renderLibrary();window.scrollTo(0,libScroll||0);const r=libBackTo&&$(`#libBody [data-libex="${CSS.escape(libBackTo)}"]`);if(r)r.focus({preventScroll:true});return;} // from an exercise back to the list
   if(t.closest('#gymBack')||t.closest('#libBack')){go(menuFrom&&$('#view-'+menuFrom)&&menuFrom!=='session'?menuFrom:'today');return;}
   if(t.closest('#sesBack')){
@@ -126,7 +130,7 @@ document.addEventListener('click',async e=>{
       const back=SES.from;SES=null;go(back&&$('#view-'+back)?back:'history');return;}
     if(SES&&SES.flush)await SES.flush();go('train');return;}
   const sdn=t.closest('[data-sesdone]');if(sdn){sessionDoneAction(sdn.dataset.sesdone);return;}
-  if(t.closest('#exhBack')){if(exhistFrom==='session'&&SES){go('session');}else go(exhistFrom&&exhistFrom!=='exhist'?exhistFrom:'train');return;}
+  if(t.closest('#exhBack')||t.closest('#restBackWo')){if(exhistFrom==='session'&&SES){const nm=exhistName;go('session');setTimeout(()=>{const b=$(`#view-session [data-exhist="${CSS.escape(nm||'')}"]`)||$('#sesBack');if(b)b.focus({preventScroll:true});},80);}else go(exhistFrom&&exhistFrom!=='exhist'?exhistFrom:'train');return;}
   if(t.closest('[data-adaptapply]')){applyAdaptSwaps();return;}
   if(t.closest('[data-adaptcoach]')){askCoachAboutKit();return;}
   const oc=t.closest('[data-obchip]');if(oc){obChip(oc.dataset.obchip,oc.dataset.val);return;}
@@ -148,16 +152,16 @@ document.addEventListener('click',async e=>{
   const ad=t.closest('[data-arcdel]');if(ad){coachArchiveDelete(ad.dataset.arcdel);return;}
   const av=t.closest('[data-arcview]');if(av){coachArchiveView(av.dataset.arcview);return;}
   if(t.closest('[data-arcback]')){coachArchiveModal();return;}
-  const xh=t.closest('[data-exhist]');if(xh){renderExHist(xh.dataset.exhist);go('exhist');setTimeout(()=>{const h=$('#exhTitle');if(h)h.focus({preventScroll:true});},80);return;}
+  const xh=t.closest('[data-exhist]');if(xh){exhistName=xh.dataset.exhist;go('exhist');return;}
   if(t.closest('[data-exhmore]')){exhLimit+=12;const n=$$('#exhBody [data-openwo]').length;await renderExHist();const r=$$('#exhBody [data-openwo]')[n];if(r)r.focus();return;}
-  {const xl=t.closest('[data-exlib]');if(xl){const id=xl.dataset.exlib;go('library');libOpen=id;await renderLibrary();window.scrollTo(0,0);return;}}
+  {const xl=t.closest('[data-exlib]');if(xl){const id=xl.dataset.exlib;libFromExh=true;go('library');libOpen=id;await renderLibrary();window.scrollTo(0,0);return;}}
   const lg=t.closest('[data-libgo]');if(lg){libFocus=null;libOpen=lg.dataset.libgo;window.scrollTo(0,0);renderLibrary();return;}
   const lx=t.closest('[data-libex]');if(lx){libFocus=null;toastClear();libOpen=lx.dataset.libex;libBackTo=lx.dataset.libex;libScroll=window.scrollY;window.scrollTo(0,0);renderLibrary();return;}
   if(t.closest('[data-libminel]')){libMine=!libMine;libLimit=60;libFocus='#libMine';renderLibrary();return;}
   if(t.closest('#libMine')){libMine=!libMine;libLimit=60;libFocus='#libMine';renderLibrary();return;}
   if(t.closest('[data-libfilter]')){libFilterSheet();return;}
   if(t.closest('[data-libmore]')){const n=$$('#libBody [data-libex]').length;libLimit+=60;await renderLibrary();const r=$$('#libBody [data-libex]')[n];if(r)r.focus();return;}
-  const lh=t.closest('[data-libhist]');if(lh){renderExHist(lh.dataset.libhist);go('exhist');return;}
+  const lh=t.closest('[data-libhist]');if(lh){exhistName=lh.dataset.libhist;go('exhist');return;}
   const la=t.closest('[data-libadd]');if(la){libAddSheet(la.dataset.libadd);return;}
   const lt=t.closest('[data-libaddto]');if(lt){libAddTo(libOpen,lt.dataset.libaddto);return;}
   if(t.closest('[data-gyconfirm]')){EQUIP.unsized=[];gymFocus='#gyo-dumbbells';await saveEquip();gymSay('Thanks. The coach now uses these weights');return;}

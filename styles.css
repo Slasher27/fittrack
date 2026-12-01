@@ -1256,13 +1256,18 @@ button.strow{border-bottom:1px solid var(--line)}
 .exh-hero{display:flex;flex-direction:column;gap:var(--sp-1)}
 .exh-lab{font-size:var(--fs-caption);font-weight:600;color:var(--muted)}
 .exh-big{font-family:var(--font-display);font-size:var(--fs-hero);font-weight:700;line-height:1}
-.exh-sub{font-size:var(--fs-caption);color:var(--ink)}
+.exh-sub{font-size:var(--fs-caption);color:var(--muted)}
 .exh-note{font-size:var(--fs-caption);color:var(--muted)}
 .exh-sec{display:flex;flex-direction:column;gap:var(--sp-2)}
 .exh-h{margin:0;font-size:var(--fs-lg);font-weight:700;text-transform:none;letter-spacing:0}
-#exhChart{display:block;width:100%;height:170px}
+#exhChart{display:block;width:100%}
 .exh-empty{display:flex;flex-direction:column;gap:var(--sp-2)}
 .exh-empty .exh-h{font-size:var(--fs-xl)}
 .exh-empty p{margin:0;font-size:var(--fs-body);line-height:1.5}
-#exhBody .badge{font-size:var(--fs-caption);padding:0 var(--sp-2);vertical-align:middle}
+.exh-pb{display:inline-block;margin-left:var(--sp-2);padding:0 var(--sp-2);border:1px solid var(--ink);border-radius:999px;font-size:var(--fs-caption);font-weight:800;line-height:1.5;vertical-align:middle}
 .exh-lib{height:auto;padding:var(--sp-3) var(--sp-4);line-height:1.3;text-align:center}
+#restBackWo{display:none}
+body:has(#view-exhist:not(.hidden)) #restBackWo{display:inline-flex}
+body:not(.session-mode) #restTimer{display:none}
+#restTimer{position:fixed;left:0;right:0;bottom:0;max-width:680px;margin:0 auto;padding-bottom:calc(var(--sp-4) + env(safe-area-inset-bottom))} /* lives outside the views so a peek at the history keeps it */
+body.session-mode .view{padding-bottom:calc(var(--sp-10) + 88px)}

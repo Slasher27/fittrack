@@ -419,7 +419,8 @@ function startRest(sec,label,onEnd){ // the bar at the bottom: "Resting 1:32" + 
 async function openWorkout(id){const w=await idbGet('workouts',id);if(!w)return toast('That workout no longer exists');if(isActivity(w))return activityModal(id);
   if(SES&&SES.drafting&&(curView==='session'||curView==='exhist')){toast('Finish or leave your current workout first');return;} // never swap out a live workout
   if(SES&&!SES.drafting&&SES.session.id!==id&&SES.isChanged&&SES.isChanged()){toast('Save or discard your changes to this workout first');return;} // nor unsaved corrections to a past one
-  sesFrom=curView==='session'||curView==='exhist'?'history':curView;const all=(await idbGetAll('workouts')).filter(x=>!isActivity(x)&&x.dayKey===w.dayKey&&(!x.planId||!w.planId||x.planId===w.planId)&&x.date<w.date).sort((a,b)=>a.date<b.date?1:-1);const lastMap={};if(all[0])all[0].exercises.forEach(e=>lastMap[e.name]=e.sets);drawSession(w,lastMap,false);}
+  if(curView==='exhist')exhistKeep=exhistFrom; // Back from this workout returns to the history, which keeps its own way back
+  sesFrom=curView==='session'?'history':curView;const all=(await idbGetAll('workouts')).filter(x=>!isActivity(x)&&x.dayKey===w.dayKey&&(!x.planId||!w.planId||x.planId===w.planId)&&x.date<w.date).sort((a,b)=>a.date<b.date?1:-1);const lastMap={};if(all[0])all[0].exercises.forEach(e=>lastMap[e.name]=e.sets);drawSession(w,lastMap,false);}
 // Screen wake lock: keep the phone awake while a session is open.
 // The OS releases the lock whenever the tab is hidden, so re-acquire on return.
 let wakeLock=null,wantWake=false;
@@ -432,83 +433,78 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 let exhistName=null,exhistFrom='train';
 /* ---------- Exercise history (rebuilt 2026-12-01 from the approved design, canvas row 9) ----------
    One big number (your best), a chart of the heaviest set (or longest interval) each time, then one
-   plain row per session that opens it. No stat boxes; the 1-rep max is said in words. */
-let exhLimit=6;
+   plain row per session. No stat boxes; the 1-rep max is said in words. Mid-workout it is a peek:
+   rows are read-only and nothing here leaves the workout. */
+let exhLimit=6,exhistKeep=null,exhRT=null;
 const exhKg=n=>String(Math.round((+n||0)*100)/100); // 80, 77.5 (never 80.0)
-function exhDate(d){const x=parseD(d);return x.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+(x.getFullYear()!==new Date().getFullYear()?' '+x.getFullYear():'');}
-function exhSets(h){ // one session's sets, in words: "80 kg × 5, 5, 5, 4" · "8 × 50 s, rest 20 s"
-  const S=h.sets;
-  if(h.mode==='reps'||S.some(s=>+s.reps)){const ws=[...new Set(S.map(s=>+s.weight||0))];
-    if(ws.length===1)return ws[0]?`${exhKg(ws[0])} kg × ${S.map(s=>+s.reps||0).join(', ')}`:`${S.map(s=>+s.reps||0).join(', ')} reps`;
-    return S.map(s=>+s.weight?`${exhKg(+s.weight)} kg × ${+s.reps||0}`:`${+s.reps||0} reps`).join(', ');}
-  const secs=S.map(s=>+s.secs||0).filter(Boolean);if(!secs.length)return `${S.length} round${S.length===1?'':'s'} done`;
-  const one=[...new Set(secs)],rests=[...new Set(S.map(s=>+s.rest||0))];
-  return one.length===1?`${secs.length} × ${one[0]} s${rests.length===1&&rests[0]?`, rest ${rests[0]} s`:''}`:`${secs.length} intervals: ${secs.map(x=>x+' s').join(', ')}`;
-}
-function exhValue(h,mode){ // what the chart plots for one session
-  if(mode==='time')return Math.max(0,...h.sets.map(s=>+s.secs||0));
-  const w=Math.max(0,...h.sets.map(s=>+s.weight||0));return w||Math.max(0,...h.sets.map(s=>+s.reps||0));
+function exhDate(d){const x=parseD(d);return x.toLocaleDateString(undefined,{day:'numeric',month:'short'})+(x.getFullYear()!==new Date().getFullYear()?' '+x.getFullYear():'');}
+function exhDay(d){return parseD(d).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});}
+function exhMode(h){return h.mode==='rounds'?'rounds':h.sets.some(s=>+s.reps>0)?'reps':h.sets.some(s=>+s.secs>0)?'time':'reps';}
+function exhSets(h,bwType){ // one session's sets, in words: "80 kg × 5, 5, 5, 4" · "45 s × 5, then 40 s × 3, rest 20 s"
+  const m=exhMode(h);
+  if(m==='reps'){const S=h.sets.filter(s=>+s.reps>0),kg=w=>`${bwType?'+':''}${exhKg(w)} kg`;const ws=[...new Set(S.map(s=>+s.weight||0))];
+    if(ws.length===1)return ws[0]?`${kg(ws[0])} × ${S.map(s=>+s.reps).join(', ')}`:`${S.map(s=>+s.reps).join(', ')} reps`;
+    return S.map(s=>+s.weight?`${kg(+s.weight)} × ${+s.reps}`:`${+s.reps} reps`).join(', ');}
+  const secs=h.sets.map(s=>+s.secs||0).filter(Boolean);if(!secs.length)return `${h.sets.length} round${h.sets.length===1?'':'s'} done`;
+  const runs=[];for(const x of secs){const r=runs[runs.length-1];if(r&&r.s===x)r.n++;else runs.push({s:x,n:1});}
+  const rests=[...new Set(h.sets.map(s=>+s.rest||0))],rest=rests.length===1&&rests[0]?`, rest ${rests[0]} s`:'';
+  return (runs.length===1?`${runs[0].n} × ${runs[0].s} s`:runs.slice(0,3).map(r=>`${r.s} s × ${r.n}`).join(', then ')+(runs.length>3?'…':''))+rest;
 }
 async function renderExHist(name){
-  if(name&&name!==exhistName)exhLimit=6;
   if(name)exhistName=name;name=exhistName;if(!name)return;
   const workouts=await idbGetAll('workouts');
   const hist=exerciseHistory(workouts,name);
-  const b=exerciseBests(hist);
-  const c=exFind(name);
-  const mode=hist.length?(hist[hist.length-1].mode==='reps'?'reps':'time'):(c&&c.metric==='time'?'time':'reps');
+  const c=exFind(name),bwType=!!(c&&/^bw/.test(c.loadType||''));
+  const mode=hist.length?exhMode(hist[hist.length-1]):(c&&c.metric==='time'?'time':'reps');
+  const same=hist.filter(h=>exhMode(h)===mode),b=exerciseBests(same); // a session logged another way never skews the numbers
   const title=typeof exDisplay==='function'?exDisplay(c?c.name:name):(c?c.name:name);
   $('#exhTitle').textContent=title;
+  const live=exhistFrom==='session'&&SES&&SES.drafting;
   {const bk=$('#exhBack');const lab=exhistFrom==='session'&&SES?'Back to the workout':'Back';bk.setAttribute('aria-label',lab);bk.title=lab;}
-  const libBtn=c?`<button type="button" class="btn-quiet exh-lib" data-exlib="${esc(c.id)}">How to do it, and what to swap it for</button>`:'';
+  const libBtn=c&&!live&&exhistFrom!=='library'?`<button type="button" class="btn-quiet exh-lib" data-exlib="${esc(c.id)}">How to do it, and what to swap it for</button>`:'';
   if(!hist.length){
     $('#exhBody').innerHTML=`<section class="exh-empty"><h3 class="exh-h">Not logged yet</h3><p>After your first session, your best set and every time you did it show here, with a chart once there are two.</p></section>${libBtn}`;
     return;}
   const pbBy={};for(const w of workouts)if((w.prs||[]).some(p=>exIdOf(p.name)===exIdOf(name)))pbBy[w.id]=true;
-  const weighted=!!(b.bestW&&b.bestW.w),bw=mode==='reps'&&!weighted;
-  const hero=mode==='time'
-    ?{lab:'Your longest',big:`${b.bestSec?b.bestSec.secs:0} s`,date:b.bestSec&&b.bestSec.date}
-    :{lab:'Your best',big:weighted?`${exhKg(b.bestW.w)} kg × ${b.bestW.r}`:`${b.bestW?b.bestW.r:0} reps`,date:b.bestW&&b.bestW.date};
-  const n=hist.length,first=hist[0].date;
-  const e1=weighted&&b.bestE&&b.bestE.r>1?`<span class="exh-note">Your sets suggest you could lift about ${exhKg(b.bestE.e1rm)} kg once</span>`:'';
-  const unit=mode==='time'?' s':bw?' reps':' kg';
-  const chartTitle=mode==='time'?'Longest interval each time':bw?'Most reps each time':'Heaviest set each time';
+  const weighted=same.some(h=>h.sets.some(s=>+s.weight>0&&+s.reps>0));
+  let hero,pts=null,chartTitle='',unit='';
+  if(mode==='rounds'){const most=Math.max(...same.map(h=>h.sets.length));hero={lab:'Most rounds',big:`${most} round${most===1?'':'s'}`,date:(same.find(h=>h.sets.length===most)||{}).date};}
+  else if(mode==='time'){hero={lab:'Your longest',big:`${b.bestSec?b.bestSec.secs:0} s`,date:b.bestSec&&b.bestSec.date};
+    pts=same.map(h=>({x:h.date,y:Math.max(0,...h.sets.map(s=>+s.secs||0))}));chartTitle='Longest interval each time';unit=' s';}
+  else{const allW=weighted&&same.every(h=>h.sets.some(s=>+s.weight>0&&+s.reps>0));
+    hero={lab:'Your best',big:b.bestW&&b.bestW.w?`${bwType?'+':''}${exhKg(b.bestW.w)} kg × ${b.bestW.r}`:`${b.bestW?b.bestW.r:0} reps`,date:b.bestW&&b.bestW.date};
+    if(allW){pts=same.map(h=>({x:h.date,y:Math.max(0,...h.sets.filter(s=>+s.reps>0).map(s=>+s.weight||0))}));chartTitle=bwType?'Most added weight each time':'Heaviest set each time';unit=' kg';}
+    else{pts=same.map(h=>({x:h.date,y:Math.max(0,...h.sets.map(s=>+s.reps||0))}));chartTitle='Most reps each time';unit=' reps';}}
+  if(pts&&(pts.length<2||pts.every(p=>!p.y)))pts=null;
+  const n=hist.length,first=hist[0].date,other=n-same.length;
+  const e1=!bwType&&weighted&&b.bestE&&b.bestE.r>1?`<span class="exh-note">That is like lifting about ${exhKg(b.bestE.e1rm)} kg once</span>`:'';
   const rows=hist.slice().reverse(),shown=rows.slice(0,exhLimit),more=rows.length-shown.length;
+  const row=h=>{const inner=`<span class="rowmain"><span class="rowt">${esc(niceDate(h.date))}${pbBy[h.woId]?' <span class="exh-pb"><span aria-hidden="true">PB</span><span class="sr-only">personal best</span></span>':''}</span><span class="rows">${esc(exhSets(h,bwType))}</span></span>`;
+    return live?`<div class="rowitem strow">${inner}</div>`:`<button type="button" class="rowitem strow rowtap" data-openwo="${esc(h.woId)}">${inner}<span class="chev" aria-hidden="true">›</span></button>`;};
   $('#exhBody').innerHTML=`<section class="exh-hero"><span class="exh-lab">${hero.lab}</span><span class="exh-big">${esc(hero.big)}</span>
-      <span class="exh-sub">${hero.date?`On ${esc(niceDate(hero.date))} · `:''}${n} session${n===1?'':'s'}${n>1?` since ${esc(exhDate(first))}`:''}</span>${e1}</section>
-    ${n>1?`<section class="exh-sec"><h3 class="exh-h">${chartTitle}</h3><canvas id="exhChart" role="img"></canvas></section>`:''}
-    <section class="exh-sec"><h3 class="exh-h">Each time</h3><div class="rowlist">${shown.map(h=>`<button type="button" class="rowitem strow rowtap" data-openwo="${esc(h.woId)}"><span class="rowmain"><span class="rowt">${esc(niceDate(h.date))}${pbBy[h.woId]?' <span class="badge">PB</span>':''}</span><span class="rows">${esc(exhSets(h))}</span></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>
+      <span class="exh-sub">${hero.date?`On ${esc(exhDay(hero.date))} · `:''}${n} session${n===1?'':'s'}${n>1?` since ${esc(exhDate(first))}`:''}</span>${e1}</section>
+    ${pts?`<section class="exh-sec"><h3 class="exh-h">${chartTitle}</h3><canvas id="exhChart" role="img"></canvas>${other?`<p class="exh-note">${other} session${other===1?' was':'s were'} logged another way and ${other===1?'is':'are'} left out of the chart.</p>`:''}</section>`:''}
+    <section class="exh-sec"><h3 class="exh-h">Each time</h3><div class="rowlist">${shown.map(row).join('')}</div>
       ${more?`<button type="button" class="linkbtn" data-exhmore>Show ${more} earlier</button>`:''}</section>
     ${libBtn}`;
-  if(n>1){const pts=hist.map(h=>({x:h.date,y:exhValue(h,mode)})),cv=$('#exhChart');
-    cv.setAttribute('aria-label',`${chartTitle}, from ${rnd(pts[0].y)}${unit} on ${exhDate(pts[0].x)} to ${rnd(pts[pts.length-1].y)}${unit} on ${exhDate(pts[pts.length-1].x)}`);
+  if(pts){const cv=$('#exhChart'),f=v=>unit===' kg'?exhKg(v):Math.round(v);
+    cv.setAttribute('aria-label',`${chartTitle}, from ${f(pts[0].y)}${unit} on ${exhDate(pts[0].x)} to ${f(pts[pts.length-1].y)}${unit} on ${exhDate(pts[pts.length-1].x)}`);
     drawExhChart(cv,pts);}
 }
+window.addEventListener('resize',()=>{clearTimeout(exhRT);exhRT=setTimeout(()=>{if(curView==='exhist')renderExHist();},200);});
 function drawExhChart(canvas,pts){ // drawn like the weight chart: round numbers on the right, dates below, dots, the latest larger
   if(!canvas||!pts.length)return;
-  const dpr=window.devicePixelRatio||1,W=canvas.clientWidth||330,H=170;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.height=H+'px';
+  const dpr=window.devicePixelRatio||1,W=canvas.clientWidth||330,H=Math.max(190,Math.min(260,Math.round(W*0.55)));canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.height=H+'px';
   const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
   const cs=getComputedStyle(document.documentElement),line=cs.getPropertyValue('--line').trim()||'#333',brand=cs.getPropertyValue('--brand').trim()||'#D6F62F',muted=cs.getPropertyValue('--muted').trim()||'#888';
-  const ys=pts.map(p=>p.y);let lo=Math.min(...ys),hi=Math.max(...ys);
-  const y0=lo,y1=hi;let step=1;for(const st of [1,2,2.5,5,10,20,25,50,100,250]){step=st;lo=Math.floor(y0/st)*st;hi=Math.ceil(y1/st)*st;if(hi===lo)hi=lo+st;if((hi-lo)/st<=3)break;} // at most 4 evenly spaced round numbers
-  const pad={l:6,r:40,t:10,b:26},x=i=>pad.l+6+(pts.length===1?0:(W-pad.l-pad.r-12)*i/(pts.length-1)),y=v=>pad.t+(H-pad.t-pad.b)*(1-(v-lo)/(hi-lo));
+  const ys=pts.map(p=>p.y),y0=Math.min(...ys),y1=Math.max(...ys);let lo,hi,step=1;
+  for(let k=0;k<12;k++){const st=[1,2,2.5,5][k%4]*Math.pow(10,Math.floor(k/4));step=st;lo=Math.floor(y0/st)*st;hi=Math.ceil(y1/st)*st;if(hi===lo){lo-=st;hi+=st;}if((hi-lo)/st<=3)break;} // at most 4 evenly spaced round numbers; a flat series sits in the middle
+  lo=Math.max(0,lo);
+  const pad={l:6,r:44,t:12,b:28},x=i=>pad.l+6+(pts.length===1?0:(W-pad.l-pad.r-12)*i/(pts.length-1)),y=v=>pad.t+(H-pad.t-pad.b)*(1-(v-lo)/(hi-lo));
   const ticks=[];for(let v=lo;v<=hi+1e-9;v+=step)ticks.push(v);
   ctx.strokeStyle=line;ctx.lineWidth=1;ctx.beginPath();for(const v of ticks){ctx.moveTo(pad.l,Math.round(y(v))+.5);ctx.lineTo(W-pad.r+4,Math.round(y(v))+.5);}ctx.stroke();
-  ctx.fillStyle=muted;ctx.font='12px system-ui, sans-serif';ctx.textAlign='left';for(const v of ticks)ctx.fillText(String(Math.round(v*10)/10),W-pad.r+8,y(v)+4);
+  ctx.fillStyle=muted;ctx.font='14px sans-serif';ctx.textAlign='left';for(const v of ticks)ctx.fillText(String(Math.round(v*10)/10),W-pad.r+8,y(v)+5);
   ctx.fillText(exhDate(pts[0].x),pad.l,H-6);ctx.textAlign='right';if(pts.length>1)ctx.fillText(exhDate(pts[pts.length-1].x),W-pad.r+4,H-6);
   ctx.strokeStyle=brand;ctx.lineWidth=2.5;ctx.lineJoin='round';ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(x(i),y(p.y)):ctx.moveTo(x(i),y(p.y)));ctx.stroke();
   ctx.fillStyle=brand;pts.forEach((p,i)=>{ctx.beginPath();ctx.arc(x(i),y(p.y),i===pts.length-1?5.5:4,0,Math.PI*2);ctx.fill();});
-}
-function drawSimpleLine(canvas,pts,unit){
-  if(!canvas||!pts.length)return;
-  const dpr=window.devicePixelRatio||1,W=canvas.clientWidth||300,H=150;canvas.width=W*dpr;canvas.height=H*dpr;
-  const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
-  const cs=getComputedStyle(document.documentElement);const line=cs.getPropertyValue('--line').trim()||'#333',brand=cs.getPropertyValue('--brand').trim()||'#D6F62F',muted=cs.getPropertyValue('--muted').trim()||'#888';
-  const ys=pts.map(p=>p.y);let lo=Math.min(...ys),hi=Math.max(...ys);if(hi===lo){hi=lo+1;lo=Math.max(0,lo-1);}
-  const pad={l:34,r:8,t:8,b:20};const x=i=>pad.l+(pts.length===1?0:(W-pad.l-pad.r)*i/(pts.length-1));const y=v=>pad.t+(H-pad.t-pad.b)*(1-(v-lo)/(hi-lo));
-  ctx.strokeStyle=line;ctx.lineWidth=1;ctx.beginPath();for(const v of [lo,(lo+hi)/2,hi]){ctx.moveTo(pad.l,y(v));ctx.lineTo(W-pad.r,y(v));}ctx.stroke();
-  ctx.fillStyle=muted;ctx.font='11px system-ui';ctx.textAlign='right';for(const v of [lo,(lo+hi)/2,hi])ctx.fillText(rnd(v)+unit,pad.l-4,y(v)+4);
-  ctx.textAlign='center';ctx.fillText(niceDate(pts[0].x),x(0)+20,H-4);ctx.fillText(niceDate(pts[pts.length-1].x),x(pts.length-1)-20,H-4);
-  ctx.strokeStyle=brand;ctx.lineWidth=2;ctx.beginPath();pts.forEach((p,i)=>{i?ctx.lineTo(x(i),y(p.y)):ctx.moveTo(x(i),y(p.y));});ctx.stroke();
-  ctx.fillStyle=brand;pts.forEach((p,i)=>{ctx.beginPath();ctx.arc(x(i),y(p.y),3,0,Math.PI*2);ctx.fill();});
 }
