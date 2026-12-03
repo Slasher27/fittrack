@@ -1,5 +1,16 @@
 # FitTrack — UI/UX Enhancement Plan
 
+> ## 📌 Latest (2026-12-03, `fittrack-v71`)
+>
+> Shipped today, all reviewed and live: Home as a summary + Food as a diary; meal plans
+> (several, follow one or none, coach-made, shared); the coach individualises from a
+> fact-checked research report (`reports/Individualising strength coaching.md`, untracked);
+> setup asks training background + a yearly health check; the pace / stall / lighter-week
+> rules run in the app (`INSIGHT_RULES`) and the July notes match them. The owner is testing.
+> **Next ideas, not started:** owner feedback from testing; INSIGHT texts still carry a few owner-
+> specific words (biltong, 3 L water); kv `mealPlans` is one synced list (a simultaneous edit on two
+> devices can lose a plan's name; its meals come back as "Recovered meal plan").
+>
 > ## 📌 Current status (2026-11-30, evening)
 >
 > **The app is being REBUILT screen by screen from an approved design**, not
