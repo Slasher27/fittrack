@@ -101,6 +101,8 @@ const PLAN={planName:'Recomp 3-day',description:'Full body, Mon/Wed/Fri',targets
  await wt(10);ok(await p.evaluate(()=>curView==='settings'),'saving a profile edited from Settings returns to Settings');
  console.log('D2. coaching notes: someone new sees the general notes with their own numbers');
  ok(await p.evaluate(()=>PROFILE&&PROFILE.notesMine===false),'a new person is marked as not the owner of the July notes');
+ ok(await p.evaluate(()=>{const all=notesList().map(n=>n.html).join(' ');const own=PLAN_SECTIONS.map(s=>s.html).join(' ');return !/~1,685|15 years of lifting|0\.6 kg\/week/.test(all)&&/lighter week when your lifts dip together/.test(own)&&!/every 6th week/.test(own)&&/When a lift stops going up/.test(own)&&/Losing slowly \(up to about 0\.75%/.test(all)&&/hasn.t gone up for 3 sessions/.test(all)&&/resting burn \(about [\d,]+ kcal\)/.test(all)
+   &&(()=>{const g=PROFILE.goal.type;PROFILE.goal.type='fatloss';const f=notesList().map(n=>n.html).join(' ');PROFILE.goal.type='muscle';const m=notesList().map(n=>n.html).join(' ');PROFILE.goal.type=g;return /about 1% of your weight/.test(f)&&/hasn.t gone up for 3 sessions/.test(m);})();}),'notes follow the new rules; someone else never sees the owner’s numbers');
  await p.evaluate(()=>go('plan'));await wt(200);
  const ids=await p.$$eval('#planBody [data-note]',b=>b.map(x=>x.dataset.note));
  ok(ids.join()==='numbers,nutrition,lifestyle,tracking,evidence','only the general notes: '+ids.join());

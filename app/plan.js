@@ -18,7 +18,7 @@ const PLAN_SECTIONS=[
 <tr><td>Fat</td><td>~0.9 g × 83 kg (above the hormone-health minimum)</td><td>75 g</td></tr>
 <tr><td>Carbs</td><td>Remaining calories ÷ 4 — fuel for training</td><td>190 g</td></tr>
 </table></div>
-<div class="callout"><b>Expected pace:</b> ~0.3–0.5 kg of fat loss per week (~0.5% of bodyweight — the rate research links to keeping muscle). Reaching ~15% body fat means losing roughly 6–7 kg of fat, landing near 76–77 kg: a 12–16 week horizon. Marathon pace on purpose.</div>`},
+<div class="callout"><b>Expected pace:</b> ~0.3–0.6 kg of fat loss per week (up to about 0.75% of bodyweight for a recomp, and 0.5% or less once you're lean: the rates research links to keeping muscle). Reaching ~15% body fat means losing roughly 6–7 kg of fat, landing near 76–77 kg: a 12–16 week horizon. Marathon pace on purpose.</div>`},
 {id:'nutrition',title:'03 · Nutrition rules, swaps & supplements',html:`
 <h4>The four rules that matter most</h4>
 <ul>
@@ -78,8 +78,8 @@ const PLAN_SECTIONS=[
 <li><b>Core: leg raises, plank, band Pallof press</b><span>3 rounds · rest 45 s</span><span>Holding your middle steady.</span></li>
 <li><b>To finish: swings and skipping</b><span>10–12 min</span><span>Alternate 20 swings and 40 s of skipping. Hard, out of breath.</span></li>
 </ul>
-<div class="callout"><b>Take an easy week every 6th week.</b> Do about 40% fewer sets and 10% less weight for one week. It will feel like doing too little, and that's the point: you get stronger while you recover, and at 45 it protects your joints and keeps progress coming.</div>
-<p>This gives each big muscle about 10 to 15 hard sets a week, the range research links with good muscle growth, while the heavy, low-rep squat, bench, deadlift and press build strength.</p>`},
+<div class="callout"><b>Take a lighter week when your lifts dip together.</b> There's no fixed schedule. If most of your lifts go down at the same time, check sleep and food first, then do about half the sets at the same weights for one week. Not a week off: a full week off costs strength. The Coach tab tells you when it's time.</div>
+<p>This gives each big muscle about 10 to 15 hard sets a week (around 10 is enough for most people; the coach adjusts it from your logs), while the heavy, low-rep squat, bench, deadlift and press build strength.</p>`},
 {id:'mobility',title:'05 · Mobility, cardio & conditioning',html:`
 <h4>Warm-up before every session (8–10 min)</h4>
 <ul>
@@ -119,11 +119,13 @@ const PLAN_SECTIONS=[
 </table></div>
 <h4>The adjustment rule (check every 2–3 weeks)</h4>
 <ul>
-<li><b>Losing 0.3–0.6 kg/week &amp; lifts holding or rising?</b> Perfect. Change nothing.</li>
-<li><b>No change in weight or waist for 2–3 weeks?</b> Drop ~150 kcal/day (trim carbs/fat) <i>or</i> add ~1,500 steps/day. One lever, then reassess.</li>
-<li><b>Losing faster than ~0.7 kg/week, or strength dropping and energy tanking?</b> Cutting too hard — add ~150 kcal back. Faster isn't better; that's muscle leaving.</li>
+<li><b>Losing up to ~0.6 kg/week (about 0.75% of your weight) &amp; lifts holding or rising?</b> Perfect. Change nothing.</li>
+<li><b>No change in weight or waist for 2–3 weeks?</b> First make sure you're logging food most days. Then drop ~150 kcal/day (trim carbs/fat, never protein) <i>or</i> add ~1,500 steps/day. One lever, then reassess. Never below your resting burn (~1,685 kcal).</li>
+<li><b>Losing faster than ~0.6 kg/week, or strength dropping and energy tanking?</b> Cutting too hard — add ~150 kcal back. Faster isn't better; that's muscle leaving.</li>
 <li><b>Near 15% and want to lock it in?</b> Slowly raise calories toward maintenance (~+100/week) and shift the goal to building strength.</li>
 </ul>
+<h4>When a lift stops going up</h4>
+<p>After 15 years of lifting, holding a lift steady counts as progress: only a lift going down for 3 sessions needs action. Check sleep, missed sessions and food first. Then change the rep range, or drop ~10% and build back up; after that, swap in a variation.</p>
 <div class="callout"><b>Reality check on body-fat numbers:</b> home scales and calipers are imprecise — don't chase a decimal. Trust the trend across waist, photos, strength and how clothes fit.</div>`},
 {id:'evidence',title:'08 · The evidence & disclaimer',html:`
 <p>The main ideas come from expert reviews of the research, not gym folklore:</p>
@@ -145,10 +147,10 @@ TRAINING: 3 full-body sessions, 60-75 min. Progressive overload via double progr
 Day A (Mon, lower+push): Back Squat 4x5 rest 2-3min; Bench Press 3x6-8 rest 2min; Romanian Deadlift 3x8-10 rest 90s; Pull-ups 3x6-10 (weight via dip belt when easy); KB Goblet Reverse Lunge 3x10/leg; Hanging Leg Raise 3x10-15; finisher KB Swings 5x20 every 60s (24-32 kg).
 Day B (Wed, upper+pull): Deadlift 4x4-5 rest 2-3min; Overhead Press 3x6-8 strict; Barbell Row 3x8-10 (torso ~45deg); Weighted Dips 3x8-10; Lat Pulldown/straight-arm 3x12; superset Lateral Raise + Band Face Pull 3x15; finisher skipping 8x40s/20s rest.
 Day C (Fri, full body): Front Squat 3x6-8 (or Back Squat 3x8); Incline Bench 3x8-10; Chin-ups 3xAMRAP; KB Single-leg RDL or Hip Thrust 3x10-12; superset DB Curl + Triceps Pushdown 3x12-15; core circuit (leg raises, plank, band Pallof) 3 rounds; finisher 10-12 min swing+skip complex.
-Deload every 6th week: cut sets ~40%, load ~10%. Weekly volume ~10-15 hard sets per muscle.
+No fixed deload: when most lifts dip together, a lighter week (about half the sets, same weights; not a week off). Weekly volume ~10 hard sets per muscle as a default, more if his logs show he keeps progressing on more. After 15 years of training, holding a lift steady is success; only a real drop is a stall.
 MOBILITY/CARDIO: warm-up 8-10 min (easy skip/walk, dynamic flow, 2-3 ramp-up sets). Mobility 2x/week ~10 min: hips (couch stretch, 90/90, deep squat hold), t-spine/shoulders (open-book, dislocates, thread-the-needle), ankles (knee-to-wall). Zone 2 cardio 2-3x 30-40 min (Tue/Thu/Sat) conversational pace. Steps 8,000-10,000/day.
 LIFESTYLE: sleep 7-9 h (fixed wake time, cool dark room, no screens 30 min before bed, no caffeine after 2 pm). Minimise alcohol. Manage stress (5-10 min daily breathing/walking). NEAT: stairs, post-meal walks, move hourly. Consistency beats perfection: B+ plan at 90% adherence beats A+ at 60%.
-TRACKING: weigh daily, judge weekly average only (same time, morning). Waist weekly at navel. Photos every 2 weeks (same light/pose, front/side/back). Log every set. Adjust every 2-3 weeks: losing 0.3-0.6 kg/wk with lifts holding = change nothing; stalled 2-3 weeks = -150 kcal OR +1,500 steps (one lever); losing >0.7 kg/wk or strength/energy dropping = +150 kcal back; near 15% = reverse toward maintenance +100 kcal/week and shift goal to strength. Don't trust home body-fat gadgets; trust waist+photos+strength+clothes.
+TRACKING: weigh daily, judge weekly average only (same time, morning). Waist weekly at navel. Photos every 2 weeks (same light/pose, front/side/back). Log every set. Adjust every 2-3 weeks: losing up to ~0.6 kg/wk (~0.75% of bodyweight) with lifts holding = change nothing; stalled 2-3 weeks with most days logged = -150 kcal OR +1,500 steps (one lever, never below BMR); losing >0.6 kg/wk or strength/energy dropping = +150 kcal back; near 15% = reverse toward maintenance +100 kcal/week and shift goal to strength. Don't trust home body-fat gadgets; trust waist+photos+strength+clothes.
 EVIDENCE: ISSN protein position stand (Jager 2017: 1.4-2.0 g/kg, ~0.4 g/kg/meal), ISSN diets & body composition (Aragon 2017), Schoenfeld & Aragon 2018 per-meal protein, volume meta-regressions (10+ sets/muscle/week), midlife cardiorespiratory fitness & mortality (JACC 2018).`;
 
 function mdLite(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')
@@ -183,7 +185,7 @@ function noteNumbersHtml(mine){
         :`<p class="note-ok">These still match your targets today.</p>`)
       +`<section><h3 class="note-h3">Each day, in July</h3>${kv('Calories','About 300 under what you burn',nfmt(J.kcal))}${kv('Protein','2.2 g for each kg you weigh',J.protein+' g')}${kv('Carbs','',J.carbs+' g')}${kv('Fat','',J.fat+' g')}</section>
       <section><h3 class="note-h3">How they were worked out</h3><ol class="note-ol"><li>At rest your body burns about 1,685 kcal a day, from your age, height and weight.</li><li>With daily life and three hard sessions a week, that is about 2,450 kcal.</li><li>Eating 300 less loses fat slowly enough to keep your muscle.</li><li>Protein protects muscle, fat stays above the healthy minimum, and carbs fill the rest and fuel training.</li></ol></section>
-      <section><h3 class="note-h3">What to expect</h3><p>About 0.3 to 0.5 kg of fat a week. Reaching 15% body fat means losing roughly 6 to 7 kg, which takes 12 to 16 weeks. Slow on purpose.</p></section>`;}
+      <section><h3 class="note-h3">What to expect</h3><p>About 0.3 to 0.6 kg of fat a week. Reaching 15% body fat means losing roughly 6 to 7 kg, which takes 12 to 16 weeks. Slow on purpose.</p></section>`;}
   const p=(typeof PROFILE!=='undefined'&&PROFILE)||null,n=p&&typeof nutritionTargets==='function'?nutritionTargets(p):null;
   const kg=p&&+p.weightKg,goal=p&&p.goal&&p.goal.type||'recomp';
   const delta={fatloss:'About 500 under what you burn, to lose fat',recomp:'About 300 under what you burn',health:'About what you burn',strength:'About what you burn',muscle:'About 200 over what you burn, to build muscle'}[goal]||'';
@@ -195,12 +197,15 @@ function noteNumbersHtml(mine){
 }
 function notePersonal(html){ // general notes for someone else: their numbers and goal, not the owner's
   const t=notesTargets(),per=Math.round(t.protein/4/5)*5,p=typeof PROFILE!=='undefined'&&PROFILE,goal=p&&p.goal&&p.goal.type||'recomp',lose=goal==='fatloss'||goal==='recomp';
+  const top=insTopPct(),bmr=p?nutritionTargets(p).bmr:0; // the same pace limit the Coach tab uses
   if(!lose)html=html.replace(/<h4>The adjustment rule[\s\S]*?<\/ul>/,`<h4>When to change your numbers (check every 2–3 weeks)</h4><ul><li><b>Weight and lifts moving the way your goal needs?</b> Change nothing.</li><li><b>Nothing changing for 2–3 weeks?</b> Ask the coach to look at your targets, or change them in Settings by about 150 kcal a day. One change, then wait.</li></ul>`)
       .replace(/ on a deficit/g,'');
   html=html.replace(/<p>The full 7-day set menu[\s\S]*?<\/p>/,'');
   return html.replace(/2,150/g,nfmt(t.kcal)).replace(/Makes 180 g\/day easy/g,`Makes ${t.protein} g a day easy`)
     .replace(/~40–45 g per meal across four meals/g,`about ${per} g per meal across four meals`)
-    .replace(/<li><b>Near 15%[\s\S]*?<\/li>/g,'').replace(/Losing 0\.3–0\.6 kg\/week/g,'Losing slowly');
+    .replace(/<li><b>Near 15%[\s\S]*?<\/li>/g,'').replace(/Losing up to ~0\.6 kg\/week \(about 0\.75% of your weight\)/g,`Losing slowly (up to about ${top}% of your weight a week)`)
+    .replace(/Losing faster than ~0\.6 kg\/week/g,`Losing faster than about ${top}% of your weight a week`).replace(/ \(~1,685 kcal\)/g,bmr>0?` (about ${nfmt(bmr)} kcal)`:'')
+    .replace(/After 15 years of lifting, holding a lift steady counts as progress: only a lift going down for 3 sessions needs action\./g,'A lift that hasn’t gone up for 3 sessions needs a change (if you have lifted for years, holding steady counts as progress).');
 }
 function notesList(){const mine=notesMine();
   return PLAN_SECTIONS.filter(s=>NOTE_META[s.id]&&(mine||!NOTE_META[s.id].mine)).map(s=>{const m=NOTE_META[s.id],t=notesTargets();
