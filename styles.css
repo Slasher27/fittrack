@@ -783,7 +783,6 @@ body.session-mode .toast{bottom:calc(104px + env(safe-area-inset-bottom))}
 #view-today{gap:var(--sp-5)}
 .todayhead{margin:var(--sp-2) 0 0}
 .todayhead .scr-title{margin:0}
-.daynav{display:flex;gap:var(--sp-2)}
 .calblock{display:flex;flex-direction:column;gap:var(--sp-3)}
 .calbig{display:flex;align-items:baseline;gap:var(--sp-2);flex-wrap:wrap}
 .calnum{font-family:var(--font-display);font-size:3.25rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
@@ -796,7 +795,6 @@ body.session-mode .toast{bottom:calc(104px + env(safe-area-inset-bottom))}
 .calmacros b{color:var(--ink)}
 .calfoot2{font-size:var(--fs-caption);color:var(--muted)}
 .calfoot2 b{color:var(--ink)}
-.todayadd{min-height:56px}
 .todayrow{cursor:default}
 .todayrow .rowmain{gap:2px}
 .todayrow .btn-quiet.sm,.todayrow .iconbtn{flex:none}
@@ -804,7 +802,6 @@ body.session-mode .toast{bottom:calc(104px + env(safe-area-inset-bottom))}
 .rowk{flex:none;font-family:var(--font-display);font-size:var(--fs-lg);font-weight:700;font-variant-numeric:tabular-nums}
 #view-today .scr-h{margin-bottom:var(--sp-1)}
 #view-today .moreplans{border-bottom:1px solid var(--line)}
-#view-today #todayFood .btn-quiet{margin-top:var(--sp-2)}
 /* Food: the describe box sits at the top of the Food screen */
 .dtlform{margin-bottom:var(--sp-4)}
 .dtlform .fl{margin-top:0}
@@ -858,7 +855,6 @@ body:has(#view-food:not(.hidden) #foodBar:not(:empty)) .toast{top:calc(16px + en
 .pickmark,.foodrow2 .pickmark{border-color:var(--edge)}
 .seg{border-color:var(--edge)}
 :root[data-theme="light"] .seg button.on{color:var(--ink);box-shadow:inset 0 -3px 0 var(--brand-d)}
-.daynav .iconbtn:disabled{opacity:.35;cursor:default}
 
 /* ---------- SHEETS (rebuilt 2026-12-01): title + close, one big field, result, meal buttons, one main button ---------- */
 .modal:has(.sh-h){display:flex;flex-direction:column;gap:var(--sp-4);padding-top:var(--sp-5)}
@@ -1266,11 +1262,6 @@ body.session-mode .view{padding-bottom:calc(var(--sp-10) + 88px)}
 .minibar{height:var(--sp-1);border-radius:var(--sp-1);background:var(--track);overflow:hidden}
 .minibar i{display:block;height:100%;width:0;background:var(--p);border-radius:3px}
 .minibar.c i{background:var(--c)}.minibar.f i{background:var(--f)}
-.todayacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:var(--sp-3)}
-.todayacts .todayadd{margin:0;min-height:56px}
-.watertile{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4)}
-.watertile .rowmain{gap:0;font-size:var(--fs-caption)}
-.watertile b{font-size:var(--fs-body)}
 #todaySetup:empty{display:none}
 .setuptile{display:flex;align-items:center;gap:var(--sp-3)}
 .dlist{padding:0 var(--sp-4)}
@@ -1282,15 +1273,10 @@ body.session-mode .view{padding-bottom:calc(var(--sp-10) + 88px)}
 .mealrow .rowtap{flex:1 1 10rem}
 .mealitems .rowitem{padding-left:var(--sp-3)}
 .mealadd{margin:var(--sp-1) 0 var(--sp-2) var(--sp-3)}
-.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:var(--sp-3)}
-.dgrid .dtile{display:flex;flex-direction:column;gap:var(--sp-1)}
-.dgrid .dtile .btn-quiet{margin-top:auto;width:100%}
-.dgrid .dtile .rows{margin-bottom:var(--sp-2)}
 .dtile-t{font-size:var(--fs-body);font-weight:700;line-height:1.25}
 .dtile-n{font-family:var(--font-display);font-size:var(--fs-2xl);font-weight:700;line-height:1}
 .dtile-n small{font-family:inherit;font-size:var(--fs-caption);color:var(--muted);font-weight:500}
 .dtile-link{display:flex;align-items:center;gap:var(--sp-3);width:100%;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
-#todayWeek:not(:empty){margin-top:0}
 #todayCoach .rowlist{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card);padding:0 var(--sp-4)}
 #todayCoach:empty,#todayWeek:empty{display:none}
 .foodhead{align-items:flex-start}
@@ -1307,8 +1293,6 @@ body.session-mode .view{padding-bottom:calc(var(--sp-10) + 88px)}
 .platebar-t b{font-family:var(--font-display);font-size:var(--fs-lg)}
 .platebar-go{display:flex;align-items:center;gap:var(--sp-1);font-weight:700}
 .platebar .chev{color:inherit}
-.dtile-open{display:flex;flex-direction:column;gap:var(--sp-1);padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:44px}
-.dtile-open .dlab{display:flex;justify-content:space-between;align-items:center}
 #view-today{gap:var(--sp-6)}
 .mealrow .rowtap{flex:1;min-height:var(--sp-12)}
 :root[data-theme="light"] #calBar,:root[data-theme="light"] .minibar:not(.c):not(.f) i{background:var(--brand)}
@@ -1369,3 +1353,41 @@ body.session-mode .view{padding-bottom:calc(var(--sp-10) + 88px)}
 .readydays{display:flex;flex-direction:column;gap:var(--sp-2)}
 .readywarn svg{vertical-align:-3px}
 .sh-links:has([data-planempty]){flex-wrap:wrap;gap:0 var(--sp-4)}
+
+/* ---------- HOME SUMMARY + FOOD DIARY (2026-12-03, canvas row 13) ---------- */
+.todayhead{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-3);flex-wrap:wrap}
+.todaydate{margin:0;font-size:var(--fs-caption);color:var(--muted)}
+.calopen{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);width:100%;min-height:44px;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.qgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-2)}
+.qa{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-1);min-height:calc(var(--sp-10)*2);padding:var(--sp-2);border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card);color:var(--ink);font:inherit;font-size:var(--fs-caption);font-weight:600;line-height:1.2;text-align:center;cursor:pointer}
+.qa.main{background:var(--volt);border-color:var(--volt);color:var(--volt-ink)}
+.qa[data-waterquick] .ic-s{color:var(--f)}
+:root[data-theme="light"] .qa[data-waterquick] .ic-s{color:var(--f-ink)}
+.strow.rowtap{padding:var(--sp-3) 0}
+.wkgrid{display:grid;grid-template-columns:repeat(3,1fr) auto;align-items:center;gap:var(--sp-3);width:100%;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.wkn{display:flex;flex-direction:column;gap:var(--sp-1);min-width:0}
+#todayCoach:not(:empty){margin-top:0}
+.diaryhead-b{display:flex;gap:var(--sp-1);margin-left:auto}
+.diaryhead-b .iconbtn:disabled{opacity:.35;cursor:default}
+.dstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:var(--sp-1)}
+.dday{display:flex;flex-direction:column;align-items:center;gap:var(--sp-1);min-height:calc(var(--sp-12) + var(--sp-3));min-width:0;padding:var(--sp-1) 0;border:0;border-radius:var(--r-md);background:none;color:var(--muted);font:inherit;font-size:var(--fs-caption);cursor:pointer}
+.dday b{font-size:var(--fs-body);color:var(--ink)}
+.dday.on{background:var(--ink);color:var(--bg)}.dday.on b{color:var(--bg)}
+.ddot{width:var(--sp-1);height:var(--sp-1);border-radius:50%;background:transparent}.ddot.on{background:var(--volt)}
+.dday.on .ddot.on{background:var(--bg)}
+:root[data-theme="light"] .ddot.on{background:var(--brand)}
+#diaryLeft{display:flex;flex-direction:column;gap:var(--sp-2)}
+.dleft{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-3);flex-wrap:wrap;color:var(--muted)}
+.dleft-n{font-family:var(--font-display);font-size:var(--fs-3xl);font-weight:700;line-height:1;color:var(--ink)}
+.searchbox{display:flex;align-items:center;gap:var(--sp-3);width:100%;min-height:56px;padding:0 var(--sp-4);border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card);color:var(--muted);font:inherit;font-size:var(--fs-body);text-align:left;cursor:pointer}
+.nextcard{display:flex;flex-direction:column;gap:var(--sp-2)}
+.nextcard .rowitem{border:0;padding:0}
+.nextcard .linkbtn{align-self:flex-start}
+#diaryNext:empty{display:none}
+#diaryHint{margin:calc(var(--sp-2)*-1) 0 0}
+.mealacts{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin:var(--sp-1) 0 var(--sp-3) var(--sp-3)}
+.mealrow .iconbtn{flex:none}
+.nmbest{color:var(--accent-text)}
+.sh-wide{width:100%}
+#view-diary{gap:var(--sp-5)}
+@media (max-width:360px){.qgrid{grid-template-columns:repeat(2,1fr)}}

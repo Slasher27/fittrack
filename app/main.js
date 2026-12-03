@@ -13,6 +13,24 @@ const $ = (s, r = document) => r.querySelector(s);
 let authMode = 'in'; // 'in' | 'up'
 let booted = false;
 
+/* A new version: the service worker takes over (skipWaiting + claim); reload once it's safe, so an open tab
+   never keeps running an old copy. Long-open tabs check for one whenever they come back into view (at most hourly). */
+function watchUpdates(reg) {
+  const had = !!navigator.serviceWorker.controller; let pending = false, lastCheck = Date.now();
+  const typed = sel => { const i = $(sel); return !!(i && i.value.trim()); };
+  const safe = () => !['session', 'onboard', 'targets', 'settings'].includes(window.curView) && !(window.curView === 'exhist' && SES && SES.drafting)
+    && !['INPUT', 'TEXTAREA', 'SELECT'].includes((document.activeElement || {}).tagName) && !$('#toast .toastbtn')
+    && !document.body.classList.contains('auth-mode') && !$('#modalRoot').children.length && !$('#dialogRoot').children.length
+    && !FOODTRAY.length && !typed('#dtlInput') && !typed('#coachInput') && !coachBusy && !coachPending; // never over a plate, typed text, a coach answer or a workout
+  const tryReload = () => { if (pending && safe()) location.reload(); };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; pending = true; tryReload(); });
+  let day = window.todayStr();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; tryReload();
+    if (window.todayStr() !== day) { day = window.todayStr(); if (['today', 'diary'].includes(window.curView)) window.go(window.curView); } // left open overnight: show the new day
+    if (Date.now() - lastCheck > 36e5) { lastCheck = Date.now(); reg.update().catch(() => {}); } });
+  document.addEventListener('ft:view', tryReload); // fired by go(): leaving the recorder or a sheet closing on a new screen
+}
+
 function showAuth(msg) {
   document.body.classList.add('auth-mode');
   $('#authSkip').textContent = booted ? 'Not now' : 'Not now — use offline on this device';
@@ -105,7 +123,7 @@ async function start() {
   if (!empty && auth.signedIn()) syncNow().then(n => { if (n && !['onboard','targets'].includes(window.curView)) window.go(window.curView); }).catch(e => { if (e.signedOut) showAuth('Your session expired — sign in again.'); });
   if (!booted) {
     booted = true;
-    if ('serviceWorker' in navigator) { try { await navigator.serviceWorker.register('service-worker.js'); } catch (e) {} }
+    if ('serviceWorker' in navigator) { try { watchUpdates(await navigator.serviceWorker.register('service-worker.js')); } catch (e) {} }
     window.notifyCoach();
     if (window.SET.notify) window.registerPeriodic();
   }

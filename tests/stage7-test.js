@@ -24,9 +24,9 @@ async function fresh(b){const ctx=await b.newContext({viewport:{width:390,height
  await p.evaluate(async()=>{await idbPut('measurements',{id:'m1',date:todayStr(),weight:83},true);const mk=(date,w)=>({id:'w'+date,date,dayKey:'A',title:'Day A — Lower',ts:Date.now(),planId:'plan-default',prs:[],exercises:[{name:'Back Squat',mode:'reps',sets:[{weight:w,reps:5,done:true}]}]});await idbPut('workouts',mk(addDays(todayStr(),-3),60),true);});
  console.log('A. nav collapse');
  await p.evaluate(()=>go('today'));await wt(200);
- ok(await p.$$eval('.nav [data-nav]',b=>b.map(x=>x.dataset.nav).join(','))==='today,food,train,coach','nav = Home · Food · Train · Coach');
- await p.click('#view-today [data-addfood]');await wt(200);ok(await p.evaluate(()=>curView==='food'),'Home → Food library');
- ok(await p.$eval('.nav [data-nav="food"]',b=>b.classList.contains('on')),'Food tab is lit on the Food screen');await p.click('.nav [data-nav="today"]');await wt(200);ok(await p.evaluate(()=>curView==='today'),'Home tab returns to Home');
+ ok(await p.$$eval('.nav [data-nav]',b=>b.map(x=>x.dataset.nav).join(','))==='today,diary,train,coach','nav = Home · Food · Train · Coach');
+ await p.click('#view-today [data-addfood]');await wt(200);ok(await p.evaluate(()=>curView==='food'),'Home → Add food');
+ ok(await p.$eval('.nav [data-nav="diary"]',b=>b.classList.contains('on')),'Food tab is lit on Add food');await p.click('.nav [data-nav="today"]');await wt(200);ok(await p.evaluate(()=>curView==='today'),'Home tab returns to Home');
  await p.click('#view-today [data-nav="body"]');await wt(200);ok(await p.evaluate(()=>curView==='body'),'Home → Weight');
  await p.click('#view-body [data-nav="photos"]');await wt(200);ok(await p.evaluate(()=>curView==='photos'),'Weight → Photos');
  console.log('B. weekly review');

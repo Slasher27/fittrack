@@ -3,6 +3,7 @@
    the same amount sheet onto the plate; the plate bar opens "Your plate", where one button logs it all. */
 let foodRenderSeq=0;
 let FOODTRAY=[]; // the plate: foods chosen, waiting for "Add N foods to <meal>": [{foodId,name,serving,servings,kcal,protein,carbs,fat}]
+let foodBrowse=false; // the search screen lists your foods, meals and meal plan (from "Your foods and meals")
 let foodMeal=null; // the meal the plate goes to (null = by time of day); set by Home's "+ Add to <meal>" or Change
 const MEAL_LABEL={breakfast:'Breakfast',lunch:'Lunch',snack:'Snack',dinner:'Dinner'};
 function mealNow(){const d=new Date(),h=d.getHours()+d.getMinutes()/60;return h<10.5?'breakfast':h<15?'lunch':h<17.5?'snack':'dinner';}
@@ -25,8 +26,8 @@ function foodSvFor(f,last){const u=servingUnit(f.serving);return foodQtyHint>0&&
 function foodFold(title,count,inner,cls){return `<details class="histfold foodfold${cls?' '+cls:''}"><summary><span class="histfold-t">${title}</span><span class="rows">${count}</span><span class="chev" aria-hidden="true">›</span></summary>${inner}</details>`;}
 function planMealsOnce(meals){ // a plan meal steps aside when you have your own meal in that day and slot; all of yours stay
   const mine=new Set(meals.filter(m=>m.custom&&m.day).map(m=>m.day+'|'+m.slot));return meals.filter(m=>m.day&&m.slot&&(m.custom||!mine.has(m.day+'|'+m.slot)));}
-function renderFoodHead(){const el=$('#foodTo');if(!el)return;const meal=foodMeal||mealNow();
-  el.innerHTML=`To ${MEAL_LABEL[meal].toLowerCase()}, ${esc(curDate===todayStr()?'today':niceDate(curDate))} <button type="button" class="linkbtn" data-foodmeal>Change</button>`;}
+function renderFoodHead(){const el=$('#foodTo');if(!el)return;const meal=foodMeal||mealNow();$('#foodTitle').textContent=`Add to ${MEAL_LABEL[meal].toLowerCase()}`;
+  el.innerHTML=`${esc(curDate===todayStr()?'Today':niceDate(curDate))} · <button type="button" class="linkbtn" data-foodmeal aria-label="Change the meal, now ${MEAL_LABEL[meal].toLowerCase()}">Change meal</button>`;}
 async function renderFood(){
   // Re-entrant + async (it awaits IndexedDB): only the most recent call may paint
   const seq=++foodRenderSeq,stale=()=>seq!==foodRenderSeq;
@@ -45,19 +46,23 @@ async function renderFood(){
   const list=(rows)=>`<div class="rowlist">${rows.join('')}</div>`;
   let h=foodDayNote();
   const planOnce=planMealsOnce(meals),mineMeals=meals.filter(m=>!m.day);
-  if(words.length){ // searching: foods and meals that hold every word, closest first, then the ones you have most
+  if(words.length)foodBrowse=false;
+  const yours=f=>f.custom||f.fav||freq[f.id]>0;
+  if(words.length){ // searching: yours first (foods and meals), then all foods; closest first, then the ones you have most
     const hit=s=>{const n=foodNorm(s);return words.every(w=>n.includes(w));};
     const fr=all.filter(f=>hit(f.name)).sort((a,b)=>{const st=x=>foodNorm(x.name).startsWith(words[0])?0:1;return st(a)-st(b)||(freq[b.id]||0)-(freq[a.id]||0)||a.name.localeCompare(b.name);}).slice(0,60);
     const seen=new Set(),mr=[...mineMeals,...planOnce].filter(m=>hit(m.name)&&!seen.has(m.name.toLowerCase())&&seen.add(m.name.toLowerCase()));const mh=[];for(const m of mr)mh.push(await mealRow(m));
     if(stale())return;
     if(!fr.length&&!mh.length)h+=`<p class="scr-empty">Nothing matches “${esc(raw)}”. ${coachAvailable()?'Tap Check macros to estimate it, or add it with New….':'Try a shorter word, or add it with New….'}</p>`;
-    if(fr.length)h+=list(fr.map(f=>foodRow(f,f.custom)));
-    if(mh.length)h+=`<h3 class="scr-h foodgrp">Meals</h3>`+list(mh);
+    const fy=fr.filter(yours),fa=fr.filter(f=>!yours(f));
+    if(fy.length||mh.length)h+=`<h3 class="scr-h foodgrp">Yours</h3>`+list([...fy.map(f=>foodRow(f,f.custom)),...mh]);
+    if(fa.length)h+=`<h3 class="scr-h foodgrp">All foods</h3>`+list(fa.map(f=>foodRow(f)));
     if(raw.length<40)h+=`<button type="button" class="btn-quiet foodonline" id="offSearchBtn">Search products online for “${esc(foodOnlineQ(raw))}”</button>`;
   }else{
-    const rec=recent.map(id=>fm[id]);
-    if(rec.length)h+=`<h3 class="scr-h foodgrp">Recent</h3>`+list(rec.slice(0,5).map(f=>foodRow(f)))+(rec.length>5?foodFold('More recent',rec.length-5,list(rec.slice(5).map(f=>foodRow(f))),'foodmore'):'');
-    else{const common=['egg','chicken-breast','rice','banana','milk','greek-yog','bread','potato'].map(id=>fm[id]).filter(Boolean);
+    const favs=all.filter(f=>f.fav).sort((a,b)=>a.name.localeCompare(b.name)),rec=recent.map(id=>fm[id]).filter(f=>!f.fav).slice(0,8);
+    if(favs.length)h+=`<h3 class="scr-h foodgrp">Favourites</h3>`+list(favs.map(f=>foodRow(f)));
+    if(rec.length)h+=`<h3 class="scr-h foodgrp">Recent</h3>`+list(rec.map(f=>foodRow(f)));
+    if(!favs.length&&!rec.length){const common=['egg','chicken-breast','rice','banana','milk','greek-yog','bread','potato'].map(id=>fm[id]).filter(Boolean);
       if(common.length)h+=`<h3 class="scr-h foodgrp">Common foods</h3>`+list(common.map(f=>foodRow(f)));}
     const mine=all.filter(f=>f.custom).sort((a,b)=>a.name.localeCompare(b.name));
     let folds='';
@@ -68,10 +73,8 @@ async function renderFood(){
       for(const d of days){const ms=planOnce.filter(m=>m.day===d).sort((a,b)=>(SLOT_ORDER[a.slot]??9)-(SLOT_ORDER[b.slot]??9)),mh=[];for(const m of ms)mh.push(await mealRow(m));
         inner+=foodFold((d===today&&curDate===todayStr()?'Today, ':'')+DAY_FULL[d],`${ms.length} meal${ms.length===1?'':'s'}`,list(mh),'foodday');}
       folds+=foodFold('Meal plan',`${days.length} day${days.length===1?'':'s'}`,inner);}
-    const groups={};all.filter(f=>!f.custom).forEach(f=>{(groups[f.group]=groups[f.group]||[]).push(f);});
-    const gorder=['Protein','Dairy','Carbs','Fruit','Veg','Fats','Other'];
-    for(const g of [...gorder,...Object.keys(groups).filter(g=>!gorder.includes(g)).sort()])if(groups[g])folds+=foodFold(esc(g),groups[g].length,list(groups[g].sort((a,b)=>a.name.localeCompare(b.name)).map(f=>foodRow(f))));
-    h+=`<div class="foodfolds">${folds}</div>`;
+    h+=foodBrowse?(folds?`<div class="foodfolds">${folds}</div>`:`<p class="scr-empty">You haven’t made any foods or meals yet. Use New… to make one.</p>`)
+      :`<p class="scr-note">Type to search every food. Tap a food’s name to set the amount, or + to add a serving.</p><button type="button" class="btn-quiet foodonline" data-foodbrowse>Your foods, meals and meal plan</button>`;
   }
   if(stale())return;
   {const open=[...root.querySelectorAll('details[open] > summary .histfold-t')].map(x=>x.textContent);root.innerHTML=h; // a repaint keeps the groups you opened
@@ -128,7 +131,7 @@ async function trayAdd(){
   for(const t of tray)await idbPut('log',{id:uid(),date:curDate,meal,foodId:t.foodId,name:t.name,serving:t.serving,servings:t.servings,kcal:t.kcal,protein:t.protein,carbs:t.carbs,fat:t.fat,ts:ts++});
   buzz();toastClear();todayOpenNext=meal;toast(`Added ${n} food${n===1?'':'s'} to ${MEAL_LABEL[meal].toLowerCase()}${curDate===todayStr()?'':', '+niceDate(curDate)}`);
   const i=$('#dtlInput');if(i){i.value='';if(window.dtlGrow)dtlGrow();}
-  go('today');
+  go('diary');
 }
 
 /* ---------- Online food search (Open Food Facts — free, no key) ----------
@@ -216,7 +219,7 @@ async function logFoodModal(foodId,fromPlate){
   const wt=f.serving.match(/^(\d+(?:\.\d+)?)\s*(g|ml)\b/i);
   const base=wt?parseFloat(wt[1]):0,unit=wt?wt[2].toLowerCase():'';
   const last=(await idbGetAll('log')).filter(e=>e.foodId===foodId).sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
-  const plate=curView==='food',inT=FOODTRAY.find(t=>t.foodId===foodId); // on Food every food goes onto the plate first
+  const fav=!!f.fav,plate=curView==='food',inT=FOODTRAY.find(t=>t.foodId===foodId); // on Food every food goes onto the plate first
   const hint=!inT&&wt&&foodQtyHint>0?foodQtyHint/base:null; // "yogurt 200 g" typed in the search
   const sv0=inT?inT.servings:hint||(last?servFrom(last,f):1);
   const r1=x=>Math.round(x*10)/10;let meal=foodMeal||mealNow();
@@ -230,7 +233,10 @@ async function logFoodModal(foodId,fromPlate){
     ${!plate&&curDate!==todayStr()?`<p class="sh-note">Adding to ${esc(niceDate(curDate))}</p>`:''}
     <button type="button" class="btn sh-go" id="mSave">${goLabel()}</button>
     ${plate&&inT?`<div class="sh-links"><button type="button" class="linkbtn danger" id="mOff">Remove from plate</button></div>`
-      :plate&&!FOODTRAY.length?`<div class="sh-links"><button type="button" class="linkbtn" id="mNow">Log it now to ${MEAL_LABEL[meal].toLowerCase()}${day}</button></div>`:''}`);
+      :plate&&!FOODTRAY.length?`<div class="sh-links"><button type="button" class="linkbtn" id="mNow">Log it now to ${MEAL_LABEL[meal].toLowerCase()}${day}</button></div>`:''}
+    <div class="sh-links"><button type="button" class="linkbtn" id="mFav" aria-pressed="${fav}">${fav?'Remove from favourites':'Add to favourites'}</button></div>`);
+  $('#mFav').onclick=async()=>{const cur=await idbGet('foods',f.id);if(!cur)return;const on=!cur.fav;await idbPut('foods',{...cur,fav:on});f.fav=on;
+    const b=$('#mFav');b.textContent=on?'Remove from favourites':'Add to favourites';b.setAttribute('aria-pressed',on);toast(on?`${f.name} is a favourite`:`${f.name} removed from favourites`);if(curView==='food')renderFood();};
   const servings=()=>{const v=parseFloat($('#mServ').value)||0;return wt?v/base:v;};
   const upd=()=>{$('#mCalc').innerHTML=shResult(scale(f,servings()));};
   shWireMeals(k=>{meal=k;$('#mSave').textContent=goLabel();});
@@ -239,7 +245,7 @@ async function logFoodModal(foodId,fromPlate){
   let busy=false;
   const logNow=async slot=>{if(busy)return;const s=servings();if(s<=0){toast(wt?'Enter an amount above 0':'Enter how many');return;}busy=true;const m=scale(f,s);foodMeal=null;
     await idbPut('log',{id:uid(),date:curDate,meal:slot,foodId:f.id,name:f.name,serving:f.serving,servings:s,kcal:m.kcal,protein:m.protein,carbs:m.carbs,fat:m.fat,ts:Date.now()});
-    closeModal();buzz();toast(`Added ${f.name} to ${MEAL_LABEL[slot].toLowerCase()}`);go('today');};
+    closeModal();buzz();toast(`Added ${f.name} to ${MEAL_LABEL[slot].toLowerCase()}`);todayOpenNext=slot;go('diary');};
   const back=async()=>{closeModal();await renderFood();if(fromPlate&&FOODTRAY.length){const po=$('#plateOpen');if(po)po.focus({preventScroll:true});plateModal();setTimeout(()=>{const r=$(`#modalRoot [data-logfood="${CSS.escape(f.id)}"]`)||$('#trayAdd');if(r)r.focus();},80);}else{const b=$(`#foodList [data-trayfood="${CSS.escape(f.id)}"]`);if(b)b.focus({preventScroll:true});}};
   $('#mSave').onclick=async()=>{if(!plate)return logNow($('#mSlot').value);
     const s=servings();if(s<=0){toast(wt?'Enter an amount above 0':'Enter how many');return;}const m=scale(f,s);
@@ -250,12 +256,12 @@ async function logFoodModal(foodId,fromPlate){
   {const o=$('#mOff');if(o)o.onclick=async()=>{FOODTRAY=FOODTRAY.filter(t=>t.foodId!==f.id);await back();};}
 }
 
-async function logMealModal(mealId){
+async function logMealModal(mealId,slotIn){
   const meal=await idbGet('meals',mealId);
   if(!meal){toast('That meal no longer exists');renderToday();if(curView==='food')renderFood();return;}
   const fmap=foodMap(await idbGetAll('foods'));const t=await mealMacros(meal,fmap);
   const its=(meal.items||[]).filter(it=>fmap[it.foodId]);
-  let slot=meal.slot&&SLOT_KEY[meal.slot]?SLOT_KEY[meal.slot]:(foodMeal||mealNow());
+  let slot=MEAL_LABEL[slotIn]?slotIn:meal.slot&&SLOT_KEY[meal.slot]?SLOT_KEY[meal.slot]:(foodMeal||mealNow()); // "Build my next meal" says which meal
   const goLabel=()=>`Add to ${MEAL_LABEL[slot].toLowerCase()}`;
   const sub=meal.day?`${DAY_FULL[meal.day]}, ${esc(String(meal.slot||'').toLowerCase())}, from your meal plan`:`${its.length} food${its.length===1?'':'s'}`;
   openModal(`${shHead(esc(meal.name),sub)}
@@ -271,8 +277,8 @@ async function logMealModal(mealId){
   $('#mSave').onclick=async()=>{const date=curDate,s=$('#mSlot').value,ids=[];let ts=Date.now();$('#mSave').disabled=true; // one tap logs it once
     for(const it of its){const f=fmap[it.foodId],m=scale(f,it.servings),id=uid();ids.push(id);
       await idbPut('log',{id,date,meal:s,foodId:f.id,name:f.name,serving:f.serving,servings:it.servings,kcal:m.kcal,protein:m.protein,carbs:m.carbs,fat:m.fat,ts:ts++});}
-    closeModal();buzz();go('today');
-    toastAction(`Added ${meal.name} to ${MEAL_LABEL[s].toLowerCase()}${date===todayStr()?'':', '+dateInText(date)}`,'Undo',async()=>{for(const id of ids)await idbDel('log',id);renderToday();const h=$('#view-today h1, #view-today h2');if(h){h.tabIndex=-1;h.focus();}});
+    closeModal();buzz();todayOpenNext=s;go('diary');
+    toastAction(`Added ${meal.name} to ${MEAL_LABEL[s].toLowerCase()}${date===todayStr()?'':', '+dateInText(date)}`,'Undo',async()=>{for(const id of ids)await idbDel('log',id);renderToday();const h=$('#view-diary h2');if(h){h.tabIndex=-1;h.focus();}});
     setTimeout(()=>{const u=$('#toast .toastbtn');if(u)u.focus({preventScroll:true});},60);};
 }
 
@@ -300,7 +306,7 @@ async function editLogModal(id){
     const s=elServings();if(s<=0)return toast(eu?'Amount must be above 0':'Enter how many');
     const date=$('#elDate').value||e.date,slot=$('#elSlot').value;
     await idbPut('log',{...e,servings:s,meal:slot,date,kcal:unit.kcal*s,protein:unit.protein*s,carbs:unit.carbs*s,fat:unit.fat*s});
-    closeModal();buzz();toast(date===e.date?'Saved':`Moved to ${dateInText(date)}`);renderToday();};
+    closeModal();buzz();toast(date===e.date?'Saved':`Moved to ${dateInText(date)}`);if(date===e.date)todayOpenNext=slot;renderToday();}; // the meal it went to opens
   $('#elDel').onclick=async()=>{await idbDel('log',e.id);closeModal();renderToday();
     toastAction(`Removed ${e.name}`,'Undo',async()=>{await idbPut('log',e);renderToday();});};
 }

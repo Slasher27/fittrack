@@ -590,6 +590,12 @@ narrow phone screen.
   `.histfold`). `FOODTRAY` is the plate: "+" adds a serving, the name opens `logFoodModal` ("Add to plate" on Food, logs
   directly elsewhere), `plateModal()` logs it (`trayAdd`). `foodMeal` is reset when Food is entered other than via
   `[data-addfood]`. Search helpers: `foodNorm` (synonyms, plurals), `foodParseQ` (amount → `foodQtyHint`).
+- **Home summary + Food diary (2026-12-03, canvas row 13).** Home (`renderToday`) is a summary and is always
+  today (it sets `curDate=todayStr()`); it lists no food. The Food tab is `#view-diary` (`renderDiary`, app/today.js;
+  nav `data-nav="diary"`); `#view-food` is now the Add food search screen (`data-addfood`). `renderToday()` repaints
+  Food when `curView==='diary'`, so existing callers keep working. Shared helpers: `dayFood(date)`, `planFor(date)`,
+  `nextSlot()`. Logging returns to `diary` with `todayOpenNext` set. `watchUpdates()` (main.js) reloads on a new
+  service worker only in safe states; add any new unsaved state to its `safe()`.
 - **Ready-made plans (2026-12-01).** `READY_PLANS` + `readyModal`/`renderReady`/`readyAdd` in app/plans.js; Train's
   "New plan" and setup's "Choose a ready-made plan" open them. Every exercise swap in the app goes through
   `pickSwap(c, usedInDay)` + `swapExTo(e, alt)` (app/library.js): same movement first, no repeats in a day, no

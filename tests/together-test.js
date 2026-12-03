@@ -137,7 +137,7 @@ async function logAndFinish(p,kg,reps){ // tick the first exercise's sets, then 
  ok(await q.$$eval('#todayTog .togtile',x=>x.filter(e=>e.offsetParent).length)===1&&/2 more: Mallory invited you to train/.test(await q.$eval('#todayTog .togmorerow',x=>x.offsetParent?x.textContent:'')),'320 px: the first invite in full, the rest as one row');
  await q.setViewportSize({width:390,height:844});
  ok(await q.$eval('#todayTog .togtile .btn',x=>x.textContent.trim()==='Start together')&&await q.$eval('#todayTog .togtile .btn-quiet',x=>x.textContent.trim()==='Not today'),'"Start together" main, "Not today" quiet');
- ok(/Next workout/.test(await q.textContent('#todayNext'))&&!!(await q.$('#todayNext [data-startday]')),'Home keeps Sam\'s own Next workout tile');
+ ok(/Training/.test(await q.textContent('#todayRows'))&&!!(await q.$('#todayQuick [data-startday]')),'Home keeps Sam\'s own Train now button');
  ok(await q.evaluate(()=>window.__pwn===0&&!document.querySelector('#todayTog img'))&&home.includes('<img'),'hostile title shown as text, nothing runs');
  ok(!/Eve/.test(home)&&/Mallory invited you/.test(home),'a name in the payload is ignored (the stamped email names the sender)');
  const ev=await q.evaluate(async()=>{const l=TOG.rows.filter(r=>r.id==='evil1');return l.length?togCleanWorkout(l[0].workout):null;});

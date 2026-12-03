@@ -31,6 +31,7 @@
     <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
     <symbol id="i-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
     <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
     <symbol id="i-prev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></symbol>
     <symbol id="i-next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
@@ -79,15 +80,13 @@
   </form>
 </div>
 
-<!-- HOME: calories left, one "Add food" button, what is next today, what was eaten -->
+<!-- HOME: a summary (calories, quick buttons, today in four lines, this week, the coach); what you ate is on Food -->
 <div class="view scr" id="view-today">
-  <div class="scr-row todayhead"><h2 class="scr-title" id="dayLabel">Today</h2>
-    <div class="daynav"><button class="iconbtn" id="prevDay" aria-label="Previous day" title="Previous day"><svg class="ic-s" aria-hidden="true"><use href="#i-prev"/></svg></button><button class="iconbtn" id="nextDay" aria-label="Next day" title="Next day"><svg class="ic-s" aria-hidden="true"><use href="#i-next"/></svg></button></div></div>
+  <div class="scr-row todayhead"><h2 class="scr-title" id="dayLabel">Today</h2><p class="todaydate" id="todayDate"></p></div>
   <div id="todaySetup"></div>
   <div id="todayTog" class="togslot"></div>
-<div class="dsec">
   <section class="calblock dtile" aria-label="Calories">
-    <div class="calbig"><span class="calnum" id="calRemain">2150</span><span class="callab" id="calLab">calories left</span></div>
+    <button type="button" class="calopen" data-nav="diary"><span class="calbig"><span class="calnum" id="calRemain">2150</span><span class="callab" id="calLab">calories left</span></span><span class="sr-only">. See what you ate</span><span class="chev" aria-hidden="true">›</span></button>
     <div class="calbar" id="calBarWrap" role="img" aria-label="0 of 2150 calories eaten"><i id="calBar"></i></div>
     <div class="calmacros">
       <div class="mac"><span class="dlab">Protein</span><span><b id="pTxt">0</b> / <span id="pTgt">180</span> g</span><div class="minibar"><i id="pBar"></i></div></div>
@@ -96,16 +95,24 @@
     </div>
     <div class="calfoot2"><b id="calEaten">0</b> eaten of <b id="calTarget">2150</b><span id="tgtMode"></span><span id="burntWrap" class="hidden"> · ≈<b id="calBurnt">0</b> burnt</span></div>
   </section>
-  <div class="todayacts"><button type="button" class="btn todayadd" data-addfood>Add food</button><div class="dtile watertile" id="todayWater"></div></div>
-  </div>
-  <section class="dsec" aria-labelledby="mealsH"><h3 class="dsec-h" id="mealsH">Meals</h3><div class="dtile dlist" id="todayFood"></div></section>
-  <section class="dsec" aria-labelledby="tbH"><h3 class="dsec-h" id="tbH">Training and body</h3><div class="dgrid" id="todayNext"></div><div id="todayWeek"></div></section>
-  <div id="todayCoach"></div>
+  <section class="dsec" aria-labelledby="quickH"><h3 class="dsec-h" id="quickH">Quick</h3><div class="qgrid" id="todayQuick"></div></section>
+  <section class="dsec" aria-labelledby="todayH"><h3 class="dsec-h" id="todayH">Today at a glance</h3><div class="dtile dlist" id="todayRows"></div></section>
+  <section class="dsec" aria-labelledby="weekH"><h3 class="dsec-h" id="weekH">This week</h3><div id="todayWeek"></div><div id="todayCoach"></div></section>
 </div>
 
-<!-- FOOD -->
+<!-- FOOD: the day's diary (days, what's left, search, the next meal, the four meals) -->
+<div class="view hidden scr" id="view-diary">
+  <div class="scr-row todayhead"><h2 class="scr-title">Food</h2><div class="diaryhead-b" id="diaryWeek"></div><button type="button" class="iconbtn" id="diaryMore" aria-haspopup="dialog" aria-label="More: new food, your foods and meals, repeat a day" title="More"><svg class="ic-s" aria-hidden="true"><use href="#i-more"/></svg></button></div>
+  <div class="dstrip" id="diaryDays" role="group" aria-label="Choose a day"></div><p id="diaryLive" class="sr-only" aria-live="polite"></p>
+  <div id="diaryLeft"></div>
+  <button type="button" class="searchbox" data-addfood><svg class="ic-s" aria-hidden="true"><use href="#i-search"/></svg><span>Search, or describe what you ate</span></button>
+  <div id="diaryNext"></div>
+  <section class="dsec" aria-labelledby="diaryEatenH"><h3 class="dsec-h" id="diaryEatenH">Eaten today</h3><p class="scr-note" id="diaryHint">Tap a food to change its amount, meal or day.</p><div class="dtile dlist" id="diaryFood"></div></section>
+</div>
+
+<!-- ADD FOOD: one search over everything (Favourites and Recent before you type) -->
 <div class="view hidden scr" id="view-food">
-  <div class="subhead foodhead"><button class="iconbtn" data-nav="today" aria-label="Back to Home" title="Back to Home"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><div class="foodhead-t"><h2 class="vt">Add food</h2><p class="foodto" id="foodTo"></p></div><button type="button" class="btn-quiet sm" id="foodNewBtn" aria-haspopup="dialog" aria-label="New food, recipe or meal">New…</button></div>
+  <div class="subhead foodhead"><button class="iconbtn" data-nav="diary" aria-label="Back to Food" title="Back to Food"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><div class="foodhead-t"><h2 class="vt" id="foodTitle">Add food</h2><p class="foodto" id="foodTo"></p></div><button type="button" class="btn-quiet sm" id="foodNewBtn" aria-haspopup="dialog" aria-label="New food, recipe or meal">New…</button></div>
   <form id="dtlForm" class="dtlform" autocomplete="off">
     <label class="fl" for="dtlInput">Search, or describe what you ate</label>
     <textarea id="dtlInput" rows="1" placeholder="e.g. chicken, or 2 eggs on toast and a flat white" enterkeyhint="search"></textarea>
@@ -230,7 +237,7 @@
 <!-- NAV -->
 <div class="nav" role="navigation" aria-label="Main">
   <button data-nav="today" class="on"><svg><use href="#i-home"/></svg><span class="nl">Home</span></button>
-  <button data-nav="food"><svg><use href="#i-food"/></svg><span class="nl">Food</span></button>
+  <button data-nav="diary"><svg><use href="#i-food"/></svg><span class="nl">Food</span></button>
   <button data-nav="train"><svg><use href="#i-dumbbell"/></svg><span class="nl">Train</span></button>
   <button data-nav="coach"><svg><use href="#i-coach"/></svg><span class="nl">Coach</span></button>
 </div>

@@ -2,6 +2,8 @@
 let libFromExh=false,foodFromAdd=false; // libFromExh: the library was opened from an exercise's history (its Back returns there); foodFromAdd: Food was opened from "+ Add to <meal>", which keeps its meal
 function go(view){
   if(view!=='library'&&view!=='exhist')libFromExh=false;
+  if(view==='today'&&curView!=='today')curDate=todayStr(); // Home is always today; a day picked on Food doesn't follow you there
+  if(curView==='food'&&view!=='food')foodBrowse=false;
   if(view==='food'&&curView!=='food'){if(!foodFromAdd&&!FOODTRAY.length)foodMeal=null;foodFromAdd=false;} // a meal chosen earlier never leaks into a later visit
   // leaving the logger (peeking at exercise history doesn't count): stop the rest timer, release the wake lock — the draft is already saved
   if((curView==='session'&&view!=='session'&&!(view==='exhist'&&SES&&SES.drafting))||(curView==='exhist'&&exhistFrom==='session'&&view!=='session'&&view!=='exhist'))exitSession(); // a past workout left for its history ends its session-mode too
@@ -20,12 +22,13 @@ function go(view){
   $$('.view').forEach(v=>v.classList.add('hidden'));
   const v=$('#view-'+view);v.classList.remove('hidden');
   v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter');
-  const tab={planview:'train',dayedit:'train',history:'train',session:'train',exhist:'train',togdone:'train',ready:'train',body:'today',photos:'today'}[view]||view; // sub-screens keep their tab lit
+  const tab={planview:'train',dayedit:'train',history:'train',session:'train',exhist:'train',togdone:'train',ready:'train',food:'diary',body:'today',photos:'today'}[view]||view; // sub-screens keep their tab lit
   $$('.nav button').forEach(b=>{const on=b.dataset.nav===tab;b.classList.toggle('on',on);
     if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   window.scrollTo(0,0);
   if(view==='today')renderToday();
   if(view==='food')renderFood();
+  if(view==='diary')renderDiary();
   if(view==='body')renderBody();
   if(view==='photos')renderPhotos();
   if(view==='train')renderTrainStart();
@@ -42,6 +45,7 @@ function go(view){
   if(view==='settings')renderSettings();
   if(view==='targets')renderTargets();
   if(view==='onboard')renderOnboard();
+  document.dispatchEvent(new Event('ft:view')); // app/main.js: a waiting update reloads here when it's safe
 }
 
 /* ---------- global events ---------- */
@@ -79,8 +83,18 @@ document.addEventListener('click',async e=>{
   const em=t.closest('[data-editmeal]');if(em){buildMealModal(em.dataset.editmeal);return;}
   const er=t.closest('[data-editrecipe]');if(er){recipeModal(er.dataset.editrecipe);return;}
   const lf=t.closest('[data-logfood]');if(lf){logFoodModal(lf.dataset.logfood,lf.hasAttribute('data-fromplate'));return;}
-  const lm=t.closest('[data-logmeal]');if(lm){logMealModal(lm.dataset.logmeal);return;}
-  const dl=t.closest('[data-dellog]');if(dl){const e=await idbGet('log',dl.dataset.dellog);if(!e){renderToday();return;}const slot=(dl.closest('details')||{}).dataset?.slot;await idbDel('log',e.id);await renderToday();{const d=slot&&$(`#todayFood details[data-slot="${slot}"]`),nb=d&&(d.querySelector('[data-dellog]')||d.querySelector('[data-addfood]')||d.querySelector('summary'));if(nb)nb.focus({preventScroll:true});else{const a=$('#view-today .todayadd');if(a)a.focus({preventScroll:true});}}
+  const lm=t.closest('[data-logmeal]');if(lm){logMealModal(lm.dataset.logmeal,lm.dataset.logslot);return;}
+  // Food diary: days, a meal moved or copied, the next meal, the ⋯ menu
+  const dd=t.closest('[data-diaryday]');if(dd){curDate=dd.dataset.diaryday;await renderDiary();const b=$(`#diaryDays [data-diaryday="${curDate}"]`);if(b)b.focus({preventScroll:true});return;}
+  const dw=t.closest('[data-diaryweek]');if(dw){const td=todayStr(),n=+dw.dataset.diaryweek;diaryEnd=[dayAdd(diaryEnd||td,n),td].sort()[0];curDate=[dayAdd(curDate,n),td].sort()[0];if(curDate>diaryEnd)curDate=diaryEnd;await renderDiary();const f=$(`#diaryWeek [data-diaryweek="${n}"]:not([disabled])`)||$('#diaryDays .dday.on');if(f)f.focus({preventScroll:true});return;}
+  const mmv=t.closest('[data-mealmove]');if(mmv){mealMoveModal(mmv.dataset.mealmove);return;}
+  const nm=t.closest('[data-nextmeal]');if(nm){nextMealModal(nm.dataset.nextmeal);return;}
+  if(t.closest('#diaryMore')){diaryMoreModal();return;}
+  if(t.closest('[data-diarynew]')){closeModal();foodNewModal();return;}
+  if(t.closest('[data-foodbrowse]')){closeModal();if(curView!=='food'){foodMeal=null;go('food');}foodBrowse=true;const i=$('#dtlInput');if(i){i.value='';if(window.dtlGrow)dtlGrow();}await renderFood();const f=$('#foodList .foodfolds summary');if(f)f.focus({preventScroll:true});return;}
+  const wqk=t.closest('[data-waterquick]');if(wqk){const rec={id:uid(),date:todayStr(),ml:+wqk.dataset.waterquick,ts:Date.now()};await idbPut('water',rec);buzz();await renderToday();{const b=$('#todayQuick [data-waterquick]');if(b)b.focus({preventScroll:true});}
+    toastAction(`Added ${rec.ml} ml of water`,'Undo',async()=>{await idbDel('water',rec.id);renderToday();});return;}
+  const dl=t.closest('[data-dellog]');if(dl){const e=await idbGet('log',dl.dataset.dellog);if(!e){renderToday();return;}const slot=(dl.closest('details')||{}).dataset?.slot;await idbDel('log',e.id);await renderToday();{const d=slot&&$(`#diaryFood details[data-slot="${slot}"]`),nb=d&&(d.querySelector('[data-dellog]')||d.querySelector('[data-addfood]')||d.querySelector('summary'));if(nb)nb.focus({preventScroll:true});else{const a=$('#view-diary .searchbox');if(a)a.focus({preventScroll:true});}}
     toastAction(`Removed ${e.name}`,'Undo',async()=>{await idbPut('log',e);renderToday();});return;}
   if(t.closest('[data-wateradd]')){waterModal();return;}
   const wa=t.closest('[data-water]');if(wa){
@@ -93,9 +107,11 @@ document.addEventListener('click',async e=>{
   const el2=t.closest('[data-editlog]');if(el2){editLogModal(el2.dataset.editlog);return;}
   const rp=t.closest('[data-repeatday]');if(rp){const d=parseD(curDate);d.setDate(d.getDate()-1);const prevDay=dstr(d);
     const prev=await idbByDate('log',prevDay);
-    if(!prev.length){toast('Nothing logged on '+niceDate(prevDay));return;}
-    for(const en of prev)await idbPut('log',{...en,id:uid(),date:curDate,ts:Date.now()});
-    buzz();toast(`Copied ${prev.length} item${prev.length>1?'s':''} from ${niceDate(prevDay)}`);renderToday();return;}
+    closeModal();if(!prev.length){toast('Nothing logged on '+niceDate(prevDay));return;}
+    if((await idbByDate('log',curDate)).length){toastClear();toast(`${niceDate(curDate)} already has food`);return;} // only an empty day is filled
+    if(rp.disabled)return;rp.disabled=true;const day=curDate,ids=[];let ts=Date.now(); // one tap copies once
+    for(const en of prev){const id=uid();ids.push(id);await idbPut('log',{...en,id,date:day,ts:ts++});}
+    buzz();toastClear();renderToday();toastAction(`Copied ${prev.length} food${prev.length>1?'s':''} from ${dateInText(prevDay)}`,'Undo',async()=>{for(const id of ids)await idbDel('log',id);renderToday();});return;}
   const cr=t.closest('[data-crange]');if(cr){chartRange=+cr.dataset.crange;
     renderBody();return;}
   const eme=t.closest('[data-editmeas]');if(eme){addMeasureModal(eme.dataset.editmeas);return;}
@@ -240,8 +256,6 @@ $('#weightChart').addEventListener('click',e=>{
   sel.style.left=(best.cssX-9)+'px';sel.style.top=(best.cssY-9)+'px';sel.classList.remove('hidden');
   clearTimeout(tip._t);tip._t=setTimeout(()=>{tip.classList.add('hidden');sel.classList.add('hidden');},4000);
 });
-$('#prevDay').onclick=()=>{const d=parseD(curDate);d.setDate(d.getDate()-1);curDate=dstr(d);renderToday();};
-$('#nextDay').onclick=()=>{if(curDate>=todayStr())return;const d=parseD(curDate);d.setDate(d.getDate()+1);curDate=dstr(d);renderToday();};
 window.closeModal=closeModal;
 document.addEventListener('submit',async e=>{const f=e.target.closest('[data-gyform]');if(!f)return;e.preventDefault();
   const cat=f.dataset.gyform,E=EQUIP,errSel=cat==='plates'?'#gyErr2':'#gyErr';
