@@ -75,41 +75,59 @@ async function computeStats(){
   const sorted=wos.filter(w=>!isActivity(w)).sort((a,b)=>a.date<b.date?-1:1); // walks, runs etc. are activities, not training sessions
   const perLift=Object.create(null);
   sorted.forEach(wo=>wo.exercises.forEach(ex=>{const done=ex.sets.filter(s=>+s.reps>0);if(!done.length)return;
-    (perLift[ex.name]=perLift[ex.name]||[]).push({date:wo.date,target:ex.target,sets:done,max:Math.max(...done.map(s=>+s.weight||0))});}));
-  const weekKey=d=>{const x=parseD(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return dstr(x);};
-  const trainingWeeks=new Set(sorted.map(wo=>weekKey(wo.date))).size;
+    const arr=perLift[ex.name]=perLift[ex.name]||[],e={date:wo.date,target:ex.target,sets:done,e1:Math.max(...done.map(s=>epley(s.weight,s.reps)))};
+    const l=arr[arr.length-1];if(l&&l.date===e.date){if(e.e1>l.e1)arr[arr.length-1]=e;}else arr.push(e);}));
   const today=parseD(todayStr());const monOff=(today.getDay()+6)%7;
   const doneDates=new Set(sorted.map(wo=>wo.date));
   const offs={Mon:0,Tue:1,Wed:2,Thu:3,Fri:4,Sat:5,Sun:6};
   const missed=[]; // workouts are a sequence now, not weekdays: a moved day is not a missed day
   return{days7,kcal7,prot7,protLow,trend,lastWeigh,sinceWeigh:since(lastWeigh&&lastWeigh.date),lastPhoto,sincePhoto:since(lastPhoto),
-    perLift,trainingWeeks,missed,hasWorkouts:sorted.length>0,hasLogs:logs.length>0,
+    perLift,missed,hasWorkouts:sorted.length>0,hasLogs:logs.length>0,
     waterMl:waterToday.reduce((s,w)=>s+w.ml,0)};
 }
 
+/* Rules from the research (reports/Individualising strength coaching.md), run by the app so they always work the same
+   way; the coach sees them in CONTEXT and explains them. Weight pace is a percent of bodyweight and only for fat loss
+   or recomp; a cut is never suggested below the resting burn, without enough logging, or before a doctor clears a yes. */
+const insGoal=()=>(PROFILE&&PROFILE.goal&&PROFILE.goal.type)||'recomp';
+const insCutting=()=>['fatloss','recomp'].includes(insGoal());
+const insLean=()=>!!(PROFILE&&+PROFILE.bodyFat>0&&+PROFILE.bodyFat<=(PROFILE.sex==='female'?23:15));
+const insTopPct=()=>insLean()?0.5:insGoal()==='fatloss'?1:0.75; // fastest weekly loss that keeps muscle: 1% fat loss, 0.75% recomp, 0.5% when lean
+const insPct=s=>s.trend!=null&&s.lastWeigh?s.trend/s.lastWeigh.weight*100:null; // % of bodyweight a week; negative = losing
+const insCutOk=()=>!(PROFILE&&healthFlag(PROFILE.health)&&!PROFILE.health.cleared)&&!(PROFILE&&+SET.targets.kcal-150<nutritionTargets(PROFILE).bmr);
+const insVeteran=()=>!!(PROFILE&&PROFILE.training&&PROFILE.training.years==='5+'&&PROFILE.training.lifting==='now');
+const insDays=(a,b)=>(parseD(b)-parseD(a))/864e5;
+function insStalled(h){ // a lift trained lately with no rise in estimated max over its last 3 sessions (5+ years of lifting: only when it is falling)
+  if(h.length<3)return false;const l3=h.slice(-3),p4=h[h.length-4];if(insDays(l3[2].date,todayStr())>21||!l3.every(x=>x.e1>0))return false;
+  const base=Math.max(l3[0].e1,p4&&insDays(p4.date,l3[0].date)<=56?p4.e1||0:0); // the session before, if recent: an old best is not the bar
+  return insVeteran()?l3[2].e1<base*0.97:Math.max(l3[1].e1,l3[2].e1)<=base;}
 /* Each rule: check(stats) → false | {t: title, b: body(html-safe)} */
 const INSIGHT_RULES=[
  {id:'goal-reached',sev:'good',cd:30,check:s=>!!(s.lastWeigh&&SET.startWeight>SET.goalWeight&&s.lastWeigh.weight<=SET.goalWeight)&&
-   {t:'🎉 Goal weight reached — time to adapt the plan',b:`You weighed in at ${s.lastWeigh.weight} kg — at your ${SET.goalWeight} kg goal. Per your plan: raise calories ~100 kcal/week back toward maintenance (~2,450) and shift the goal to building strength. Update your targets in ⚙️ Settings when ready.`}},
- {id:'weight-fast',sev:'warn',cd:10,check:s=>s.trend!=null&&s.trend<=-0.7&&
-   {t:'Losing faster than ~0.7 kg/week',b:`Your weekly average dropped ${(-s.trend).toFixed(1)} kg. That pace costs muscle — add ~150 kcal back (carbs or fat) and keep protein at ${SET.targets.protein} g.`}},
- {id:'weight-stall',sev:'warn',cd:14,check:s=>s.trend!=null&&Math.abs(s.trend)<0.15&&s.lastWeigh&&s.lastWeigh.weight>SET.goalWeight+0.5&&
-   {t:'Weight has stalled for ~2 weeks',b:'Your plan’s adjustment rule: drop ~150 kcal/day (trim carbs or fat — never protein) <i>or</i> add ~1,500 daily steps. Change one lever, then reassess in 2 weeks.'}},
- {id:'weight-pace',sev:'good',cd:7,check:s=>s.trend!=null&&s.trend<=-0.25&&s.trend>=-0.65&&
-   {t:'Fat loss is on pace 👌',b:`Weekly average down ${(-s.trend).toFixed(1)} kg — right in the 0.3–0.5 kg sweet spot that preserves muscle. Change nothing.`}},
+   {t:'🎉 Goal weight reached — time to adapt the plan',b:`You weighed in at ${s.lastWeigh.weight} kg — at your ${SET.goalWeight} kg goal. Raise calories about 100 kcal a week back toward maintenance (about ${nfmt(PROFILE?nutritionTargets(PROFILE).tdee:2450)}) and shift the goal to building strength. Update your targets in ⚙️ Settings when ready.`}},
+ {id:'weight-fast',sev:'warn',cd:10,check:s=>{const p=insPct(s);return insCutting()&&p!=null&&-p>insTopPct()&&
+   {t:`Losing faster than ${insTopPct()}% a week`,b:`Your weekly average dropped ${(-s.trend).toFixed(1)} kg (${(-p).toFixed(1)}% of your weight). Faster than that costs muscle: add about 150 kcal (carbs or fat) and keep protein at ${SET.targets.protein} g.`};}},
+ {id:'weight-stall',sev:'warn',cd:14,check:s=>{const p=insPct(s);return insCutting()&&p!=null&&-p<0.25&&s.lastWeigh.weight>SET.goalWeight+0.5&&
+   {t:p>0.1?'Weight is going up':'Weight hasn’t moved this week',b:s.days7.length<5?'Log your food on most days this week first, so the numbers can be trusted before anything changes.'
+     :insCutOk()?'Take about 150 kcal a day off (carbs or fat, never protein) <i>or</i> add about 1,500 daily steps. Change one thing, then check again in 2 weeks.'
+     :'Don’t cut calories further for now. Add about 1,500 daily steps instead, then check again in 2 weeks.'};}},
+ {id:'weight-pace',sev:'good',cd:7,check:s=>{const p=insPct(s);return insCutting()&&p!=null&&-p>=0.25&&-p<=insTopPct()&&
+   {t:'Fat loss is on pace 👌',b:`Weekly average down ${(-s.trend).toFixed(1)} kg (${(-p).toFixed(1)}% of your weight), inside the 0.25 to ${insTopPct()}% that keeps muscle. Change nothing.`};}},
  {id:'kcal-over',sev:'warn',cd:5,check:s=>s.days7.length>=4&&s.kcal7>SET.targets.kcal*1.08&&
    {t:'Calories are drifting over target',b:`You've averaged ${rnd(s.kcal7)} kcal over your last ${s.days7.length} logged days vs the ${SET.targets.kcal} target. Trim carbs or fats first — protein stays untouched.`}},
  {id:'kcal-under',sev:'warn',cd:5,check:s=>s.days7.length>=4&&s.kcal7<SET.targets.kcal*0.8&&
    {t:'Eating well under target',b:`Averaging ${rnd(s.kcal7)} kcal — a much bigger deficit than planned strips muscle and tanks training. Eat closer to ${SET.targets.kcal}; faster isn't better.`}},
  {id:'protein-low',sev:'warn',cd:5,check:s=>s.protLow>=3&&
    {t:'Protein is falling short',b:`${s.protLow} of your last ${s.days7.length} logged days were under ~${rnd(SET.targets.protein*0.85)} g. Protein is the non-negotiable — anchor every meal at 40–45 g (whey, biltong and eggs are the quick fixes).`}},
- {id:'progress',sev:'good',cd:3,check:s=>{const hits=[];for(const[n,h]of Object.entries(s.perLift)){const last=h[h.length-1];const a=progressionAdvice(n,last.target,last.sets);if(a)hits.push(`<b>${esc(n)}</b> — ${esc(a)}`);}
+ {id:'progress',sev:'good',cd:3,check:s=>{const hits=[];for(const[n,h]of Object.entries(s.perLift)){const last=h[h.length-1];if(insDays(last.date,todayStr())>21)continue;const a=progressionAdvice(n,last.target,last.sets);if(a)hits.push(`<b>${esc(n)}</b> — ${esc(a)}`);}
    return hits.length>0&&{t:'⬆️ Progression due next session',b:hits.slice(0,3).join('<br>')};}},
- {id:'plateau',sev:'warn',cd:10,check:s=>{const st=[];for(const[n,h]of Object.entries(s.perLift)){if(h.length<3)continue;const l3=h.slice(-3);
-   if(l3.every(x=>x.max===l3[0].max&&x.max>0)&&!progressionAdvice(n,l3[2].target,l3[2].sets))st.push(n);}
-   return st.length>0&&{t:'Plateau watch',b:`${st.map(esc).join(', ')}: three sessions at the same weight without reaching the top of the range. Try micro-loading (2×${EQUIP.microPlateKg} kg plates), a 3-second lowering phase, or swap in a variation for 2–3 weeks.`};}},
- {id:'deload',sev:'info',cd:7,check:s=>s.trainingWeeks>=6&&s.trainingWeeks%6===0&&
-   {t:'Deload week',b:`This is training week ${s.trainingWeeks} — your plan calls for a deload every 6th week: cut sets ~40% and load ~10%. It should feel too easy; that's the point. Progress resumes next week.`}},
+ {id:'plateau',sev:'warn',cd:10,check:s=>{const st=[];for(const[n,h]of Object.entries(s.perLift)){const last=h[h.length-1];
+   if(insStalled(h)&&!progressionAdvice(n,last.target,last.sets))st.push(n);}
+   return st.length>0&&{t:'Plateau watch',b:`${st.map(esc).join(', ')}: ${insVeteran()?'going down over':'no rise in your estimated max for'} the last 3 sessions. Check missed sessions, sleep and food first. Then change the rep range, or drop about 10% and build back up; after that, swap in a variation.`};}},
+ {id:'deload-dip',sev:'info',cd:14,check:s=>{const td=todayStr(),recent=Object.values(s.perLift).filter(h=>{const l3=h.slice(-3);return l3.length===3&&insDays(l3[2].date,td)<=14&&insDays(l3[0].date,td)<=35&&l3.every(x=>x.e1>0);}); // weighted lifts trained steadily lately (not right after a break)
+   const down=recent.filter(h=>{const[a,b,c]=h.slice(-3).map(x=>x.e1||0);return c>0&&c<(a+b)/2*0.975;}); // dropped below the two sessions before
+   return recent.length>=3&&down.length/recent.length>=0.6&&
+   {t:'Most of your lifts dipped together',b:`${down.length} of the ${recent.length} lifts you trained lately went down. Check sleep and food first, then take a lighter week: about half the sets at the same weights. Not a week off: a full week off costs strength. Progress usually comes back the week after.`};}},
  {id:'missed',sev:'info',cd:2,check:s=>s.hasWorkouts&&s.missed.length>0&&
    {t:'Missed session this week',b:`No workout logged for ${s.missed.join(' or ')}. Slot it in today or tomorrow — consistency beats perfection, just don't let one miss become two.`}},
  {id:'water-low',sev:'info',cd:1,check:s=>new Date().getHours()>=15&&s.days7.length>=1&&s.waterMl<1000&&
