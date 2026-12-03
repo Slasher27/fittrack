@@ -211,7 +211,7 @@ function generateSystem(){
 - Days per week and weekdays exactly as the profile says; session length respected (roughly 5–7 exercises for 60 min).
 - Full-body or upper/lower splits for ≤3 days; 4+ days may split further. Compound first, then accessories, a core/conditioning finisher where sensible.
 - Structured targets: sets + repsMin/repsMax (strength 4–6, hypertrophy 8–12, accessories 12–15), or sets + secs for intervals, or rounds + items for circuits. Set rest (heavy compounds 150–180 s, presses/rows 90–120 s, isolation 60 s, intervals 20–30 s). Unilateral exercises: perSide true.
-- Respect injuries/limitations and experience. Beginners: fewer exercises, more reps in reserve.
+- Respect injuries/limitations, experience and age. Beginners: fewer exercises, more reps in reserve. Experience sets the volume and intensity; age adjusts recovery: from about 40, a warm-up set before heavy compounds and the upper end of rest times, but an advanced lifter of any age still gets an advanced plan. Only beginners and people returning after a break start at the lower end of volume.
 - Aim for ~10–15 hard sets per major muscle per week across the plan.
 - Nutrition targets: start from the deterministic numbers in the profile (Mifflin-St Jeor) and adjust only with a reason; protein ≥ 2 g/kg for fat loss / recomp.
 - Rationale in plain, direct language addressed to the user; no fluff.
