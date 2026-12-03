@@ -32,17 +32,29 @@ const PLAN={planName:'Recomp 3-day',description:'Full body, Mon/Wed/Fri',targets
  await p.click('[data-obchip="daysPerWeek"][data-val="4"]');
  ok(await p.evaluate(()=>OB.data.training.days.length===4&&OB.data.training.daysPerWeek===4),'workouts a week sets the count');
  await p.click('[data-obchip="daysPerWeek"][data-val="3"]');await p.click('.obmore summary');await p.fill('#ob_cur','skipping, swings, squats');await p.click('[data-obnext]');await wt(150);
- ok((await p.textContent('#obBody')).includes('Where you train'),'step 4');
+ ok((await p.textContent('#obBody')).includes('Your training so far')&&!(await p.$('[data-obchip="lifting"][aria-pressed="true"]')),'step 4: training so far, nothing picked for you');
+ await p.click('[data-obnext]');await wt(150);ok((await p.textContent('#obBody')).includes('Your training so far')&&/Choose one/.test(await p.textContent('#obErr')),'Next without an answer says what is missing');
+ await p.click('[data-obchip="lifting"][data-val="now"]');await p.click('[data-obchip="years"][data-val="<0.5"]');await p.click('[data-obchip="lifting"][data-val="past"]');await p.click('[data-obchip="lifting"][data-val="now"]');
+ ok(await p.evaluate(()=>OB.data.training.experience==='beginner'),'experience follows the answers however you get there');
+ await p.click('[data-obchip="lifting"][data-val="past"]');await wt(100);ok(!!(await p.$('[data-obchip="since"]'))&&!(await p.$('#ob_best')),'stopped: asks how long ago, no best set');
+ await p.click('[data-obnext]');await wt(150);ok(/how long ago/.test(await p.textContent('#obErr')),'stopped without saying when: asks for it');
+ await p.click('[data-obchip="lifting"][data-val="now"]');await p.click('[data-obchip="years"][data-val="5+"]');await p.fill('#ob_best','Squat 100 kg x 5');await p.click('[data-obnext]');await wt(150);
+ ok((await p.textContent('#obBody')).includes('Where you train'),'step 5');
  for(const k of ['dumbbells','kettlebells','pullup'])await p.click(`[data-obkit="${k}"]`);
  ok(await p.$eval('[data-obkit="dumbbells"]',b=>b.getAttribute('aria-pressed')==='true'),'ticking equipment marks it');
  await p.click('[data-obnext]');await wt(150);
- ok((await p.textContent('#obBody')).includes('How do you eat?'),'step 5');
+ ok((await p.textContent('#obBody')).includes('How do you eat?'),'step 6');
  await p.fill('#ob_dis','oats');await p.click('.obmore summary');await p.fill('#ob_rules',"don't throw away egg yolks");await p.click('[data-obnext]');await wt(150);
- ok((await p.textContent('#obBody')).includes('What is a normal day like?'),'step 6');
- await p.click('[data-obchip="activity"][data-val="moderate"]');await p.click('.obmore summary');await p.fill('#ob_target','15% body fat');await p.click('[data-obnext]');await wt(300);
+ ok((await p.textContent('#obBody')).includes('What is a normal day like?'),'step 7');
+ await p.click('[data-obchip="activity"][data-val="moderate"]');await p.click('.obmore summary');await p.fill('#ob_target','15% body fat');await p.click('[data-obnext]');await wt(150);
+ ok((await p.textContent('#obBody')).includes('A quick health check')&&(await p.textContent('#obBody')).includes('Step 8 of 8'),'step 8: health check');
+ await p.click('[data-obnext]');await wt(150);ok(/Answer each question/.test(await p.textContent('#obErr')),'health questions must be answered, none picked for you');
+ for(const k of ['cond','symptoms','limit'])await p.click(`[data-obchip="h_${k}"][data-val="no"]`);
+ await p.click('[data-obchip="pain"][data-val="shoulder"]');await wt(80);await p.click('[data-obnext]');await wt(300);
  console.log('B. profile + deterministic targets saved');
  const prof=await p.evaluate(()=>idbGet('kv','profile').then(r=>r&&r.v));
  ok(prof&&prof.age===45&&prof.goal.type==='recomp'&&prof.diet.dislikes==='oats'&&prof.reviewDay==='Sun','profile stored (synced kv)');
+ ok(prof.training.lifting==='now'&&prof.training.years==='5+'&&prof.training.experience==='advanced'&&prof.training.best==='Squat 100 kg x 5'&&prof.health.at>0&&prof.health.pain.join()==='shoulder'&&!prof.health.cleared,'background and health check saved (5+ years = advanced)');
  ok(await p.evaluate(()=>idbGet('kv','profile').then(r=>r.up>0)),'profile record stamped for sync');
  const T=await p.evaluate(()=>SET.targets);
  ok(T.kcal>=1900&&T.kcal<=2400&&T.protein===183&&T.kcalTrain===T.kcal+150,'targets from size, activity and goal: '+JSON.stringify(T));
@@ -64,9 +76,9 @@ const PLAN={planName:'Recomp 3-day',description:'Full body, Mon/Wed/Fri',targets
  ok(/Each round|Dead Bug 10\/side/.test(pv),'circuit items shown');
  await p.click('[data-obtargets]');await wt(200);
  ok((await p.textContent('#obBody')).includes('Your daily targets'),"the plan preview's Back returns to your targets");
- await p.click('[data-obresback]');await wt(150);await p.click('[data-obprev]');await wt(150);await p.click('[data-obprev]');await wt(150);
+ await p.click('[data-obresback]');await wt(150);await p.click('[data-obprev]');await wt(150);await p.click('[data-obprev]');await wt(150);await p.click('[data-obprev]');await wt(150);
  ok(await p.$eval('[data-obkit="dumbbells"]',b=>b.getAttribute('aria-pressed')==='true')&&await p.$eval('[data-obkit="barbell"]',b=>b.getAttribute('aria-pressed')==='false'),'going back to the kit step after saving still shows what you ticked');
- for(let i=0;i<3;i++){await p.click('[data-obnext]');await wt(150);}
+ for(let i=0;i<4;i++){await p.click('[data-obnext]');await wt(150);}
  ok(await p.evaluate(()=>PROFILE.lifestyle.sleep==='7'&&PROFILE.lifestyle.alcohol==='occasional'&&PROFILE.diet.cooking==='some'),'answers shown as picked are saved even when not tapped');
  script=[{content:[{type:'tool_use',id:'g2',name:'create_plan',input:PLAN}],stop_reason:'tool_use'}];
  await p.click('#obGen');await wt(800);
@@ -79,11 +91,12 @@ const PLAN={planName:'Recomp 3-day',description:'Full body, Mon/Wed/Fri',targets
  script=[{content:[{type:'text',text:'ok'}],stop_reason:'end_turn'}];
  await p.fill('#coachInput','hi');await p.click('#coachSendBtn');await wt(500);
  const cs=reqs[reqs.length-1].system[0].text;ok(/USER PROFILE/.test(cs)&&/dislikes oats/.test(cs)&&!/REFERENCE PLAN/.test(cs),'coach system uses the profile, not the owner baseline');
+ ok(/BACKGROUND: lifts now, 5\+ years of consistent lifting; recent best set: Squat 100 kg x 5/.test(cs)&&/HEALTH CHECK: answered .*pain made worse by activity: shoulder/.test(cs),'coach sees the training background and the health check');
  await p.evaluate(()=>settingsModal());await p.waitForSelector('#stProfile');ok((await p.textContent('#view-settings')).includes('45, 83 kg'),'settings shows profile summary');
  p.once('dialog',d=>d.dismiss());
  await p.evaluate(async()=>{SET.targets={...SET.targets,kcal:2111};await saveSettings();});
  await p.click('#stProfile');await wt(200);ok(await p.evaluate(()=>curView==='onboard'&&OB.editing&&document.querySelector('#ob_age').value==='45'),'edit mode prefilled');
- for(let i=0;i<6;i++){await p.click('[data-obnext]');await wt(120);}
+ for(let i=0;i<8;i++){await p.click('[data-obnext]');await wt(120);}
  await wt(300);ok(await p.evaluate(()=>SET.targets.kcal===2111),'saving a profile without changing size, activity or goal keeps your targets');
  await wt(10);ok(await p.evaluate(()=>curView==='settings'),'saving a profile edited from Settings returns to Settings');
  console.log('D2. coaching notes: someone new sees the general notes with their own numbers');
@@ -113,6 +126,19 @@ const PLAN={planName:'Recomp 3-day',description:'Full body, Mon/Wed/Fri',targets
  await p2.fill('#notesQ','zzqx');await p2.waitForTimeout(100);ok(/Nothing in your notes/.test(await p2.textContent('#planBody')),'search with no match says so');
  await p2.click('#notesBack');await p2.waitForTimeout(150);ok(await p2.evaluate(()=>curView!=='plan'),'Back from the list leaves the notes');
  ok(await p.evaluate(()=>{const t=nutritionTargets({weightKg:85,heightCm:170,age:35,sex:'female',goal:{type:'fatloss'},lifestyle:{activity:'low'}});return t.kcal>=t.bmr&&/INDIVIDUALISE/.test(coachSystem())&&/Red flags/.test(coachSystem());}),'targets never go below the resting burn; coach carries the individualising rules');
+ console.log('E. yearly health check from Coach; a yes asks for a doctor until cleared');
+ await p.evaluate(async()=>{await saveProfile({...PROFILE,health:{...PROFILE.health,at:Date.now()-400*864e5}});go('coach');});await wt(300);
+ ok(/Time for your yearly health check/.test(await p.textContent('#view-coach')),'a year on, Coach asks for the health check');
+ await p.click('[data-obhealth]');await wt(200);ok((await p.textContent('#obBody')).includes('A quick health check'),'Answer opens the health check');
+ await p.click('[data-obchip="h_symptoms"][data-val="yes"]');await wt(80);await p.click('[data-obnext]');await wt(500);
+ ok(await p.evaluate(()=>curView==='coach'&&PROFILE.health.symptoms==='yes'&&!PROFILE.health.cleared&&Date.now()-PROFILE.health.at<6e4),'saved, back in Coach, not cleared');
+ const held=await p.evaluate(()=>({k:SET.targets.kcal,t:nutritionTargets(PROFILE),c:nutritionTargets({...PROFILE,health:{...PROFILE.health,cleared:true}})}));
+ ok(held.k===held.t.kcal&&held.t.kcal===Math.max(1400,Math.round(held.t.tdee/10)*10)&&held.c.kcal<held.t.kcal,'not cleared: calories held at maintenance, no cut ('+held.k+' vs '+held.c.kcal+')');
+ ok(/Check with your doctor before hard training/.test(await p.textContent('#view-coach'))&&/NOT cleared/.test(await p.evaluate(()=>coachSystem())),'Coach shows the doctor row; the coach knows');
+ await p.click('[data-obcleared]');await wt(300);ok(await p.evaluate(()=>PROFILE.health.cleared===true&&!/Check with your doctor/.test(document.querySelector('#view-coach').textContent)),'I have been cleared removes it');
+ ok(await p.evaluate(k=>SET.targets.kcal===k,held.c.kcal),'cleared: calories go back to the goal\'s numbers');
+ await p.evaluate(()=>{startOnboarding(true);OB.from='coach';});await wt(150);for(let i=0;i<8;i++){await p.click('[data-obnext]');await wt(120);}await wt(300);
+ ok(await p.evaluate(k=>PROFILE.health.cleared===true&&SET.targets.kcal===k,held.c.kcal),'editing the profile with the same answers keeps the doctor\'s OK and the targets');
  ok(!errs.length,'no console errors '+JSON.stringify(errs));
  await b.close();console.log(`\n${pass} passed, ${fail} failed`);process.exit(fail?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});

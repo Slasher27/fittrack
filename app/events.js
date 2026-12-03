@@ -164,12 +164,16 @@ document.addEventListener('click',async e=>{
   if(t.closest('[data-adaptcoach]')){askCoachAboutKit();return;}
   const oc=t.closest('[data-obchip]');if(oc){obChip(oc.dataset.obchip,oc.dataset.val);return;}
   if(t.closest('[data-obnext]')){obNext();return;}
-  if(t.closest('[data-obprev]')){obCollect();OB.step=Math.max(0,OB.step-1);renderOnboard();requestAnimationFrame(()=>{const h=$('#obBody .obtitle');if(h)h.focus({preventScroll:true});});return;}
+  if(t.closest('[data-obprev]')){obCollect();OB.healthOnly=false;OB.step=Math.max(0,OB.step-1);renderOnboard();requestAnimationFrame(()=>{const h=$('#obBody .obtitle');if(h)h.focus({preventScroll:true});});return;}
   if(t.closest('[data-obcancel]')){if(!OB.editing&&!PROFILE){SET.setupLater=true;saveSettings();}go(OB.from||(PROFILE?'coach':'today'));return;}
   if(t.closest('[data-obresback]')){if(OB.genBusy)return;renderOnboard();requestAnimationFrame(()=>{const h=$('#obBody .obtitle');if(h)h.focus({preventScroll:true});});return;}
   if(t.closest('[data-obtargets]')){renderGenerate();return;}
   const ok2=t.closest('[data-obkit]');if(ok2){obKit(ok2.dataset.obkit);return;}
   if(t.closest('[data-obstart]')){startOnboarding(!!PROFILE);return;}
+  if(t.closest('[data-obhealth]')){const from=curView;startOnboarding(true);OB.from=from;OB.healthOnly=true;OB.step=OB_STEPS.findIndex(s=>s[0]==='health');renderOnboard();requestAnimationFrame(()=>{const h=$('#obBody .obtitle');if(h)h.focus({preventScroll:true});});return;}
+  if(t.closest('[data-obcleared]')){const held=nutritionTargets(PROFILE),p={...PROFILE,health:{...PROFILE.health,cleared:true}},nt=nutritionTargets(p);await saveProfile(p);
+    if(+SET.targets.kcal===held.kcal&&nt.kcal!==held.kcal){SET.targets={...SET.targets,kcal:nt.kcal,carbs:nt.carbs,kcalTrain:nt.kcalTrain||null};await saveSettings();$('#calTarget').textContent=SET.targets.kcal;}
+    toast('Noted: the coach will train you normally');renderCoachTab();return;}
   if(t.closest('[data-review]')){runWeeklyReview();return;}
   const cq=t.closest('[data-coachq]');if(cq){go('coach');coachSend(cq.dataset.coachq);return;}
   const cok=t.closest('[data-coachok]');if(cok){coachDecide(cok.dataset.coachok,'accept');return;}

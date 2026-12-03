@@ -597,6 +597,7 @@ narrow phone screen.
   Food when `curView==='diary'`, so existing callers keep working. Shared helpers: `dayFood(date)`, `planFor(date)`,
   `nextSlot()`. Logging returns to `diary` with `todayOpenNext` set. `watchUpdates()` (main.js) reloads on a new
   service worker only in safe states; add any new unsaved state to its `safe()`.
+- **Setup background + health check (2026-12-03).** Setup has 8 steps (`OB_STEPS`): `background` sets `training.lifting/years/since/best` and `obExp()` derives `training.experience` (never set it directly); `health` stores `profile.health {cond, symptoms, limit, pain[], at, cleared}`. Both are validated and start unanswered. `healthFlag(h)` (a yes) without `cleared` holds `nutritionTargets()` at maintenance; `healthDue(p)` drives the yearly Coach row. The coach reads both through `profileSummary()`.
 - **Ready-made plans (2026-12-01).** `READY_PLANS` + `readyModal`/`renderReady`/`readyAdd` in app/plans.js; Train's
   "New plan" and setup's "Choose a ready-made plan" open them. Every exercise swap in the app goes through
   `pickSwap(c, usedInDay)` + `swapExTo(e, alt)` (app/library.js): same movement first, no repeats in a day, no

@@ -7,7 +7,13 @@
    user accepts. Offline / no coach: the deterministic targets + the default plan still work. */
 let PROFILE=null;   // kv.profile.v
 let OB={step:0,data:{},editing:false,gen:null};
-const OB_STEPS=[['you','About you'],['goal','Your goal'],['training','Training now'],['gym','Where you train'],['food','Food'],['lifestyle','Lifestyle']];
+const OB_STEPS=[['you','About you'],['goal','Your goal'],['training','Training now'],['background','Your training so far'],['gym','Where you train'],['food','Food'],['lifestyle','Lifestyle'],['health','Health check']];
+const OB_SINCE=[['<1m','Under 1 month'],['1-3m','1 to 3 months'],['3-12m','3 to 12 months'],['1-3y','1 to 3 years'],['3y+','3+ years']];
+const obExp=t=>{t.experience=t.lifting==='never'||t.years==='<0.5'?'beginner':t.years==='0.5-2'?'intermediate':'advanced';}; // the coach's level follows the answers
+const OB_YEARS=[['<0.5','Under 6 months'],['0.5-2','6 to 24 months'],['2-5','2 to 5 years'],['5+','5+ years']],OB_PAIN=[['shoulder','Shoulder'],['back','Low back'],['knee','Knee'],['hip','Hip'],['elbow','Elbow or wrist'],['other','Other']];
+const OB_HEALTH=[['cond','Has a doctor said you have a heart condition, high blood pressure, diabetes or kidney disease?'],['symptoms','In the last 12 months, any chest pain, fainting or dizziness, or unexplained breathlessness?'],['limit','Are you pregnant, recently gave birth, had recent surgery, or been told by a doctor to limit exercise?']];
+const healthFlag=h=>!!h&&OB_HEALTH.some(([k])=>h[k]==='yes'); // any yes: see a doctor before hard training
+const healthDue=p=>!!p&&(!p.health||!p.health.at||Date.now()-p.health.at>365*864e5); // asked once a year
 const GEAR_OPTIONS=['squat rack','adjustable bench','flat bench','pull-up bar','dip station','high-to-low pulley','low pulley','skipping rope','plyo box','rings','TRX','EZ bar','trap bar','landmine','ab wheel','med ball','rower','bike','treadmill'];
 const BAND_OPTIONS=['thin','light','medium','medium-large','large','heavy'];
 
@@ -22,12 +28,13 @@ function nutritionTargets(p){
   const act={low:1.3,moderate:1.45,active:1.6,very:1.75}[p.lifestyle?.activity||'moderate']||1.45;
   const tdee=Math.round(bmr*act);
   const goal=p.goal?.type||'recomp';
-  const delta={fatloss:-500,recomp:-300,health:0,strength:0,muscle:+200}[goal]??-300;
+  let delta={fatloss:-500,recomp:-300,health:0,strength:0,muscle:+200}[goal]??-300;
+  if(healthFlag(p.health)&&!p.health.cleared)delta=Math.max(0,delta); // see a doctor first: no deficit until cleared
   const kcal=Math.max(1400,Math.ceil(bmr/10)*10,Math.round((tdee+delta)/10)*10); // never below the resting burn
   const protein=Math.round(Math.min(2.4,2.2)*w);
   const fat=Math.round(Math.max(0.7,0.9)*w);
   const carbs=Math.max(80,Math.round((kcal-protein*4-fat*9)/4));
-  const kcalTrain=goal==='recomp'||goal==='fatloss'?kcal+150:null;
+  const kcalTrain=(goal==='recomp'||goal==='fatloss')&&delta<0?kcal+150:null;
   let goalWeight=p.goal?.goalWeight?+p.goal.goalWeight:null;
   if(!goalWeight&&p.bodyFat&&p.goal?.goalBodyFat){const lean=w*(1-p.bodyFat/100);goalWeight=Math.round(lean/(1-p.goal.goalBodyFat/100)*2)/2;}
   return{bmr,tdee,kcal,protein,carbs,fat,kcalTrain,goalWeight};
@@ -39,14 +46,22 @@ function profileSummary(p){ // compact text the coach reads instead of the owner
 TRAINING: ${p.training?.daysPerWeek||3} days/week (${(p.training?.days||[]).join('/')||'flexible'}), ~${p.training?.sessionMin||60} min, experience ${p.training?.experience||'intermediate'}. Currently: ${p.training?.current||'—'}. Gym: ${p.gymType||'home'}.
 FOOD: protein preference ${p.diet?.protein||'meat'}; restrictions ${p.diet?.restrictions||'none'}; dislikes ${p.diet?.dislikes||'none'}; rules ${p.diet?.rules||'none'}; cooking ${p.diet?.cooking||'—'}; budget ${p.diet?.budget||'—'}.
 LIFESTYLE: sleep ${p.lifestyle?.sleep||'?'} h, activity ${p.lifestyle?.activity||'moderate'}, alcohol ${p.lifestyle?.alcohol||'?'}, stress ${p.lifestyle?.stress||'?'}.
+BACKGROUND: ${obBackground(p.training)}.
+HEALTH CHECK: ${obHealthText(p.health)}.
 NUMBERS: BMR ${t.bmr} kcal, TDEE ~${t.tdee} kcal, target ${t.kcal} kcal (P ${t.protein} g · C ${t.carbs} g · F ${t.fat} g${t.kcalTrain?`, training days ${t.kcalTrain}`:''}). Weekly review day: ${p.reviewDay||'Sun'}.`;
 }
 
+function obBackground(t){t=t||{};const yrs=(OB_YEARS.find(y=>y[0]===t.years)||[])[1];
+  if(!t.lifting)return `self-rated ${t.experience||'intermediate'}`;
+  return t.lifting==='never'?'never lifted weights regularly (untrained)':t.lifting==='past'?`lifted before (${yrs||'?'} consistently), stopped ${((OB_SINCE.find(x=>x[0]===t.since)||[])[1]||'?').toLowerCase()} ago (returning lifter)`
+    :`lifts now, ${yrs||'?'} of consistent lifting${t.best?`; recent best set: ${t.best}`:''}`;}
+function obHealthText(h){if(!h||!h.at)return 'not answered yet';const yn=k=>h[k]==='yes'?'YES':'no';
+  return `answered ${dstr(new Date(h.at))}: heart/blood pressure/diabetes/kidney ${yn('cond')}; chest pain, fainting or breathlessness in the last 12 months ${yn('symptoms')}; pregnant, postpartum, recent surgery or told to limit exercise ${yn('limit')}; pain made worse by activity: ${(h.pain||[]).join(', ')||'none'}${healthFlag(h)?(h.cleared?'; says a doctor has cleared them':'; NOT cleared by a doctor yet: keep training light to moderate and no calorie deficit until they say they are'):''}`;}
 /* ---------- onboarding UI ---------- */
 /* fresh=true → brand-new person: the kit step starts EMPTY (the seeded default gym is the owner's, not theirs).
    Otherwise (owner setting up a profile later, or editing) the existing gym is kept. */
 function startOnboarding(editing,fresh){
-  OB={step:0,editing:!!editing,gen:null,data:editing&&PROFILE?JSON.parse(JSON.stringify(PROFILE)):{goal:{type:'recomp'},training:{daysPerWeek:3,days:['Mon','Wed','Fri'],sessionMin:60,experience:'intermediate'},gymType:'home',diet:{protein:'meat'},lifestyle:{activity:'moderate'},reviewDay:'Sun',equip:null}};
+  OB={step:0,editing:!!editing,gen:null,data:editing&&PROFILE?JSON.parse(JSON.stringify(PROFILE)):{goal:{type:'recomp'},training:{daysPerWeek:3,days:['Mon','Wed','Fri'],sessionMin:60},gymType:'home',diet:{protein:'meat'},lifestyle:{activity:'moderate'},reviewDay:'Sun',equip:null}};
   OB.fresh=!!fresh&&!editing;obDefaults(OB.data);
   if(!OB.data.equip)OB.data.equip=fresh?{bars:[],barKg:0,plates:[],dumbbells:[],kettlebells:[],bands:[],gear:[]}:JSON.parse(JSON.stringify(EQUIP));
   go('onboard');
@@ -58,6 +73,7 @@ function obDefaults(d){ // what the screens show as picked is what gets saved
   const f=d.diet=d.diet||{};f.protein=f.protein||'mixed';f.cooking=f.cooking||'some';f.budget=f.budget||'normal';
   const l=d.lifestyle=d.lifestyle||{};l.activity=l.activity||'moderate';l.sleep=l.sleep||'7';l.alcohol=l.alcohol||'occasional';l.stress=l.stress||'normal';
   d.reviewDay=d.reviewDay||'Sun';
+  const h=d.health=d.health||{};h.pain=h.pain||[];
 }
 function renderOnboard(){
   /* Rebuilt 2026-12-01 from the approved design: six short steps, big buttons in plain words,
@@ -85,8 +101,15 @@ function renderOnboard(){
   else if(key==='training'){title='How do you like to train?';const t=d.training||{};const sm=+t.sessionMin||60;
     body=group('Workouts a week',seg('daysPerWeek',[2,3,4,5,6].map(n=>[n,n]),x=>(+t.daysPerWeek||3)===x,'five nums'))
       +group('Time for each workout',seg('sessionMin',[[30,'30 min'],[45,'45 min'],[60,'1 hour'],[90,'Longer']],x=>x===90?sm>60:sm===x,'four'))
-      +group('How long have you been lifting weights?',[['beginner','New to it, or less than a year'],['intermediate','One to three years'],['advanced','More than three years']].map(([k,l])=>opt('experience',k,l,'',(t.experience||'intermediate')===k)).join(''))
       +more('More about your training','What you do now',text('ob_cur','What training you do now',t.current,'e.g. skipping, kettlebell swings, squats',true));}
+  else if(key==='background'){title='Your training so far';const t=d.training||{},lf=t.lifting;
+    body=group('Do you lift weights regularly? (twice a week or more, for 3+ months)',[['never','Never have'],['past','I did, but stopped'],['now','Yes, I do now']].map(([k,l])=>opt('lifting',k,l,'',lf===k)).join(''))
+      +(lf==='past'?group('How long since you last trained regularly?',seg('since',OB_SINCE,x=>t.since===x,'two'))
+        +group('Before you stopped, how long had you lifted?',seg('years',OB_YEARS,x=>t.years===x,'two'))+`<p class="scr-note">Strength comes back quickly. The coach starts you a little lighter and builds up over a few weeks, because joints and tendons take longer than muscles.</p>`
+      :lf==='now'?group('In total, how long have you lifted consistently?',seg('years',OB_YEARS,x=>t.years===x,'two'))+text('ob_best','Optional: a recent best set, so your first weights fit you',t.best,'e.g. Squat 100 kg × 5'):'')+`<p class="ob-err hidden" id="obErr" role="alert"></p>`;}
+  else if(key==='health'){title='A quick health check';lead='Four questions, so the coach keeps its advice safe for you. Asked again once a year.';const h=d.health||{};
+    body=OB_HEALTH.map(([k,q])=>group(q,seg('h_'+k,[['no','No'],['yes','Yes']],x=>h[k]===x,'two'))).join('')
+      +group('Any pain or injury that activity makes worse? Tick all that apply',seg('pain',[['none','None'],...OB_PAIN],x=>x==='none'?!(h.pain||[]).length:(h.pain||[]).includes(x),'two ticks'))+`<p class="ob-err hidden" id="obErr" role="alert"></p>`;}
   else if(key==='gym'){title='Where do you train?';const gt=d.gymType||'home';
     body=group('Where you train',seg('gymType',[['home','At home'],['commercial','At a gym'],['both','Both']],x=>gt===x,'three big'),true)
       +(gt==='commercial'?`<p class="ob-lead">A gym has everything, so the coach can use any exercise. If you also train at home, choose Both.</p>`
@@ -143,13 +166,16 @@ function obCollect(){
   if(key==='goal'){d.goal=d.goal||{};const gw=+g('ob_gw')||undefined;if(gw!==d.goal.goalWeight)delete d.goal.goalBodyFat;d.goal.goalWeight=gw;} // you changed the goal weight: an old body-fat goal (no longer shown) must not bring a different one back
   if(key==='food'){d.diet=d.diet||{};const dis=g('ob_dis');if(dis!==undefined){d.diet.dislikes=dis;d.diet.restrictions='';}d.diet.rules=g('ob_rules');d.diet.shops=g('ob_shops');}
   if(key==='training'){d.training=d.training||{};d.training.current=g('ob_cur');}
+  if(key==='background'&&g('ob_best')!==undefined)d.training.best=g('ob_best');
   if(key==='lifestyle'){d.goal=d.goal||{};d.goal.target=g('ob_target');d.notes=g('ob_notes');}
 }
 const OB_DAYS={2:['Mon','Thu'],3:['Mon','Wed','Fri'],4:['Mon','Tue','Thu','Fri'],5:['Mon','Tue','Wed','Fri','Sat'],6:['Mon','Tue','Wed','Thu','Fri','Sat']};
 function obChip(name,val){
   const d=OB.data;
   const det=$('#obBody .obmore');OB.moreOpen=!!(det&&det.open);
-  const single={sex:v=>d.sex=v,goalType:v=>(d.goal=d.goal||{}).type=v,daysPerWeek:v=>{const t=d.training=d.training||{};t.daysPerWeek=+v;t.days=OB_DAYS[+v]||t.days;},sessionMin:v=>(d.training=d.training||{}).sessionMin=+v,experience:v=>(d.training=d.training||{}).experience=v,gymType:v=>d.gymType=v,protein:v=>(d.diet=d.diet||{}).protein=v,cooking:v=>(d.diet=d.diet||{}).cooking=v,budget:v=>(d.diet=d.diet||{}).budget=v,sleep:v=>(d.lifestyle=d.lifestyle||{}).sleep=v,activity:v=>(d.lifestyle=d.lifestyle||{}).activity=v,alcohol:v=>(d.lifestyle=d.lifestyle||{}).alcohol=v,stress:v=>(d.lifestyle=d.lifestyle||{}).stress=v};
+  const single={sex:v=>d.sex=v,goalType:v=>(d.goal=d.goal||{}).type=v,daysPerWeek:v=>{const t=d.training=d.training||{};t.daysPerWeek=+v;t.days=OB_DAYS[+v]||t.days;},sessionMin:v=>(d.training=d.training||{}).sessionMin=+v,gymType:v=>d.gymType=v,protein:v=>(d.diet=d.diet||{}).protein=v,cooking:v=>(d.diet=d.diet||{}).cooking=v,budget:v=>(d.diet=d.diet||{}).budget=v,sleep:v=>(d.lifestyle=d.lifestyle||{}).sleep=v,activity:v=>(d.lifestyle=d.lifestyle||{}).activity=v,alcohol:v=>(d.lifestyle=d.lifestyle||{}).alcohol=v,stress:v=>(d.lifestyle=d.lifestyle||{}).stress=v,lifting:v=>{d.training.lifting=v;obExp(d.training);},years:v=>{d.training.years=v;obExp(d.training);},since:v=>d.training.since=v,
+    pain:v=>{const h=d.health;h.pain=v==='none'?[]:h.pain.includes(v)?h.pain.filter(x=>x!==v):[...h.pain,v];}};
+  for(const[k]of OB_HEALTH)single['h_'+k]=v=>{d.health[k]=v;};
   obCollect();
   if(single[name])single[name](val);
   const keep=document.activeElement&&document.activeElement.dataset?{n:document.activeElement.dataset.obchip,v:document.activeElement.dataset.val}:null;
@@ -163,6 +189,13 @@ async function obNext(){
     const bad=!d.sex?['sex','Choose Man or Woman: the calorie formula differs']:!d.age||d.age<13||d.age>100?['ob_age','Enter your age in years (13 to 100)']:!d.heightCm||d.heightCm<120||d.heightCm>230?['ob_h','Enter your height in centimetres, e.g. 172']:!d.weightKg||d.weightKg<30||d.weightKg>300?['ob_w','Enter your weight in kilograms, e.g. 83']:null;
     if(bad){const m=$('#obErr');if(m){m.textContent=bad[1];m.classList.remove('hidden');}
       if(bad[0]==='sex'){const b=$('#obBody [data-obchip="sex"]');if(b)b.focus();}else{const f=$('#'+bad[0]);if(f){f.setAttribute('aria-invalid','true');f.setAttribute('aria-describedby','obErr');f.focus();}}return;}}
+  if(key==='background'){const t=d.training,miss=!t.lifting?['lifting','Choose one of the three answers']:t.lifting!=='never'&&!t.years?['years','Choose how long you have lifted']:t.lifting==='past'&&!t.since?['since','Choose how long ago you stopped']:null;
+    if(miss){const m=$('#obErr');if(m){m.textContent=miss[1];m.classList.remove('hidden');}const b=$(`#obBody [data-obchip="${miss[0]}"]`);if(b)b.focus();return;}}
+  if(key==='health'){const h=d.health,miss=OB_HEALTH.find(([k])=>!h[k]);
+    if(miss){const m=$('#obErr');if(m){m.textContent='Answer each question with No or Yes';m.classList.remove('hidden');}const b=$(`#obBody [data-obchip="h_${miss[0]}"]`);if(b)b.focus();return;}
+    const prev=PROFILE&&PROFILE.health,same=OB.editing&&!OB.healthOnly&&prev&&prev.at&&OB_HEALTH.every(([k])=>prev[k]===h[k]);
+    if(!same){h.at=Date.now();h.cleared=false;
+    if(healthFlag(h))h.cleared=await uiConfirm('Check with your doctor first. Because of what you answered, get a doctor\u2019s OK before hard training. You can still use everything: until you\u2019re cleared, the coach keeps workouts light to moderate and won\u2019t push a calorie cut. If symptoms happen during exercise, stop and get help.',{ok:'My doctor has cleared me',cancel:'OK, continue',safe:true})===true;}}
   if(OB.step<OB_STEPS.length-1){OB.step++;OB.moreOpen=false;renderOnboard();requestAnimationFrame(()=>{const h=$('#obBody .obtitle');if(h)h.focus({preventScroll:true});});return;}
   await finishOnboarding();
 }
@@ -188,6 +221,7 @@ async function finishOnboarding(){
   await saveProfile(d);
   $('#calTarget').textContent=SET.targets.kcal;
   if(OB.editing){toast('Profile saved');go(OB.from||'coach');
+    if(OB.healthOnly&&!healthFlag(d.health))return; // the yearly check: nothing for the coach to review
     if(await confirmAsync('Your profile changed. Ask the coach to check whether your plan should change?'))coachOpenWith('My profile just changed — please review whether my plan or targets should change, and propose updates.');
     return;}
   renderGenerate();
@@ -280,6 +314,7 @@ function validateGeneratedPlan(inp){
   if(!Object.keys(schedule).length){const want=(OB.data.training?.days||['Mon','Wed','Fri']);order.forEach((k,i)=>{if(want[i])schedule[want[i]]=k;});}
   const t=inp.targets||{};const base=nutritionTargets(PROFILE||OB.data);
   const targets={kcal:+t.kcal||base.kcal,protein:+t.protein||base.protein,carbs:+t.carbs||base.carbs,fat:+t.fat||base.fat,kcalTrain:t.kcalTrain?+t.kcalTrain:base.kcalTrain||null};
+  if(healthFlag(PROFILE&&PROFILE.health)&&!PROFILE.health.cleared&&targets.kcal<base.tdee)warnings.push(`Coach set a calorie cut (${targets.kcal} kcal), but your health check says to see a doctor first: keep about ${base.kcal} until you are cleared`);
   if(Math.abs(targets.kcal-base.kcal)>400)warnings.push(`Coach set ${targets.kcal} kcal vs ${base.kcal} from the formula — check the reasoning`);
   return{name:inp.planName||'My plan',description:inp.description||'',days,schedule,targets,goalWeight:inp.goalWeight?+inp.goalWeight:base.goalWeight,rationale:inp.rationale||'',weeklyFocus:inp.weeklyFocus||[],warnings};
 }

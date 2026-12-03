@@ -53,7 +53,7 @@ async function fresh(b,email){const ctx=await b.newContext({viewport:{width:390,
  console.log('D. invitee sees the shared plan after setup and imports it');
  // finish onboarding quickly with the default plan
  await q.fill('#ob_age','40');await q.fill('#ob_h','165');await q.fill('#ob_w','65');await q.click('[data-obchip="sex"][data-val="female"]');
- for(let i=0;i<6;i++){await q.click('[data-obnext]');await q.waitForTimeout(120);}
+ for(let i=0;i<8;i++){if(await q.$('[data-obchip="lifting"]'))await q.click('[data-obchip="lifting"][data-val="never"]');for(const k of ['cond','symptoms','limit'])if(await q.$(`[data-obchip="h_${k}"]`))await q.click(`[data-obchip="h_${k}"][data-val="no"]`);await q.click('[data-obnext]');await q.waitForTimeout(120);}
  await q.waitForSelector('#obDefault');
  // she has no barbell/rack: clear kit so the shared plan flags issues
  await q.evaluate(async()=>{EQUIP.bars=[];EQUIP.plates=[];EQUIP.gear=['pull-up bar'];await idbPut('kv',{k:'equipment',v:EQUIP});});
