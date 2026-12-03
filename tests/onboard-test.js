@@ -112,6 +112,7 @@ const PLAN={planName:'Recomp 3-day',description:'Full body, Mon/Wed/Fri',targets
  ok(await p2.$$eval('#planBody .note-hit',b=>b.length)>=1&&/Found in/.test(await p2.textContent('#notesLive'))&&await p2.$('#planBody mark'),'search finds the notes that mention it, with the word marked');
  await p2.fill('#notesQ','zzqx');await p2.waitForTimeout(100);ok(/Nothing in your notes/.test(await p2.textContent('#planBody')),'search with no match says so');
  await p2.click('#notesBack');await p2.waitForTimeout(150);ok(await p2.evaluate(()=>curView!=='plan'),'Back from the list leaves the notes');
+ ok(await p.evaluate(()=>{const t=nutritionTargets({weightKg:85,heightCm:170,age:35,sex:'female',goal:{type:'fatloss'},lifestyle:{activity:'low'}});return t.kcal>=t.bmr&&/INDIVIDUALISE/.test(coachSystem())&&/Red flags/.test(coachSystem());}),'targets never go below the resting burn; coach carries the individualising rules');
  ok(!errs.length,'no console errors '+JSON.stringify(errs));
  await b.close();console.log(`\n${pass} passed, ${fail} failed`);process.exit(fail?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});

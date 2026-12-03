@@ -23,7 +23,7 @@ function nutritionTargets(p){
   const tdee=Math.round(bmr*act);
   const goal=p.goal?.type||'recomp';
   const delta={fatloss:-500,recomp:-300,health:0,strength:0,muscle:+200}[goal]??-300;
-  const kcal=Math.max(1400,Math.round((tdee+delta)/10)*10);
+  const kcal=Math.max(1400,Math.ceil(bmr/10)*10,Math.round((tdee+delta)/10)*10); // never below the resting burn
   const protein=Math.round(Math.min(2.4,2.2)*w);
   const fat=Math.round(Math.max(0.7,0.9)*w);
   const carbs=Math.max(80,Math.round((kcal-protein*4-fat*9)/4));
@@ -211,9 +211,9 @@ function generateSystem(){
 - Days per week and weekdays exactly as the profile says; session length respected (roughly 5–7 exercises for 60 min).
 - Full-body or upper/lower splits for ≤3 days; 4+ days may split further. Compound first, then accessories, a core/conditioning finisher where sensible.
 - Structured targets: sets + repsMin/repsMax (strength 4–6, hypertrophy 8–12, accessories 12–15), or sets + secs for intervals, or rounds + items for circuits. Set rest (heavy compounds 150–180 s, presses/rows 90–120 s, isolation 60 s, intervals 20–30 s). Unilateral exercises: perSide true.
-- Respect injuries/limitations, experience and age. Beginners: fewer exercises, more reps in reserve. Experience sets the volume and intensity; age adjusts recovery: from about 40, a warm-up set before heavy compounds and the upper end of rest times, but an advanced lifter of any age still gets an advanced plan. Only beginners and people returning after a break start at the lower end of volume.
-- Aim for ~10–15 hard sets per major muscle per week across the plan.
-- Nutrition targets: start from the deterministic numbers in the profile (Mifflin-St Jeor) and adjust only with a reason; protein ≥ 2 g/kg for fat loss / recomp.
+- Respect injuries/limitations. Experience sets volume and intensity, never age alone: beginners get full-body work, 1-3 sets, 2-4 reps in reserve and fewer exercises; an advanced lifter of any age gets an advanced plan. From about 40 add a ramp-up set before heavy compounds; no 1RM tests for beginners or 50+; from 55 include some fast-intent power work, from 65 balance work. Only beginners and people returning after a break start at the lower end of volume, and returning lifters build loads back over about 4 weeks.
+- Aim for about 10 hard sets per major muscle per week, each muscle trained 2+ times a week; most sets 1-3 reps in reserve, failure optional.
+- Nutrition targets: start from the deterministic numbers in the profile (Mifflin-St Jeor) and adjust only with a reason; protein at least 1.6 g/kg, about 2 g/kg or more in a deficit; never calories below the BMR.
 - Rationale in plain, direct language addressed to the user; no fluff.
 AVAILABLE EXERCISES: ${avail.join('; ')}`;
 }
