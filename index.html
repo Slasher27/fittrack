@@ -166,6 +166,16 @@
 </div>
 
 <!-- A PLAN WITH SEVERAL DAYS -->
+<!-- MEAL PLANS (canvas row 14): follow one, or none; one plan with its days -->
+<div class="view hidden scr" id="view-mealplans">
+  <div class="subhead"><button class="iconbtn" data-nav="diary" aria-label="Back to Food" title="Back to Food"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt" id="mpsTitle" tabindex="-1">Meal plans</h2></div>
+  <div id="mpsBody"></div>
+</div>
+<div class="view hidden scr" id="view-mealplan">
+  <div class="subhead"><button class="iconbtn" data-nav="mealplans" aria-label="Back to Meal plans" title="Back to Meal plans"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt" id="mpTitle" tabindex="-1">Meal plan</h2><button class="iconbtn" id="mpMore" aria-label="More: rename, copy, share, delete" title="More"><svg class="ic-s" aria-hidden="true"><use href="#i-more"/></svg></button></div>
+  <div id="mpBody"></div>
+</div>
+
 <div class="view hidden scr" id="view-planview">
   <div class="subhead"><button class="iconbtn" id="pvBack" aria-label="Back to Train" title="Back to Train"><svg class="ic-s" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="vt" id="pvTitle" tabindex="-1">Plan</h2><button class="iconbtn" id="planMore" aria-label="More: rename, copy, share, delete" title="More"><svg class="ic-s" aria-hidden="true"><use href="#i-more"/></svg></button></div>
   <div id="trainAdapt"></div>
@@ -286,6 +296,7 @@
 <script src="app/analytics.js"></script>
 <script src="app/train.js"></script>
 <script src="app/plans.js"></script>
+<script src="app/mealplans.js"></script>
 <script src="app/session.js"></script>
 <script src="app/coachai.js"></script>
 <script src="app/onboard.js"></script>

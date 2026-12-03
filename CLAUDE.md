@@ -193,7 +193,7 @@ installs and upgrades):
 `kv` singletons:
 - `{k:'settings', targets:{kcal, protein, carbs, fat}, goalWeight, startWeight}`
 - `{k:'mealSeedVersion', v:<int>}` — see §5.
-- `{k:'mealPlan', v:false}` — the meal plan is not followed (synced; `MEALPLAN_ON`). Absent = followed.
+- `{k:'mealPlan', v:<id>|false}` — the meal plan you follow, or none (synced; `MEALPLAN_ID`). Absent = the starter plan. `{k:'mealPlans', v:[…]}` — the list of meal plans (synced).
 - `{k:'woDraft', v:<session>}` — the in-progress workout, auto-saved on every
   keystroke/tick while logging (deliberately device-local, never synced);
   cleared by "Finish session". Train tab + `startSession` offer to resume it.
@@ -598,6 +598,7 @@ narrow phone screen.
   `nextSlot()`. Logging returns to `diary` with `todayOpenNext` set. `watchUpdates()` (main.js) reloads on a new
   service worker only in safe states; add any new unsaved state to its `safe()`.
 - **Setup background + health check (2026-12-03).** Setup has 8 steps (`OB_STEPS`): `background` sets `training.lifting/years/since/best` and `obExp()` derives `training.experience` (never set it directly); `health` stores `profile.health {cond, symptoms, limit, pain[], at, cleared}`. Both are validated and start unanswered. `healthFlag(h)` (a yes) without `cleared` holds `nutritionTargets()` at maintenance; `healthDue(p)` drives the yearly Coach row. The coach reads both through `profileSummary()`.
+- **Meal plans (2026-12-03, `app/mealplans.js`).** Several meal plans; one followed (`MEALPLAN_ID`, kv `mealPlan`: id or false) or none. List in kv `mealPlans`. Plan meals carry `planId` (missing = `mp-default`, the starter with the seed meals). Always read a plan through `planMealsOnce(meals, planId?)`: custom meals shadow starter meals in the same day/slot, and `skip:true` markers hide one. Never delete a starter (seed) meal: shadow or skip it. New coach plans go through `update_meal_plan` with `newPlanName`.
 - **Ready-made plans (2026-12-01).** `READY_PLANS` + `readyModal`/`renderReady`/`readyAdd` in app/plans.js; Train's
   "New plan" and setup's "Choose a ready-made plan" open them. Every exercise swap in the app goes through
   `pickSwap(c, usedInDay)` + `swapExTo(e, alt)` (app/library.js): same movement first, no repeats in a day, no

@@ -42,7 +42,7 @@ async function loadProgram(){
   if(!activeId||!PLANS.some(p=>p.id===activeId)){activeId=PLANS[0].id;await idbPut('kv',{k:'activePlan',v:activeId},true);} // default choice, unstamped; an explicit choice (setActivePlan) is stamped and syncs
   PROG=PLANS.find(p=>p.id===activeId);
   EQUIP=(await idbGet('kv','equipment'))?.v||EQUIP;
-  MEALPLAN_ON=(await idbGet('kv','mealPlan'))?.v!==false;
+  await loadMealPlans(); // which meal plans exist, and the one you follow
   // migrate pre-inventory records
   if(!EQUIP.dumbbells)EQUIP.dumbbells=EQUIP.dbMaxKg===10?[2,3,6,10]:[EQUIP.dbMaxKg];
   if(!EQUIP.bars)EQUIP.bars=[{name:'Olympic barbell',kg:EQUIP.barKg||20}];

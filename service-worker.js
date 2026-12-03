@@ -1,5 +1,5 @@
 /* FitTrack service worker — offline app shell */
-const CACHE = 'fittrack-v68';
+const CACHE = 'fittrack-v69';
 const ASSETS = [
   './',
   './index.html',
@@ -24,6 +24,7 @@ const ASSETS = [
   './app/analytics.js',
   './app/train.js',
   './app/plans.js',
+  './app/mealplans.js',
   './app/session.js',
   './app/coachai.js',
   './app/onboard.js',

@@ -24,8 +24,9 @@ let foodQtyHint=null;
 const foodOnlineQ=raw=>String(raw||'').replace(new RegExp(FOOD_AMT.source,'gi'),' ').replace(/\s+/g,' ').trim(); // what you typed, minus the amount
 function foodSvFor(f,last){const u=servingUnit(f.serving);return foodQtyHint>0&&u&&u.base?foodQtyHint/u.base:(last||1);} // a typed "200 g" wins over last time
 function foodFold(title,count,inner,cls){return `<details class="histfold foodfold${cls?' '+cls:''}"><summary><span class="histfold-t">${title}</span><span class="rows">${count}</span><span class="chev" aria-hidden="true">›</span></summary>${inner}</details>`;}
-function planMealsOnce(meals,any){ // a plan meal steps aside when you have your own meal in that day and slot; all of yours stay. Inactive plan: none (any: your foods list still has it)
-  if(!MEALPLAN_ON&&!any)return[];const mine=new Set(meals.filter(m=>m.custom&&m.day).map(m=>m.day+'|'+m.slot));return meals.filter(m=>m.day&&m.slot&&(m.custom||!mine.has(m.day+'|'+m.slot)));}
+function planMealsOnce(meals,planId){ // one plan's meals (default: the one you follow); your own version of a day and slot replaces the starter one
+  const pid=planId===undefined?MEALPLAN_ID:planId;if(!pid)return[];const ms=meals.filter(m=>m.day&&m.slot&&mealPlanOf(m)===pid);
+  const mine=new Set(ms.filter(m=>m.custom).map(m=>m.day+'|'+m.slot));return ms.filter(m=>!m.skip&&(m.custom||!mine.has(m.day+'|'+m.slot)));} // a skip marker hides a starter meal and shows nothing
 function renderFoodHead(){const el=$('#foodTo');if(!el)return;const meal=foodMeal||mealNow();$('#foodTitle').textContent=`Add to ${MEAL_LABEL[meal].toLowerCase()}`;
   el.innerHTML=`${esc(curDate===todayStr()?'Today':niceDate(curDate))} · <button type="button" class="linkbtn" data-foodmeal aria-label="Change the meal, now ${MEAL_LABEL[meal].toLowerCase()}">Change meal</button>`;}
 async function renderFood(){
@@ -45,7 +46,7 @@ async function renderFood(){
     return `<div class="rowitem foodrow2"><button type="button" class="rowmain rowtap" data-platemeal="${esc(m.id)}" aria-label="Put ${esc(m.name)} on your plate"><span class="rowt">${esc(m.name)}</span><span class="rows">${m.day?DAY_FULL[m.day]+' ':''}${m.slot?esc(m.slot.toLowerCase())+' · ':''}${m.items.length} item${m.items.length===1?'':'s'} · ${rnd(t.kcal)} kcal · ${rnd(t.protein)} g protein</span></button>${m.custom?`<button type="button" class="btn-quiet sm" data-editmeal="${esc(m.id)}" aria-label="Edit ${esc(m.name)}">Edit</button><button type="button" class="iconbtn" data-delmeal="${esc(m.id)}" aria-label="Delete ${esc(m.name)}" title="Delete"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button>`:''}<button type="button" class="pickmark" data-platemeal="${esc(m.id)}" aria-label="Put ${esc(m.name)} on your plate">${FOOD_PLUS}</button></div>`;};
   const list=(rows)=>`<div class="rowlist">${rows.join('')}</div>`;
   let h=foodDayNote();
-  const planOnce=planMealsOnce(meals,true),mineMeals=meals.filter(m=>!m.day);
+  const mineMeals=meals.filter(m=>!m.day);
   if(words.length)foodBrowse=false;
   const yours=f=>f.custom||f.fav||freq[f.id]>0;
   if(words.length){ // searching: yours first (foods and meals), then all foods; closest first, then the ones you have most
@@ -68,13 +69,14 @@ async function renderFood(){
     let folds='';
     if(mine.length)folds+=foodFold('My foods',mine.length,list(mine.map(f=>foodRow(f,true))));
     if(mineMeals.length){const mh=[];for(const m of mineMeals)mh.push(await mealRow(m));folds+=foodFold('My meals',mineMeals.length,list(mh));}
-    if(planOnce.length){const today=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][parseD(curDate).getDay()],d0=Math.max(0,DAY_ORDER.indexOf(today)),dpos=d=>(DAY_ORDER.indexOf(d)-d0+7)%7;
+    const today=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][parseD(curDate).getDay()],d0=Math.max(0,DAY_ORDER.indexOf(today)),dpos=d=>(DAY_ORDER.indexOf(d)-d0+7)%7;
+    for(const pl of [...MEALPLANS].sort((a,b)=>(b.id===MEALPLAN_ID)-(a.id===MEALPLAN_ID))){const planOnce=planMealsOnce(meals,pl.id);if(!planOnce.length)continue; // every plan, the one you follow first
       const days=[...new Set(planOnce.map(m=>m.day))].sort((a,b)=>dpos(a)-dpos(b));let inner='';
       for(const d of days){const ms=planOnce.filter(m=>m.day===d).sort((a,b)=>(SLOT_ORDER[a.slot]??9)-(SLOT_ORDER[b.slot]??9)),mh=[];for(const m of ms)mh.push(await mealRow(m));
         inner+=foodFold((d===today&&curDate===todayStr()?'Today, ':'')+DAY_FULL[d],`${ms.length} meal${ms.length===1?'':'s'}`,list(mh),'foodday');}
-      folds+=foodFold(MEALPLAN_ON?'Meal plan':'Meal plan (not followed)',`${days.length} day${days.length===1?'':'s'}`,inner);}
+      folds+=foodFold(esc(pl.name)+(pl.id===MEALPLAN_ID?' (following)':''),`${days.length} day${days.length===1?'':'s'}`,inner);}
     h+=foodBrowse?(folds?`<div class="foodfolds">${folds}</div>`:`<p class="scr-empty">You haven’t made any foods or meals yet. Use New… to make one.</p>`)
-      :`<p class="scr-note">Type to search every food. Tap a food’s name to set the amount, or + to add a serving.</p><button type="button" class="btn-quiet foodonline" data-foodbrowse>Your foods, meals and meal plan</button>`;
+      :`<p class="scr-note">Type to search every food. Tap a food’s name to set the amount, or + to add a serving.</p><button type="button" class="btn-quiet foodonline" data-foodbrowse>Your foods, meals and meal plans</button>`;
   }
   if(stale())return;
   {const open=[...root.querySelectorAll('details[open] > summary .histfold-t')].map(x=>x.textContent);root.innerHTML=h; // a repaint keeps the groups you opened
@@ -335,7 +337,7 @@ function addFoodModal(){
    inside the same sheet (find it, type the amount, back to the list), so nothing is lost.
    Amounts are typed the way you weigh them: grams / ml for weight foods, a count for "1 egg". */
 function buildMealModal(editId,preset){return foodSetSheet('meal',editId,preset);}
-async function foodSetSheet(kind,editId,preset){
+async function foodSetSheet(kind,editId,preset,place){ // place: {day, slot, planId} for a new meal in a meal plan
   const recipe=kind==='recipe',foods=await idbGetAll('foods'),fmap=foodMap(foods);
   const src=editId?(recipe?fmap[editId]:await idbGet('meals',editId)):null;
   if(editId&&!src){toast(recipe?'That recipe no longer exists':'That meal no longer exists');renderFood();return;}
@@ -433,10 +435,10 @@ async function foodSetSheet(kind,editId,preset){
     const out=items.map(it=>it.orig||{foodId:it.foodId,servings:Math.round(servOf(it)*1000)/1000});
     if(src){
       if(src.custom)await idbPut('meals',{...src,name,items:out});
-      else{await idbDel('meals',src.id);await idbPut('meals',{id:uid(),day:src.day,slot:src.slot,name,items:out,custom:true});} // a plan meal: your copy in the same day and slot, so plan updates keep it
+      else await idbPut('meals',{id:uid(),day:src.day,slot:src.slot,name,items:out,custom:true,...(src.planId?{planId:src.planId}:{})}); // a starter meal: your copy in the same day, slot and plan takes its place (the starter is never deleted)
       closeModal();toast(`Saved ${name}`);
-    }else{await idbPut('meals',{id:uid(),name,items:out,custom:true});closeModal();toast(`Saved ${name}`);}
-    renderFood();};
+    }else{await idbPut('meals',{id:uid(),name,items:out,custom:true,...(place||{})});closeModal();toast(`Saved ${name}`);}
+    if(curView==='mealplan')renderMealPlan();else renderFood();};
 }
 
 /* one "New…" near the top of Food: the three things you can make */

@@ -1391,3 +1391,8 @@ body.session-mode .view{padding-bottom:calc(var(--sp-10) + 88px)}
 .sh-wide{width:100%}
 #view-diary{gap:var(--sp-5)}
 @media (max-width:360px){.qgrid{grid-template-columns:repeat(2,1fr)}}
+/* ---------- MEAL PLANS (2026-12-03, canvas row 14) ---------- */
+.mpset{border:0;margin:0;padding:0;min-width:0}
+.mpradio{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.mpradio input{width:var(--sp-6);height:var(--sp-6);margin:0;accent-color:var(--volt);cursor:pointer}
+.mpon{color:var(--volt)}

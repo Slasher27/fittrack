@@ -22,13 +22,15 @@ function go(view){
   $$('.view').forEach(v=>v.classList.add('hidden'));
   const v=$('#view-'+view);v.classList.remove('hidden');
   v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter');
-  const tab={planview:'train',dayedit:'train',history:'train',session:'train',exhist:'train',togdone:'train',ready:'train',food:'diary',body:'today',photos:'today'}[view]||view; // sub-screens keep their tab lit
+  const tab={planview:'train',dayedit:'train',history:'train',session:'train',exhist:'train',togdone:'train',ready:'train',food:'diary',mealplans:'diary',mealplan:'diary',body:'today',photos:'today'}[view]||view; // sub-screens keep their tab lit
   $$('.nav button').forEach(b=>{const on=b.dataset.nav===tab;b.classList.toggle('on',on);
     if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   window.scrollTo(0,0);
   if(view==='today')renderToday();
   if(view==='food')renderFood();
   if(view==='diary')renderDiary();
+  if(view==='mealplans')renderMealPlans();
+  if(view==='mealplan')renderMealPlan();
   if(view==='body')renderBody();
   if(view==='photos')renderPhotos();
   if(view==='train')renderTrainStart();
@@ -79,7 +81,7 @@ document.addEventListener('click',async e=>{
   const oa=t.closest('[data-offadd]');if(oa){addOffFood(+oa.dataset.offadd);return;}
   // inner action buttons first — they live inside clickable [data-logfood]/[data-logmeal] rows
   const df=t.closest('[data-delfood]');if(df){if(await uiConfirm('Delete this food?',{ok:'Delete',danger:true})){await idbDel('foods',df.dataset.delfood);FOODTRAY=FOODTRAY.filter(x=>x.foodId!==df.dataset.delfood);renderFood();}return;}
-  const dm=t.closest('[data-delmeal]');if(dm){if(await uiConfirm('Delete this meal?',{ok:'Delete',danger:true})){await idbDel('meals',dm.dataset.delmeal);renderFood();}return;}
+  const dm=t.closest('[data-delmeal]');if(dm){const m=await idbGet('meals',dm.dataset.delmeal);if(m&&await uiConfirm('Delete this meal?',{ok:'Delete',danger:true})){await mealRemove(m);renderFood();}return;}
   const em=t.closest('[data-editmeal]');if(em){buildMealModal(em.dataset.editmeal);return;}
   const er=t.closest('[data-editrecipe]');if(er){recipeModal(er.dataset.editrecipe);return;}
   const lf=t.closest('[data-logfood]');if(lf){logFoodModal(lf.dataset.logfood,lf.hasAttribute('data-fromplate'));return;}
@@ -90,7 +92,22 @@ document.addEventListener('click',async e=>{
   const mmv=t.closest('[data-mealmove]');if(mmv){mealMoveModal(mmv.dataset.mealmove);return;}
   const nm=t.closest('[data-nextmeal]');if(nm){nextMealModal(nm.dataset.nextmeal);return;}
   if(t.closest('#diaryMore')){diaryMoreModal();return;}
-  if(t.closest('[data-mealplan]')){closeModal();const on=!MEALPLAN_ON;await setMealPlan(on);toastAction(on?'Meal plan active':'Meal plan inactive','Undo',()=>setMealPlan(!on));return;}
+  // meal plans (app/mealplans.js)
+  if(t.closest('[data-mealplans]')){closeModal();go('mealplans');setTimeout(()=>{const h=$('#mpsTitle');if(h)h.focus({preventScroll:true});},80);return;}
+  const mf=t.closest('[data-mpfollow]');if(mf){closeModal();await mpFollow(mf.dataset.mpfollow||null);return;}
+  const mo=t.closest('[data-mpopen]');if(mo){MP=mo.dataset.mpopen;go('mealplan');setTimeout(()=>{const h=$('#mpTitle');if(h)h.focus({preventScroll:true});},80);return;}
+  if(t.closest('[data-mpnew]')){mpNewModal();return;}
+  if(t.closest('[data-mpnewcoach]')){mpNewChoice('coach');return;}
+  const mnc=t.closest('[data-mpnewcopy]');if(mnc){mpNewChoice('copy',mnc.dataset.mpnewcopy);return;}
+  if(t.closest('[data-mpnewempty]')){mpNewChoice('empty');return;}
+  const me=t.closest('[data-mpedit]');if(me){foodSetSheet('meal',me.dataset.mpedit);return;}
+  const ma=t.closest('[data-mpadd]');if(ma){const[day,slot]=ma.dataset.mpadd.split('|');foodSetSheet('meal',null,null,{day,slot,planId:MP});return;}
+  const md=t.closest('[data-mpdel]');if(md){mpRemoveMeal(md.dataset.mpdel);return;}
+  if(t.closest('#mpMore')){mpMenu();return;}
+  const mr=t.closest('[data-mpren]');if(mr){closeModal();mpRename(mr.dataset.mpren);return;}
+  const mc=t.closest('[data-mpcopy]');if(mc){closeModal();const p=await mpCopy(mc.dataset.mpcopy);if(p){toast(`Made ${p.name}`);MP=p.id;go('mealplan');}return;}
+  const ms=t.closest('[data-mpshare]');if(ms){closeModal();mpShareModal(ms.dataset.mpshare);return;}
+  const mdp=t.closest('[data-mpdelplan]');if(mdp){closeModal();mpDelete(mdp.dataset.mpdelplan);return;}
   if(t.closest('[data-diarynew]')){closeModal();foodNewModal();return;}
   if(t.closest('[data-foodbrowse]')){closeModal();if(curView!=='food'){foodMeal=null;go('food');}foodBrowse=true;const i=$('#dtlInput');if(i){i.value='';if(window.dtlGrow)dtlGrow();}await renderFood();const f=$('#foodList .foodfolds summary');if(f)f.focus({preventScroll:true});return;}
   const wqk=t.closest('[data-waterquick]');if(wqk){const rec={id:uid(),date:todayStr(),ml:+wqk.dataset.waterquick,ts:Date.now()};await idbPut('water',rec);buzz();await renderToday();{const b=$('#todayQuick [data-waterquick]');if(b)b.focus({preventScroll:true});}

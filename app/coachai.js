@@ -50,7 +50,7 @@ async function coachContext(){
   const plan={name:PROG.name,order:Object.keys(PROG.days),note:'Workouts are done in this order whenever the person trains; there are no fixed weekdays.',days:Object.fromEntries(Object.entries(PROG.days).map(([k,d])=>[k,{title:d.title,exercises:d.ex.map(e=>({name:e.name,target:exTargetText(e),rest:e.rest,mode:e.mode,items:e.items?itemsLabel(e.items):undefined}))}]))};
   const eq={bars:(EQUIP.bars||[]).map(b=>`${b.name} ${b.kg}kg`),plates:(EQUIP.plates||[]).map(p=>`${p.n}×${p.kg}`),dumbbells:EQUIP.dumbbells,kettlebells:EQUIP.kettlebells,bands:EQUIP.bands,gear:EQUIP.gear,...((EQUIP.unsized||[]).length?{weightsGuessedNotConfirmed:EQUIP.unsized}:{})}; // starter weights from setup: don't treat them as real
   const mealsAll=await idbGetAll('meals');const fmapAll=foodMap(await idbGetAll('foods'));
-  const mealPlan={};if(MEALPLAN_ON)for(const m of mealsAll){if(!m.day||!m.slot)continue;const t=await mealMacros(m,fmapAll);(mealPlan[m.day]=mealPlan[m.day]||[]).push(`${m.slot}: ${m.name} (${rnd(t.kcal)} kcal, P${rnd(t.protein)})`);}
+  const mealPlan={};for(const m of planMealsOnce(mealsAll)){const t=await mealMacros(m,fmapAll);(mealPlan[m.day]=mealPlan[m.day]||[]).push(`${m.slot}: ${m.name} (${rnd(t.kcal)} kcal, P${rnd(t.protein)})`);}
   const foodToday=await idbByDate('log',todayStr());
   const tk=foodToday.reduce((t,e)=>({kcal:t.kcal+e.kcal,protein:t.protein+e.protein}),{kcal:0,protein:0});
   return{
@@ -60,7 +60,7 @@ async function coachContext(){
     food:{avgKcalLast7LoggedDays:s.kcal7!=null?rnd(s.kcal7):null,loggedDays:s.days7.length,lowProteinDays:s.protLow,today:{kcal:rnd(tk.kcal),protein:rnd(tk.protein),entries:foodToday.length},waterTodayMl:s.waterMl},
     training:{thisWeek:{sessions:thisWk.sessions,plannedPerWeek:plannedPerWeek(),hardSets:thisWk.sets,setsByMuscle:thisWk.byMuscle,tonnageKg:rnd(thisWk.tonnage),prs:thisWk.prs},lastWeek:{sessions:lastWk.sessions,hardSets:lastWk.sets,setsByMuscle:lastWk.byMuscle,tonnageKg:rnd(lastWk.tonnage),prs:lastWk.prs},missedThisWeek:s.missed,recentSessions:recent},
     reviewDay:reviewDay(),
-    plan,equipment:eq,mealPlan:MEALPLAN_ON?mealPlan:'turned off by the user (they do not follow one now)',
+    plan,equipment:eq,mealPlan:MEALPLAN_ID?{name:(mpById(MEALPLAN_ID)||{}).name,days:mealPlan}:'none followed now',otherMealPlans:MEALPLANS.filter(p=>p.id!==MEALPLAN_ID).map(p=>p.name),
     coachInsights:fired.map(f=>`[${f.sev}] ${f.t} — ${f.b}`),
   };
 }
@@ -68,7 +68,7 @@ function coachSystem(){return `You are the coach inside FitTrack, a personal str
 
 You can CHANGE things with tools. Every write tool shows the user a preview they must accept — so propose confidently, but call a tool only when the user asked for a change or clearly agreed to one you suggested. Never call a write tool just to demonstrate. Reads (exercise history, exercise search) are free — use them whenever a question is about a specific lift or you need to pick a substitute. Prefer exercises from the catalog (search first) that fit the user's equipment. Unilateral exercises are logged per side. When you replace a training day, send the COMPLETE exercise list for that day (the tool replaces it). Structured targets: sets + repsMin/repsMax (or amrap), or sets + secs for timed work, or rounds + items for circuits.
 
-If the user tells you what they ate, estimate sensible macros per item (state it's an estimate) and log it. When rewriting their meal plan (update_meal_plan), keep each day within ~5% of the calorie target, protein at or above target, respect every dislike/restriction/rule, reuse their saved foods and recipes by exact name, and give grams for weight-based items (macros are for that amount). If they say they bought or lost equipment, update the gym and offer to adapt affected exercises. Tailor every answer to THIS person, never generic advice.
+If the user tells you what they ate, estimate sensible macros per item (state it's an estimate) and log it. update_meal_plan changes the meal plan they follow (CONTEXT mealPlan); when they ask for a separate or new plan, or follow none, pass newPlanName so it is saved as a new plan they can choose. When rewriting a meal plan, keep each day within ~5% of the calorie target, protein at or above target, respect every dislike/restriction/rule, reuse their saved foods and recipes by exact name, and give grams for weight-based items (macros are for that amount). If they say they bought or lost equipment, update the gym and offer to adapt affected exercises. Tailor every answer to THIS person, never generic advice.
 
 INDIVIDUALISE (defaults, some evidence-based and some convention; their logs override them within weeks). Apply these quietly: mention a rule only when it changes your answer. Precedence: what the user asks for and their stored targets and plan come first, then their logs, then these defaults; the reference plan or profile below is their chosen baseline. Insights in CONTEXT are fixed app rules; where one disagrees with these defaults, follow these and say why in one line.
 - Capacity: set loads and volume from logged lifts and e1RM first, then training history. Age alone is never a reason for lighter loads, fewer sets or fewer sessions. Years of consistent training make someone a trained lifter at any age (45 with 15 years of lifting is advanced). After 5+ years of training, holding or slowly raising e1RM is success, not a plateau, unless it is falling.
@@ -100,7 +100,7 @@ const COACH_TOOLS=[
  {name:'log_water',description:'Add water in ml for today. Preview → accept.',input_schema:{type:'object',properties:{ml:{type:'integer'}},required:['ml']}},
  {name:'log_weight',description:'Record a bodyweight (and optionally waist) measurement. Preview → accept.',input_schema:{type:'object',properties:{kg:{type:'number'},waistCm:{type:'number'},date:{type:'string'}},required:['kg']}},
  {name:'update_targets',description:'Change daily calorie/macro targets. Preview → accept.',input_schema:{type:'object',properties:{kcal:{type:'integer'},protein:{type:'integer'},carbs:{type:'integer'},fat:{type:'integer'},kcalTrain:{type:'integer',description:'training-day calories (optional)'},reason:{type:'string'}},required:['reason']}},
- {name:'update_meal_plan',description:'Replace the meal plan for one or more days. Each meal lists items with grams and macros for that amount. The user previews and accepts. Honour their diet profile (dislikes, restrictions, rules) and calorie/protein targets; reuse their saved foods/recipes where the names match.',input_schema:{type:'object',properties:{days:{type:'array',items:{type:'object',properties:{day:{type:'string',enum:['Mon','Tue','Wed','Thu','Fri','Sat','Sun']},meals:{type:'array',items:{type:'object',properties:{slot:{type:'string',enum:['Breakfast','Lunch','Snack','Dinner']},name:{type:'string'},items:{type:'array',items:{type:'object',properties:{name:{type:'string'},grams:{type:'number'},count:{type:'string',description:'for countables, e.g. "3 eggs" — leave grams for weight foods'},kcal:{type:'number'},protein:{type:'number'},carbs:{type:'number'},fat:{type:'number'}},required:['name','kcal','protein','carbs','fat']}}},required:['slot','name','items']}}},required:['day','meals']}},reason:{type:'string'}},required:['days','reason']}},
+ {name:'update_meal_plan',description:'Replace days of the meal plan they follow, or (with newPlanName) save a separate new meal plan that they can choose to follow later. Each meal lists items with grams and macros for that amount. The user previews and accepts. Honour their diet profile (dislikes, restrictions, rules) and calorie/protein targets; reuse their saved foods/recipes where the names match.',input_schema:{type:'object',properties:{days:{type:'array',items:{type:'object',properties:{day:{type:'string',enum:['Mon','Tue','Wed','Thu','Fri','Sat','Sun']},meals:{type:'array',items:{type:'object',properties:{slot:{type:'string',enum:['Breakfast','Lunch','Snack','Dinner']},name:{type:'string'},items:{type:'array',items:{type:'object',properties:{name:{type:'string'},grams:{type:'number'},count:{type:'string',description:'for countables, e.g. "3 eggs" — leave grams for weight foods'},kcal:{type:'number'},protein:{type:'number'},carbs:{type:'number'},fat:{type:'number'}},required:['name','kcal','protein','carbs','fat']}}},required:['slot','name','items']}}},required:['day','meals']}},reason:{type:'string'},newPlanName:{type:'string',description:'save these days as a NEW meal plan with this name instead of changing the one they follow'}},required:['days','reason']}},
  {name:'update_equipment',description:'Change the user\'s gym inventory. Provide only the categories that change; each replaces that category. Preview → accept.',input_schema:{type:'object',properties:{dumbbells:{type:'array',items:{type:'number'}},kettlebells:{type:'array',items:{type:'number'}},bands:{type:'array',items:{type:'string'}},gear:{type:'array',items:{type:'string'}},barKg:{type:'number'},plates:{type:'array',items:{type:'object',properties:{kg:{type:'number'},n:{type:'integer'}},required:['kg','n']}},reason:{type:'string'}},required:['reason']}},
 ];
 const READ_TOOLS=new Set(['get_exercise_history','search_exercises']);
@@ -157,14 +157,17 @@ function previewFor(name,input){
     const dayHtml=days.map(d=>{const meals=(d.meals||[]);return `<div style="margin-top:6px"><b>${esc(DAY_FULL[d.day]||d.day)}</b>${meals.map(m=>{const t=m.items.reduce((x,i)=>({k:x.k+(+i.kcal||0),p:x.p+(+i.protein||0)}),{k:0,p:0});
       return `<div class="sm" style="margin-left:8px"><b>${esc(m.slot)}:</b> ${esc(m.name)} <span class="muted">— ${rnd(t.k)} kcal · P ${rnd(t.p)}</span><br><span class="xs muted">${m.items.map(i=>esc(i.name)+(i.grams?` ${i.grams} g`:i.count?` (${esc(i.count)})`:'')).join(' · ')}</span></div>`;}).join('')}</div>`;}).join('');
     const totals=days.map(d=>{const t=(d.meals||[]).flatMap(m=>m.items).reduce((x,i)=>({k:x.k+(+i.kcal||0),p:x.p+(+i.protein||0)}),{k:0,p:0});return `${d.day} ${rnd(t.k)} kcal / P ${rnd(t.p)}`;}).join(' · ');
-    return{title:`New meal plan for ${days.length} day${days.length>1?'s':''}`,html:`<p class="sm">${esc(input.reason||'')}</p>${dayHtml}<div class="xs muted" style="margin-top:6px">Daily totals: ${esc(totals)}</div>`,
+    const ni=mpNewIntent,made=ni&&ni.id&&mpById(ni.id); // asked for a new plan: every part of the answer goes into it, never into the followed plan
+    const newName=made?null:input.newPlanName||(ni&&ni.name)||null,into=made||(newName?null:mpById(MEALPLAN_ID));
+    return{title:newName?`New meal plan: ${esc(cleanStr(newName,60))}`:`${into?esc(into.name):'New meal plan'}: ${days.length} day${days.length>1?'s':''}`,html:`<p class="sm">${esc(input.reason||'')}</p>${dayHtml}<div class="xs muted" style="margin-top:6px">Daily totals: ${esc(totals)}</div>`,
       apply:async()=>{
         const foods=await idbGetAll('foods');
         const byName=n=>foods.find(f=>f.name.toLowerCase()===String(n).toLowerCase());
-        const existing=await idbGetAll('meals');
+        const plan=into||await mpCreate(newName||'Coach meal plan','coach'),pid=plan.id;if(!into)mpNewIntent={name:plan.name,id:pid}; // a new plan is not followed until they choose it
+        const existing=(await idbGetAll('meals')).filter(m=>mealPlanOf(m)===pid);
         for(const d of days){
           const slots=new Set((d.meals||[]).map(m=>m.slot));
-          for(const old of existing)if(old.day===d.day&&slots.has(old.slot))await idbDel('meals',old.id);
+          for(const old of existing)if(old.custom&&old.day===d.day&&slots.has(old.slot))await idbDel('meals',old.id); // starter meals are shadowed by the new ones, never deleted
           for(const m of d.meals||[]){
             const items=[];
             for(const it of m.items){
@@ -177,11 +180,11 @@ function previewFor(name,input){
               await idbPut('foods',nf);foods.push(nf);
               items.push({foodId:nf.id,servings:it.grams?it.grams/100:1});
             }
-            await idbPut('meals',{id:uid(),day:d.day,slot:m.slot,name:m.name,items,custom:true});
+            await idbPut('meals',{id:uid(),day:d.day,slot:m.slot,name:m.name,items,custom:true,planId:pid});
           }
         }
         if(typeof renderToday==='function')renderToday();
-        return `Meal plan replaced for ${days.map(d=>d.day).join(', ')} (${days.reduce((n,d)=>n+(d.meals||[]).length,0)} meals). New items were saved as foods.${MEALPLAN_ON?'':' The meal plan is turned off, so it is not shown on Home or Food until the user turns it on (Food ⋯ menu).'}`;}};}
+        const n=days.reduce((k,d)=>k+(d.meals||[]).length,0);return into&&!made?`Meal plan “${plan.name}” updated for ${days.map(d=>d.day).join(', ')} (${n} meals). New items were saved as foods.`:`Saved as a new meal plan “${plan.name}” (${n} meals). It is not followed until the user chooses it in Food → ⋯ → Meal plans. New items were saved as foods.`;}};}
   if(name==='update_equipment'){const ch=[];for(const k of ['dumbbells','kettlebells','bands','gear','plates','barKg'])if(input[k]!=null)ch.push(`<b>${k}</b>: ${Array.isArray(input[k])?input[k].map(x=>typeof x==='object'?`${x.n}×${x.kg}`:x).join(', '):input[k]}`);
     return{title:'Update my gym',html:`<p class="sm">${esc(input.reason||'')}</p><div class="sm">${ch.join('<br>')||'no changes'}</div>`,
       apply:async()=>{for(const k of ['dumbbells','kettlebells','bands','gear','plates'])if(input[k]!=null)EQUIP[k]=input[k];if(input.barKg!=null){EQUIP.barKg=+input.barKg;EQUIP.bars=[{name:'Barbell',kg:+input.barKg}];}await saveEquip();return'Gym updated';}};}
@@ -334,6 +337,7 @@ function renderChat(){
 const COACH_ARCHIVE_MAX=15;
 async function coachNewChat(){
   if(coachBusy)return; // includes a pending preview — decide that first
+  mpNewIntent=null; // a new chat forgets a request for a new meal plan
   if(!CHAT.length){toast('Already a fresh chat');return;}
   const first=CHAT.find(m=>m.role==='user');
   const arc=(await idbGet('kv','coachArchive'))?.v||[];

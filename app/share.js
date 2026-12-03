@@ -34,18 +34,22 @@ async function inviteValid(code){
 }
 
 /* ---------- sharing ---------- */
-async function sharePlanModal(planId){
-  const plan=PLANS.find(p=>p.id===planId);if(!plan)return;
+/* the email sheet for sharing any plan; snap is the snapshot, or a function that builds it */
+function shareByEmail(head,name,lead,label,snap){
   if(!authSignedIn())return toast('Sign in to share plans');
-  openModal(`${shHead('Share this plan',esc(plan.name))}
-   <p class="ms-lead">They get their own copy in their plans, with their own logs, targets and meals. Your copy stays yours.</p>
+  openModal(`${shHead(head,esc(name))}<p class="ms-lead">${lead}</p>
    <label class="sh-fl" for="shEmail">The email they use for FitTrack<input id="shEmail" type="email" inputmode="email" autocapitalize="off" autocomplete="off" placeholder="name@example.com"></label>
-   <button type="button" class="btn sh-go" id="shSend">Share plan</button>`);
+   <button type="button" class="btn sh-go" id="shSend">${label}</button>`);
   $('#shSend').onclick=async()=>{const to=$('#shEmail').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)){toast('Enter a valid email');$('#shEmail').focus();return;}if($('#shSend').disabled)return;$('#shSend').disabled=true;
-    const snap={name:plan.name,description:plan.description||'',days:plan.days,schedule:plan.schedule,weeks:plan.weeks||null,sourcePlanId:plan.id};
-    let res;try{res=await sb('/rest/v1/plan_shares',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({to_email:to,from_email:(authUser()||{}).email||'',plan:snap})});}catch(e){res={ok:false,status:'offline'};}
+    let res;try{const plan=typeof snap==='function'?await snap():snap;res=await sb('/rest/v1/plan_shares',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({to_email:to,from_email:(authUser()||{}).email||'',plan})});}catch(e){res={ok:false,status:'offline'};}
     if(!res.ok){$('#shSend').disabled=false;return toast('Share failed ('+res.status+'). Try again');}
-    closeModal();toast(`Shared with ${to} — they’ll see it next time they open FitTrack`);};
+    closeModal();toast(`Shared with ${to}. They’ll see it next time they open FitTrack`);};
+}
+const claimShare=(r,status)=>sb('/rest/v1/plan_shares?id=eq.'+encodeURIComponent(r.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({claimed_at:new Date().toISOString(),status})}).catch(()=>{});
+function sharePlanModal(planId){
+  const plan=PLANS.find(p=>p.id===planId);if(!plan)return;
+  shareByEmail('Share this plan',plan.name,'They get their own copy in their plans, with their own logs, targets and meals. Your copy stays yours.','Share plan',
+    {name:plan.name,description:plan.description||'',days:plan.days,schedule:plan.schedule,weeks:plan.weeks||null,sourcePlanId:plan.id});
 }
 /* On launch/sync: anything shared with me that I haven't handled yet? */
 let sharesChecked=false;
@@ -56,7 +60,7 @@ async function checkPlanShares(force){
   let rows=[];try{const res=await sb('/rest/v1/plan_shares?select=id,from_email,plan,created_at&claimed_at=is.null&order=created_at.asc');if(res.ok)rows=await res.json();}catch{return;}
   const me=((authUser()||{}).email||'').toLowerCase();
   // the sender can read their own rows too: only offer what is addressed to me; a broken row is skipped, never fatal
-  for(const r of (Array.isArray(rows)?rows:[]).filter(r=>r&&(r.from_email||'').toLowerCase()!==me)){try{await offerSharedPlan(r);}catch(e){console.warn('skipped a shared plan that could not be read',e);}}
+  for(const r of (Array.isArray(rows)?rows:[]).filter(r=>r&&(r.from_email||'').toLowerCase()!==me)){try{await (r.plan&&r.plan.kind==='meal'?offerSharedMealPlan(r):offerSharedPlan(r));}catch(e){console.warn('skipped a shared plan that could not be read',e);}}
 }
 /* A shared plan comes from another person's device, so nothing in it is trusted: it is rebuilt
    from known fields only, with text cut to length and every number forced into range. Anything
@@ -112,7 +116,7 @@ function offerSharedPlan(r){
       <button type="button" class="btn sh-go" id="shAdd">Add to my plans</button>
       <div class="sh-links"><button type="button" class="linkbtn" id="shNo">No thanks</button></div>`);
     $('#modalRoot .modal').onDismiss=resolve; // closed any way: decide later
-    const done=async(status)=>{try{await sb('/rest/v1/plan_shares?id=eq.'+encodeURIComponent(r.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({claimed_at:new Date().toISOString(),status})});}catch{}closeModal();resolve();};
+    const done=async status=>{await claimShare(r,status);closeModal();resolve();};
     $('#shAdd').onclick=async()=>{const plan={id:'plan-'+uid(),name:p.name||'Shared plan',description:p.description||'',days:p.days||{},schedule:p.schedule||{},source:'shared',sharedFrom:{email:cleanStr(r.from_email,120),shareId:cleanStr(r.id,60),planId:p.sourcePlanId,at:Date.now()},createdAt:Date.now()};
       for(const d of Object.values(plan.days))for(const e of d.ex||[])normalizeTarget(e);
       await idbPut('plans',plan);await loadProgram();
