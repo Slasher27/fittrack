@@ -50,7 +50,7 @@ async function coachContext(){
   const plan={name:PROG.name,order:Object.keys(PROG.days),note:'Workouts are done in this order whenever the person trains; there are no fixed weekdays.',days:Object.fromEntries(Object.entries(PROG.days).map(([k,d])=>[k,{title:d.title,exercises:d.ex.map(e=>({name:e.name,target:exTargetText(e),rest:e.rest,mode:e.mode,items:e.items?itemsLabel(e.items):undefined}))}]))};
   const eq={bars:(EQUIP.bars||[]).map(b=>`${b.name} ${b.kg}kg`),plates:(EQUIP.plates||[]).map(p=>`${p.n}×${p.kg}`),dumbbells:EQUIP.dumbbells,kettlebells:EQUIP.kettlebells,bands:EQUIP.bands,gear:EQUIP.gear,...((EQUIP.unsized||[]).length?{weightsGuessedNotConfirmed:EQUIP.unsized}:{})}; // starter weights from setup: don't treat them as real
   const mealsAll=await idbGetAll('meals');const fmapAll=foodMap(await idbGetAll('foods'));
-  const mealPlan={};for(const m of mealsAll){if(!m.day||!m.slot)continue;const t=await mealMacros(m,fmapAll);(mealPlan[m.day]=mealPlan[m.day]||[]).push(`${m.slot}: ${m.name} (${rnd(t.kcal)} kcal, P${rnd(t.protein)})`);}
+  const mealPlan={};if(MEALPLAN_ON)for(const m of mealsAll){if(!m.day||!m.slot)continue;const t=await mealMacros(m,fmapAll);(mealPlan[m.day]=mealPlan[m.day]||[]).push(`${m.slot}: ${m.name} (${rnd(t.kcal)} kcal, P${rnd(t.protein)})`);}
   const foodToday=await idbByDate('log',todayStr());
   const tk=foodToday.reduce((t,e)=>({kcal:t.kcal+e.kcal,protein:t.protein+e.protein}),{kcal:0,protein:0});
   return{
@@ -60,7 +60,7 @@ async function coachContext(){
     food:{avgKcalLast7LoggedDays:s.kcal7!=null?rnd(s.kcal7):null,loggedDays:s.days7.length,lowProteinDays:s.protLow,today:{kcal:rnd(tk.kcal),protein:rnd(tk.protein),entries:foodToday.length},waterTodayMl:s.waterMl},
     training:{thisWeek:{sessions:thisWk.sessions,plannedPerWeek:plannedPerWeek(),hardSets:thisWk.sets,setsByMuscle:thisWk.byMuscle,tonnageKg:rnd(thisWk.tonnage),prs:thisWk.prs},lastWeek:{sessions:lastWk.sessions,hardSets:lastWk.sets,setsByMuscle:lastWk.byMuscle,tonnageKg:rnd(lastWk.tonnage),prs:lastWk.prs},missedThisWeek:s.missed,recentSessions:recent},
     reviewDay:reviewDay(),
-    plan,equipment:eq,mealPlan,
+    plan,equipment:eq,mealPlan:MEALPLAN_ON?mealPlan:'turned off by the user (they do not follow one now)',
     coachInsights:fired.map(f=>`[${f.sev}] ${f.t} — ${f.b}`),
   };
 }
@@ -165,7 +165,7 @@ function previewFor(name,input){
           }
         }
         if(typeof renderToday==='function')renderToday();
-        return `Meal plan replaced for ${days.map(d=>d.day).join(', ')} (${days.reduce((n,d)=>n+(d.meals||[]).length,0)} meals). New items were saved as foods.`;}};}
+        return `Meal plan replaced for ${days.map(d=>d.day).join(', ')} (${days.reduce((n,d)=>n+(d.meals||[]).length,0)} meals). New items were saved as foods.${MEALPLAN_ON?'':' The meal plan is turned off, so it is not shown on Home or Food until the user turns it on (Food ⋯ menu).'}`;}};}
   if(name==='update_equipment'){const ch=[];for(const k of ['dumbbells','kettlebells','bands','gear','plates','barKg'])if(input[k]!=null)ch.push(`<b>${k}</b>: ${Array.isArray(input[k])?input[k].map(x=>typeof x==='object'?`${x.n}×${x.kg}`:x).join(', '):input[k]}`);
     return{title:'Update my gym',html:`<p class="sm">${esc(input.reason||'')}</p><div class="sm">${ch.join('<br>')||'no changes'}</div>`,
       apply:async()=>{for(const k of ['dumbbells','kettlebells','bands','gear','plates'])if(input[k]!=null)EQUIP[k]=input[k];if(input.barKg!=null){EQUIP.barKg=+input.barKg;EQUIP.bars=[{name:'Barbell',kg:+input.barKg}];}await saveEquip();return'Gym updated';}};}

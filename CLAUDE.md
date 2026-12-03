@@ -193,6 +193,7 @@ installs and upgrades):
 `kv` singletons:
 - `{k:'settings', targets:{kcal, protein, carbs, fat}, goalWeight, startWeight}`
 - `{k:'mealSeedVersion', v:<int>}` — see §5.
+- `{k:'mealPlan', v:false}` — the meal plan is not followed (synced; `MEALPLAN_ON`). Absent = followed.
 - `{k:'woDraft', v:<session>}` — the in-progress workout, auto-saved on every
   keystroke/tick while logging (deliberately device-local, never synced);
   cleared by "Finish session". Train tab + `startSession` offer to resume it.

@@ -1,5 +1,5 @@
 /* FitTrack service worker — offline app shell */
-const CACHE = 'fittrack-v64';
+const CACHE = 'fittrack-v65';
 const ASSETS = [
   './',
   './index.html',

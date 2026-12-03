@@ -24,8 +24,8 @@ let foodQtyHint=null;
 const foodOnlineQ=raw=>String(raw||'').replace(new RegExp(FOOD_AMT.source,'gi'),' ').replace(/\s+/g,' ').trim(); // what you typed, minus the amount
 function foodSvFor(f,last){const u=servingUnit(f.serving);return foodQtyHint>0&&u&&u.base?foodQtyHint/u.base:(last||1);} // a typed "200 g" wins over last time
 function foodFold(title,count,inner,cls){return `<details class="histfold foodfold${cls?' '+cls:''}"><summary><span class="histfold-t">${title}</span><span class="rows">${count}</span><span class="chev" aria-hidden="true">›</span></summary>${inner}</details>`;}
-function planMealsOnce(meals){ // a plan meal steps aside when you have your own meal in that day and slot; all of yours stay
-  const mine=new Set(meals.filter(m=>m.custom&&m.day).map(m=>m.day+'|'+m.slot));return meals.filter(m=>m.day&&m.slot&&(m.custom||!mine.has(m.day+'|'+m.slot)));}
+function planMealsOnce(meals,any){ // a plan meal steps aside when you have your own meal in that day and slot; all of yours stay. Inactive plan: none (any: your foods list still has it)
+  if(!MEALPLAN_ON&&!any)return[];const mine=new Set(meals.filter(m=>m.custom&&m.day).map(m=>m.day+'|'+m.slot));return meals.filter(m=>m.day&&m.slot&&(m.custom||!mine.has(m.day+'|'+m.slot)));}
 function renderFoodHead(){const el=$('#foodTo');if(!el)return;const meal=foodMeal||mealNow();$('#foodTitle').textContent=`Add to ${MEAL_LABEL[meal].toLowerCase()}`;
   el.innerHTML=`${esc(curDate===todayStr()?'Today':niceDate(curDate))} · <button type="button" class="linkbtn" data-foodmeal aria-label="Change the meal, now ${MEAL_LABEL[meal].toLowerCase()}">Change meal</button>`;}
 async function renderFood(){
@@ -45,13 +45,13 @@ async function renderFood(){
     return `<div class="rowitem foodrow2"><button type="button" class="rowmain rowtap" data-platemeal="${esc(m.id)}" aria-label="Put ${esc(m.name)} on your plate"><span class="rowt">${esc(m.name)}</span><span class="rows">${m.day?DAY_FULL[m.day]+' ':''}${m.slot?esc(m.slot.toLowerCase())+' · ':''}${m.items.length} item${m.items.length===1?'':'s'} · ${rnd(t.kcal)} kcal · ${rnd(t.protein)} g protein</span></button>${m.custom?`<button type="button" class="btn-quiet sm" data-editmeal="${esc(m.id)}" aria-label="Edit ${esc(m.name)}">Edit</button><button type="button" class="iconbtn" data-delmeal="${esc(m.id)}" aria-label="Delete ${esc(m.name)}" title="Delete"><svg class="ic-s" aria-hidden="true"><use href="#i-x"/></svg></button>`:''}<button type="button" class="pickmark" data-platemeal="${esc(m.id)}" aria-label="Put ${esc(m.name)} on your plate">${FOOD_PLUS}</button></div>`;};
   const list=(rows)=>`<div class="rowlist">${rows.join('')}</div>`;
   let h=foodDayNote();
-  const planOnce=planMealsOnce(meals),mineMeals=meals.filter(m=>!m.day);
+  const planOnce=planMealsOnce(meals,true),mineMeals=meals.filter(m=>!m.day);
   if(words.length)foodBrowse=false;
   const yours=f=>f.custom||f.fav||freq[f.id]>0;
   if(words.length){ // searching: yours first (foods and meals), then all foods; closest first, then the ones you have most
     const hit=s=>{const n=foodNorm(s);return words.every(w=>n.includes(w));};
     const fr=all.filter(f=>hit(f.name)).sort((a,b)=>{const st=x=>foodNorm(x.name).startsWith(words[0])?0:1;return st(a)-st(b)||(freq[b.id]||0)-(freq[a.id]||0)||a.name.localeCompare(b.name);}).slice(0,60);
-    const seen=new Set(),mr=[...mineMeals,...planOnce].filter(m=>hit(m.name)&&!seen.has(m.name.toLowerCase())&&seen.add(m.name.toLowerCase()));const mh=[];for(const m of mr)mh.push(await mealRow(m));
+    const seen=new Set(),mr=[...mineMeals,...planMealsOnce(meals)].filter(m=>hit(m.name)&&!seen.has(m.name.toLowerCase())&&seen.add(m.name.toLowerCase()));const mh=[];for(const m of mr)mh.push(await mealRow(m));
     if(stale())return;
     if(!fr.length&&!mh.length)h+=`<p class="scr-empty">Nothing matches “${esc(raw)}”. ${coachAvailable()?'Tap Check macros to estimate it, or add it with New….':'Try a shorter word, or add it with New….'}</p>`;
     const fy=fr.filter(yours),fa=fr.filter(f=>!yours(f));
@@ -72,7 +72,7 @@ async function renderFood(){
       const days=[...new Set(planOnce.map(m=>m.day))].sort((a,b)=>dpos(a)-dpos(b));let inner='';
       for(const d of days){const ms=planOnce.filter(m=>m.day===d).sort((a,b)=>(SLOT_ORDER[a.slot]??9)-(SLOT_ORDER[b.slot]??9)),mh=[];for(const m of ms)mh.push(await mealRow(m));
         inner+=foodFold((d===today&&curDate===todayStr()?'Today, ':'')+DAY_FULL[d],`${ms.length} meal${ms.length===1?'':'s'}`,list(mh),'foodday');}
-      folds+=foodFold('Meal plan',`${days.length} day${days.length===1?'':'s'}`,inner);}
+      folds+=foodFold(MEALPLAN_ON?'Meal plan':'Meal plan (not followed)',`${days.length} day${days.length===1?'':'s'}`,inner);}
     h+=foodBrowse?(folds?`<div class="foodfolds">${folds}</div>`:`<p class="scr-empty">You haven’t made any foods or meals yet. Use New… to make one.</p>`)
       :`<p class="scr-note">Type to search every food. Tap a food’s name to set the amount, or + to add a serving.</p><button type="button" class="btn-quiet foodonline" data-foodbrowse>Your foods, meals and meal plan</button>`;
   }

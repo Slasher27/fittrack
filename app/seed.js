@@ -260,6 +260,7 @@ const DEFAULT_PROGRAM={
 };
 for(const d of Object.values(DEFAULT_PROGRAM.days))d.ex.forEach(normalizeTarget); // seed carries structured `tgt` + derived labels
 let PROG=DEFAULT_PROGRAM; // the ACTIVE plan record (has .days/.schedule + id/name/source) — set by loadProgram
+let MEALPLAN_ON=true;      // kv 'mealPlan' {v:false} hides the meal plan everywhere (synced) — set by loadProgram
 let PLANS=[];             // every plan in the library (plans store), oldest first
 
 

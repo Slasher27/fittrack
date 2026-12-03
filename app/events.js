@@ -86,10 +86,11 @@ document.addEventListener('click',async e=>{
   const lm=t.closest('[data-logmeal]');if(lm){logMealModal(lm.dataset.logmeal,lm.dataset.logslot);return;}
   // Food diary: days, a meal moved or copied, the next meal, the ⋯ menu
   const dd=t.closest('[data-diaryday]');if(dd){curDate=dd.dataset.diaryday;await renderDiary();const b=$(`#diaryDays [data-diaryday="${curDate}"]`);if(b)b.focus({preventScroll:true});return;}
-  const dw=t.closest('[data-diaryweek]');if(dw){const td=todayStr(),n=+dw.dataset.diaryweek;diaryEnd=[dayAdd(diaryEnd||td,n),td].sort()[0];curDate=[dayAdd(curDate,n),td].sort()[0];if(curDate>diaryEnd)curDate=diaryEnd;await renderDiary();const f=$(`#diaryWeek [data-diaryweek="${n}"]:not([disabled])`)||$('#diaryDays .dday.on');if(f)f.focus({preventScroll:true});return;}
+  const dw=t.closest('[data-diaryweek]');if(dw){const td=todayStr(),n=+dw.dataset.diaryweek;curDate=[dayAdd(curDate,n),td].sort()[0];await renderDiary();const f=$(`#diaryWeek [data-diaryweek="${n}"]:not([disabled])`)||$('#diaryDays .dday.on');if(f)f.focus({preventScroll:true});return;}
   const mmv=t.closest('[data-mealmove]');if(mmv){mealMoveModal(mmv.dataset.mealmove);return;}
   const nm=t.closest('[data-nextmeal]');if(nm){nextMealModal(nm.dataset.nextmeal);return;}
   if(t.closest('#diaryMore')){diaryMoreModal();return;}
+  if(t.closest('[data-mealplan]')){closeModal();const on=!MEALPLAN_ON;await setMealPlan(on);toastAction(on?'Meal plan active':'Meal plan inactive','Undo',()=>setMealPlan(!on));return;}
   if(t.closest('[data-diarynew]')){closeModal();foodNewModal();return;}
   if(t.closest('[data-foodbrowse]')){closeModal();if(curView!=='food'){foodMeal=null;go('food');}foodBrowse=true;const i=$('#dtlInput');if(i){i.value='';if(window.dtlGrow)dtlGrow();}await renderFood();const f=$('#foodList .foodfolds summary');if(f)f.focus({preventScroll:true});return;}
   const wqk=t.closest('[data-waterquick]');if(wqk){const rec={id:uid(),date:todayStr(),ml:+wqk.dataset.waterquick,ts:Date.now()};await idbPut('water',rec);buzz();await renderToday();{const b=$('#todayQuick [data-waterquick]');if(b)b.focus({preventScroll:true});}
